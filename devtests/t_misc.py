@@ -115,8 +115,8 @@ order = [t for t in re.findall(r">([^<>]*?)</button>", nav)]
 ok("③ the button «🔗 الارتباط» (no «👛 المحافظ» left on a button or pointing to one) · its page titled so",
    "🔗 الارتباط" in order and not any("المحافظ" in t for t in order) and "🔗 الارتباط — المحافظ وتيليغرام" in H
    and not re.search(r"(من|افتح) 👛 المحافظ", H), order)
-ig, ia, il = (next(i for i, t in enumerate(order) if k in t) for k in ("🛡️", "🗄️ الأرشيف", "📉 الخسائر"))
-ok("③ «🗄️ الأرشيف» between «🛡️ الرقابة» and «📉 الخسائر»", ig + 1 == ia and ia + 1 == il, order)
+ig, inn, ia, il = (next(i for i, t in enumerate(order) if k in t) for k in ("🛡️", "📝 الملاحظات", "🗄️ الأرشيف", "📉 الخسائر"))
+ok("③ «📝 الملاحظات» (v3.36.81) then «🗄️ الأرشيف» between «🛡️ الرقابة» and «📉 الخسائر»", ig + 1 == inn and inn + 1 == ia and ia + 1 == il, order)
 m.overview = lambda: {"running": 2, "today_profit": 0.1, "total_profit": 5.0, "stats": {"mtd": 3.3, "first": "2026-10-01"},
                       "bots": [{"dir": "grid_a", "bot_type": "grid", "symbol": "XRP-USDT", "alive": True, "profit": 1.0, "today": 0.1},
                                {"dir": "step_b", "bot_type": "grid_step", "symbol": "SOL-USDT", "alive": True, "profit": 0.0, "today": 0.0},

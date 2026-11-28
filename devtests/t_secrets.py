@@ -24,7 +24,7 @@ def ok(name, cond, det=""):
 
 src = open(DASH, encoding="utf-8").read()
 i = src.index("HTML_PAGE = r"); j = src.index('"""', src.index('"""', i) + 3); server = src[:i] + src[j:]
-PATHS = sorted(set(re.findall(r"""["'](/(?:api|app|font|export|backup|download)[A-Za-z_0-9/.\-]*)["']""", server)))
+PATHS = sorted(set(re.findall(r"""["'](/(?:api|app|font|export|backup|download|note_img)[A-Za-z_0-9/.\-]*)["']""", server)))
 R = tempfile.mkdtemp(prefix="t_secrets_")
 env = {k: v for k, v in os.environ.items() if k != "TMPDIR"}
 seed_cards.seed(R, DASH)
