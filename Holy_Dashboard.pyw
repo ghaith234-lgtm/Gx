@@ -24843,7 +24843,7 @@ def settings_payload():
         _cnt, _accb = {}, ""
     return {"tg_token": c.get("tg_token", ""), "tg_chat_id": c.get("tg_chat_id", ""),
             "wallets": [{"name": w.get("name", ""), "eq": WBAL.get(w.get("name", "")), "err": BAL_ERR.get("محفظة " + w.get("name", "")), "coins": WDET.get(w.get("name", ""), []), "api": (w.get("api", "")[:6] + "…") if w.get("api") else "",
-                         "fx": WFX.get(w.get("name", "")), "acc": _cnt.get(_gd_wid(str(w.get("api") or "").strip()), 0) if w.get("api") else 0}
+                         "fx": WFX.get(w.get("name", "")), "earn": WEARN.get(w.get("name", "")), "acc": _cnt.get(_gd_wid(str(w.get("api") or "").strip()), 0) if w.get("api") else 0}
                         for w in c.get("wallets", [])],
             "acc_bot": _accb, "n_acc": len(acc_cfgs()),
             "bot_fx": list(BFX), "fx_day": _WREF.get("day") or "",
@@ -25257,6 +25257,106 @@ def ex_orders_view():
             "outside": sum(g["nb"] + g["ns"] for g in out if not g["bot"]), "age": round(max(ages), 1) if ages else None}
 
 
+WEARN = {}                    # 🏦 v3.36.81: Earn والتمويل لكل محفظة — عرض فقط (لا يحسبه أي بوت حراً ولا يدخل أي مجموع ربح)
+WEARN_FORCE = {"v": False}
+EARN_EVERY = 120.0
+
+
+def _earn_px(ccy):
+    c = str(ccy or "").upper()
+    if c in STABLE_CCY:
+        return 1.0
+    try:
+        return float(_acc_price(f"{c}-USDT") or 0)
+    except Exception:
+        return 0.0
+
+
+def _wallet_earn(w, force=False):
+    """🏦 v3.36.81 (المالك: «المحفظة ما تقرأ الي واضعهم بالearn خليها تقراهم واتفرق بينهم»): قراءة فقط (GET) —
+    Earn المرن (savings) · Earn الثابت والستيكنغ (staking-defi) · حساب التمويل (asset/balances) · كل قسم وحده ·
+    الربح المتجمّع كما تعيده OKX · كل دقيقتين (🔄 يجبره) · لا يدخل رصيداً حراً لأي بوت ولا أي مجموع ربح ولا أي سطر سجل"""
+    name = w.get("name", "")
+    old = WEARN.get(name) or {}
+    if not (force or WEARN_FORCE["v"]) and time.time() - float(old.get("t") or 0) < EARN_EVERY:
+        return old
+    keys = (w.get("api", ""), w.get("sec", ""), w.get("pass", ""))
+    if not keys[0]:
+        return old
+    out = {"t": time.time(), "flex": [], "fixed": [], "fund": [], "err": {}}
+    pxc = {}
+
+    def px(c):
+        if c not in pxc:
+            pxc[c] = _earn_px(c)
+        return pxc[c]
+
+    def bad(r):
+        return "تعذر الاتصال بـ OKX — أعد المحاولة بعد قليل" if r is None else okx_errmsg(r)
+    r = _okx_get("/api/v5/finance/savings/balance", *keys)
+    if r is not None and str(r.get("code")) == "0":
+        for d in r.get("data") or []:
+            try:
+                c = str(d.get("ccy") or "").upper()
+                amt = float(d.get("amt") or 0)
+                if not c or amt <= 0:
+                    continue
+                ern, p = float(d.get("earnings") or 0), px(c)
+                out["flex"].append({"ccy": c, "amt": round(amt, 8), "usd": round(amt * p, 2), "earn": round(ern, 8), "earn_usd": round(ern * p, 2),
+                                    "apr": round(float(d.get("rate") or 0) * 100, 3)})
+            except Exception:
+                continue
+    else:
+        out["err"]["flex"] = bad(r)
+    r = _okx_get("/api/v5/finance/staking-defi/orders-active", *keys)
+    if r is not None and str(r.get("code")) == "0":
+        agg = {}
+
+        def slot(c):
+            return agg.setdefault(c, {"ccy": c, "amt": 0.0, "earn": 0.0, "apr": 0.0, "n": 0})
+        for o in r.get("data") or []:
+            try:
+                c0 = str(o.get("ccy") or "").upper()
+                for inv in o.get("investData") or []:
+                    slot(str(inv.get("ccy") or c0).upper())["amt"] += float(inv.get("amt") or 0)
+                for e in o.get("earningData") or []:
+                    slot(str(e.get("ccy") or c0).upper())["earn"] += float(e.get("earnings") or 0)
+                if c0:
+                    s0 = slot(c0)
+                    s0["n"] += 1
+                    s0["apr"] = max(s0["apr"], float(o.get("apy") or 0) * 100)
+            except Exception:
+                continue
+        for c, a in agg.items():
+            if not c or (a["amt"] <= 0 and a["earn"] <= 0):
+                continue
+            p = px(c)
+            out["fixed"].append({"ccy": c, "amt": round(a["amt"], 8), "usd": round(a["amt"] * p, 2), "earn": round(a["earn"], 8),
+                                 "earn_usd": round(a["earn"] * p, 2), "apr": round(a["apr"], 3), "n": a["n"]})
+    else:
+        out["err"]["fixed"] = bad(r)
+    r = _okx_get("/api/v5/asset/balances", *keys)
+    if r is not None and str(r.get("code")) == "0":
+        for d in r.get("data") or []:
+            try:
+                c = str(d.get("ccy") or "").upper()
+                bal = float(d.get("bal") or 0)
+                if not c or bal <= 0:
+                    continue
+                out["fund"].append({"ccy": c, "amt": round(bal, 8), "usd": round(bal * px(c), 2)})
+            except Exception:
+                continue
+    else:
+        out["err"]["fund"] = bad(r)
+    for k in ("flex", "fixed", "fund"):
+        out[k].sort(key=lambda x: -x["usd"])
+        out[k] = out[k][:40]
+    out["usd"] = {k: round(sum(x["usd"] for x in out[k]), 2) for k in ("flex", "fixed", "fund")}
+    out["earn_usd"] = round(sum(x.get("earn_usd", 0.0) for x in out["flex"] + out["fixed"]), 2)
+    WEARN[name] = out
+    return out
+
+
 def balances_once():
     for b in bot_dirs().values():
         cfg = b["cfg"]
@@ -25324,6 +25424,11 @@ def balances_once():
             coins.sort(key=lambda x: -x["usd"])
             WDET[w.get("name", "")] = coins[:40]
             WFX[w.get("name", "")] = {"usd": round(_fs, 2), "n": _fn}
+            try:
+                _wallet_earn(w)                          # 🏦 v3.36.81: Earn + التمويل (قراءة فقط · كل دقيقتين)
+            except Exception:
+                pass
+    WEARN_FORCE["v"] = False
     try:
         _bot_fx()
     except Exception:
@@ -27755,6 +27860,7 @@ class Handler(_AuthMixin, BaseHTTPRequestHandler):
                         lines.append(f"━━━ 📜 {b['symbol']} ━━━\n{tail or '(فارغ)'}")
                 return self._json({"ok": True, "msg": "\n\n".join(lines)})
             if act == "refresh_bal":
+                WEARN_FORCE["v"] = True                  # 🏦 v3.36.81: 🔄 يقرأ Earn والتمويل الآن أيضاً
                 balances_once()
                 e = " · ".join(list(BAL_ERR.values())[:2])
                 return self._json({"ok": not e, "msg": ("🔄 تحدثت الأرصدة من OKX" if not e else "⚠️ " + e)})
@@ -37527,6 +37633,22 @@ function fxRow(c){const tot=(c.tot!=null?c.tot:c.bal), lk=+c.lock||0;
    <span class="fxq"><span class="num" title="الكمية الكلية (حر + محجوز بأوامر)">${tot}</span>${lk>0?`<span class="num fxl" title="محجوز بأوامر مفتوحة">🔒 ${lk}</span>`:''}</span>
    <span class="fxp">${c.fx!=null?`<span class="num" dir="ltr" style="color:${c.pct>=0?'var(--green)':'var(--red)'}" title="تغيّر سعرها من أول اليوم">${c.pct>=0?'+':''}${c.pct}%</span>`:''}</span><span class="fxc">${c.fx!=null?fxChip(c.fx):''}</span>
    <b class="num fxv" dir="ltr">$${c.usd}</b></div>`}
+/* 🏦 v3.36.81: Earn المرن · Earn الثابت والستيكنغ · حساب التمويل — كل قسم وحده تحت حساب التداول (قراءة فقط) */
+function earnHtml(E){if(!E||!E.t)return '';
+  const er=E.err||{},U=E.usd||{},tot=(+U.flex||0)+(+U.fixed||0)+(+U.fund||0);
+  const row=(c,earn)=>`<div class="fxr nofx earnr">${coinTag(c.ccy)}<b class="fxn">${gEsc(c.ccy)}</b>
+    <span class="fxq"><span class="num" dir="ltr">${stN(c.amt)}</span></span>
+    <span class="fxp">${earn&&+c.apr>0?`<span class="num" dir="ltr" title="العائد السنوي الآن">${+c.apr}%</span>`:''}</span>
+    <span class="fxc">${earn&&+c.earn>0?`<span class="num" dir="ltr" style="color:var(--green)" title="الربح المتجمّع كما تعيده المنصة">+${stN(c.earn)} ≈ $${vaD(c.earn_usd)}</span>`:''}</span>
+    <b class="num fxv" dir="ltr">$${vaD(c.usd)}</b></div>`;
+  const sec=(ico,t,L,earn,e,u)=>(L&&L.length)||e?`<div class="earnsec" style="margin-top:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+    <b style="font-size:13px">${ico} ${t}</b><span class="num" dir="ltr" style="color:var(--mut)">$${vaD(u)}</span></div>
+    ${e?`<p style="color:var(--red);font-size:11px;margin:0 0 6px">⚠️ ${gEsc(e)}</p>`:''}
+    <div style="display:flex;flex-direction:column;gap:6px">${(L||[]).map(c=>row(c,earn)).join('')}</div></div>`:'';
+  let h=sec('🏦','Earn المرن',E.flex,true,er.flex,U.flex)+sec('🔒','Earn الثابت والستيكنغ',E.fixed,true,er.fixed,U.fixed)+sec('💼','حساب التمويل',E.fund,false,er.fund,U.fund);
+  if(!h)return '';
+  return `<div class="earnbox" style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px">
+    <p style="color:var(--mut2);font-size:11px;line-height:1.7;margin:0">🏦 خارج حساب التداول — للعرض فقط: لا يستخدمها أي بوت ولا تدخل في أي ربح${tot>0?` · مجموعها <b class="num" dir="ltr">$${vaD(tot)}</b>`:''}${+E.earn_usd>0?` · ربح Earn المتجمّع ≈ <b class="num" dir="ltr" style="color:var(--green)">$${vaD(E.earn_usd)}</b>`:''}</p>${h}</div>`}
 async function openWalletView(){let s={wallets:[]};try{s=await api('/api/settings')}catch(e){}
  const ws=s.wallets||[], bf=s.bot_fx||[];let h='';
  h+=`<p style="color:var(--mut2);font-size:11px;line-height:1.75;margin:-6px 0 12px">📉 <b>أثر السعر اليوم</b> = كمية كل عملة لديك الآن (الحرة + المحجوزة في أوامر) × (سعرها الآن − سعرها في أول اليوم${s.fx_day?' '+s.fx_day:''}).
@@ -37538,6 +37660,7 @@ async function openWalletView(){let s={wallets:[]};try{s=await api('/api/setting
    cs.forEach(c=>{h+=fxRow(c)});
    h+='</div>'}
   else if(!w.err)h+='<p style="color:var(--mut);font-size:12px">⏳ جارٍ الجلب من OKX… (يتحدث كل 30 ثانية — أو اضغط 🔄)</p>';
+  h+=earnHtml(w.earn);
   h+='</div>'});
  bf.forEach(a=>{h+=`<div class="panel" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap"><b style="font-size:14px">🤖 حساب بوتات <span class="num" style="color:var(--mut2);font-size:11px">${a.key}</span></b>${fxChip(a.usd,true)}</div>
   <p style="color:var(--mut2);font-size:10.5px;margin:-2px 0 8px">غير مضاف كمحفظة — عملات البوتات فقط (كل عملة مرة واحدة). أضفه من 🔗 الارتباط لترى كل عملاته.</p>
