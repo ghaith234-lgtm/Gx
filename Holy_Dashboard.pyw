@@ -27265,54 +27265,6 @@ def sys_stats():
     return out
 
 
-# 🔤 v3.36.40 (المالك 13-11: أرسل خط خالد وأرسلان وسام): خطوط المالك من مجلد fonts جنب اللوحة — ما تنكتب بالكود (المستودع عام ·
-#   خط خالد مكتوب داخله «تضمين مقيّد») · كل ملف ‎.ttf .otf .woff .woff2‎ هناك يطلع بـ⚙️ «خط الكتابة» باسم ملفه · يُرفع ويُحذف من ⚙️ كمان
-FONT_DIR = os.path.join(ROOT, "fonts")
-_FONT_CT = {".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2"}
-_FONT_MAGIC = ((b"\x00\x01\x00\x00", ".ttf"), (b"true", ".ttf"), (b"OTTO", ".otf"), (b"wOFF", ".woff"), (b"wOF2", ".woff2"))
-_FONT_MAX = 12 * 1024 * 1024
-
-
-def _font_label(stem):                                  # «alfont_com_ArbFONTS-Khalid-Art-Bold» ⇒ «Khalid Art Bold»
-    s = re.sub(r"(?i)^(?:[a-z0-9]+_com_)+", "", str(stem or ""))
-    s = re.sub(r"(?i)^arbfonts[-_ ]+", "", s)
-    s = re.sub(r"[_\-]+", " ", s)
-    s = re.sub(r"[^\w\s.()]", "", s)
-    return re.sub(r"\s+", " ", s).strip(" .")[:40]
-
-
-def user_fonts():
-    out = []
-    try:
-        names = sorted(os.listdir(FONT_DIR))
-    except Exception:
-        return out
-    for fn in names:
-        ext = os.path.splitext(fn)[1].lower()
-        p = os.path.join(FONT_DIR, fn)
-        if ext not in _FONT_CT or fn.startswith(".") or not os.path.isfile(p):
-            continue
-        try:
-            st = os.stat(p)
-        except Exception:
-            continue
-        if not 0 < st.st_size <= _FONT_MAX:
-            continue
-        name = _font_label(os.path.splitext(fn)[0]) or "خط"
-        out.append({"k": "u" + _hl.sha256(fn.encode("utf-8")).hexdigest()[:10], "name": name, "file": fn, "size": st.st_size,
-                    "v": _hl.sha256(f"{fn}|{st.st_size}|{int(st.st_mtime)}".encode("utf-8")).hexdigest()[:8]})
-        if len(out) >= 24:
-            break
-    return out
-
-
-def user_font_path(k):
-    for f in user_fonts():
-        if f["k"] == k:
-            return os.path.join(FONT_DIR, f["file"]), _FONT_CT[os.path.splitext(f["file"])[1].lower()]
-    return None, None
-
-
 NOTES_FILE = os.path.join(ROOT, "Holy_Notes.json")      # 📝 v3.36.81: ملاحظات المالك — هنا فقط (لا تُرسل ولا تُسجَّل)
 NOTES_DIR = os.path.join(ROOT, "notes_img")
 NOTE_IMG_MAX = 8 * 1024 * 1024
@@ -27436,6 +27388,54 @@ def notes_do(data):
         save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
         _note_img_drop(gone)
         return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة"}
+
+
+# 🔤 v3.36.40 (المالك 13-11: أرسل خط خالد وأرسلان وسام): خطوط المالك من مجلد fonts جنب اللوحة — ما تنكتب بالكود (المستودع عام ·
+#   خط خالد مكتوب داخله «تضمين مقيّد») · كل ملف ‎.ttf .otf .woff .woff2‎ هناك يطلع بـ⚙️ «خط الكتابة» باسم ملفه · يُرفع ويُحذف من ⚙️ كمان
+FONT_DIR = os.path.join(ROOT, "fonts")
+_FONT_CT = {".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2"}
+_FONT_MAGIC = ((b"\x00\x01\x00\x00", ".ttf"), (b"true", ".ttf"), (b"OTTO", ".otf"), (b"wOFF", ".woff"), (b"wOF2", ".woff2"))
+_FONT_MAX = 12 * 1024 * 1024
+
+
+def _font_label(stem):                                  # «alfont_com_ArbFONTS-Khalid-Art-Bold» ⇒ «Khalid Art Bold»
+    s = re.sub(r"(?i)^(?:[a-z0-9]+_com_)+", "", str(stem or ""))
+    s = re.sub(r"(?i)^arbfonts[-_ ]+", "", s)
+    s = re.sub(r"[_\-]+", " ", s)
+    s = re.sub(r"[^\w\s.()]", "", s)
+    return re.sub(r"\s+", " ", s).strip(" .")[:40]
+
+
+def user_fonts():
+    out = []
+    try:
+        names = sorted(os.listdir(FONT_DIR))
+    except Exception:
+        return out
+    for fn in names:
+        ext = os.path.splitext(fn)[1].lower()
+        p = os.path.join(FONT_DIR, fn)
+        if ext not in _FONT_CT or fn.startswith(".") or not os.path.isfile(p):
+            continue
+        try:
+            st = os.stat(p)
+        except Exception:
+            continue
+        if not 0 < st.st_size <= _FONT_MAX:
+            continue
+        name = _font_label(os.path.splitext(fn)[0]) or "خط"
+        out.append({"k": "u" + _hl.sha256(fn.encode("utf-8")).hexdigest()[:10], "name": name, "file": fn, "size": st.st_size,
+                    "v": _hl.sha256(f"{fn}|{st.st_size}|{int(st.st_mtime)}".encode("utf-8")).hexdigest()[:8]})
+        if len(out) >= 24:
+            break
+    return out
+
+
+def user_font_path(k):
+    for f in user_fonts():
+        if f["k"] == k:
+            return os.path.join(FONT_DIR, f["file"]), _FONT_CT[os.path.splitext(f["file"])[1].lower()]
+    return None, None
 
 
 def user_font_add(name, b64):

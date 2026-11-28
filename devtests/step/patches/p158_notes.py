@@ -4,12 +4,13 @@
 #   too) · search · kept in this folder only (Holy_Notes.json + notes_img/) — never sent anywhere, never in a log line (the request is
 #   not journaled), served only to a signed-in page · checks: picture type by its first bytes (JPEG · PNG · WEBP · GIF), size, count,
 #   file names the server makes (a name from the page is only kept if it is already one of that note's pictures)
+#   (the notes block sits before the fonts block — devtests/t_fonts.py runs the fonts block alone)
 #   python3 devtests/step/patches/p158_notes.py Holy_Dashboard.pyw
 import os, sys
 
 R = [
     # ── the server: the store
-    ('''def user_font_add(name, b64):''',
+    ('''# 🔤 v3.36.40 (المالك 13-11: أرسل خط خالد وأرسلان وسام)''',
      '''NOTES_FILE = os.path.join(ROOT, "Holy_Notes.json")      # 📝 v3.36.81: ملاحظات المالك — هنا فقط (لا تُرسل ولا تُسجَّل)
 NOTES_DIR = os.path.join(ROOT, "notes_img")
 NOTE_IMG_MAX = 8 * 1024 * 1024
@@ -135,7 +136,7 @@ def notes_do(data):
         return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة"}
 
 
-def user_font_add(name, b64):'''),
+# 🔤 v3.36.40 (المالك 13-11: أرسل خط خالد وأرسلان وسام)'''),
     # ── GET: the list · a picture (a signed-in page only — same place as the owner's fonts)
     ('''        if u.path == "/api/fonts":                        # 🔤 v3.36.40: خطوط المالك (مجلد fonts)''',
      '''        if u.path == "/api/notes":                        # 📝 v3.36.81
