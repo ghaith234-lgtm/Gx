@@ -195,6 +195,12 @@ def save_app_cfg(c):
     save_json_atomic(APP_CFG, c)
     return c
 
+
+try:
+    TG_MUTED["v"] = bool(app_cfg().get("tg_muted"))    # 🔕 v3.36.81: الكتم يبقى بعد إعادة تشغيل اللوحة
+except Exception:
+    pass
+
 def dash_cfg():
     c = app_cfg()
     c.update(load_json(DASH_CFG) or {})
@@ -27877,6 +27883,12 @@ class Handler(_AuthMixin, BaseHTTPRequestHandler):
                 return self._json({"ok": True, "msg": "🛑 توقف الكل والمحرك يُطفأ…"})
             if act == "mute":
                 TG_MUTED["v"] = not TG_MUTED["v"]
+                try:
+                    _mc = app_cfg()
+                    _mc["tg_muted"] = bool(TG_MUTED["v"])      # 🔕 v3.36.81: ينحفظ ⇒ إعادة التشغيل ما ترجّع الإشعارات وحدها
+                    save_app_cfg(_mc)
+                except Exception:
+                    pass
                 return self._json({"ok": True, "msg": "🔕 التنبيهات مكتومة" if TG_MUTED["v"] else "🔔 التنبيهات مفعّلة"})
             if act == "libs":
                 _op = str(data.get("value") or "status")
@@ -32960,7 +32972,8 @@ function openSettings(){
      +X('poll','⏱️','تحديث الأرقام',(POL.find(p=>p[0]===pm)||POL[1])[1],`<div class="snote">كل كم ثانية تُقرأ الأرقام من الخادم — الأسعار لحظية في كل الأحوال.</div><div class="pollrow">${PB}</div>`)
      +X('fps','🎞️','الفريمات',fp+' فريم',`<div class="snote">سلاسة الحركة — ${fpsNote()}</div><div class="pollrow" id="fpsRow">${FB}</div><div id="gpuNote" style="font-size:10.5px;color:var(--mut2);margin-top:8px;line-height:1.7">🎮 …</div>`))}
    ${G('🔔 الإشعارات',
-      T('✈️','تنبيهات تيليغرام',"g('mute');setTimeout(openSettings,700)",'sMute',!d.muted,'تعمل — تصل إلى تيليغرام','مكتومة — لا تصل')
+      T('✈️','تنبيهات تيليغرام',"g('mute');setTimeout(openSettings,700)",'sMute',!d.muted,'تعمل — تصل إلى تيليغرام وإلى التطبيق من كل البوتات واللوحة',
+        'مكتومة — لا يصل شيء من أي بوت أو تنبيه (عدا رسالة الاختبار وصورة البطاقة حين تطلبها)، وتبقى مكتومة بعد إعادة التشغيل')
      +L('📈','شريط الأسعار وإشعاراته','openTicker()','العملات في الشريط · إشعارات الأسعار')
      +L('📈','تنبيهات السوق',"openSig('cfg')",'المجاميع · الاتجاه · الحجم · كسر المستويات · الحركة خارج المدى · الأخبار الأمريكية'))}
    ${G('🔊 الأصوات — لهذا الجهاز',
