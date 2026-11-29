@@ -39290,7 +39290,7 @@ async function openEarn(){let r=null;try{r=await api('/api/earn',0,1)}catch(e){}
   const L=r.coins||[];
   if(!L.length)h+=`<p style="color:var(--mut)">${r.n_wallets?'لا توجد عملات في Earn الآن'+(r.t?'':' — ⏳ جارٍ القراءة من OKX'):'لا توجد محافظ بمفاتيح — أضفها من 🔗 الارتباط'}</p>`;
   else{h+=`<div class="panel earnc"><div style="display:flex;flex-direction:column;gap:6px">${L.map(earnRow).join('')}</div>
-   <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») صار قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
+   <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») أصبح قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
     بعد أن تبيعها بنفسك اضغط «🧹» ليبدأ العد من جديد.</p></div>`}
   (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${gEsc(e.w)} · ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
   h+=`<div class="panel" style="margin-top:12px"><b style="font-size:13px">🔔 إشعارات Earn</b>
