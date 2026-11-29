@@ -38,7 +38,7 @@ const tiles = pg => pg.evaluate(() => [...document.querySelectorAll('#modal .erw
   ok('① the two OKX wallets show their API keys\' first digits («FAKE-K…» · «FAKE2-…») · W3 (alone on its exchange) none',
      /🔑\s*FAKE-K…/.test(by.W1.t) && /🔑\s*FAKE2-…/.test(by.W2.t) && !/🔑/.test(by.W3.t), { W1: by.W1.t, W2: by.W2.t, W3: by.W3.t });
   ok('① each OKX tile: in Earn $2750 · the coins (3) · its own today (W1 +$0.30 · W2 +$0.12) · green crumbs · the park state',
-     /\$2750/.test(by.W1.t) && /العملات: 3/.test(by.W1.t) && /\+\$0\.30/.test(by.W1.t) && /\+\$0\.12/.test(by.W2.t) && /فتات قابل للبيع: 1/.test(by.W1.t) && by.W1.green
+     /\$2750/.test(by.W1.t) && /العملات: 3/.test(by.W1.t) && /\+\$0\.30/.test(by.W1.t) && /\+\$0\.12/.test(by.W2.t) && /حصاد جاهز للبيع: 1/.test(by.W1.t) && by.W1.green
      && /الركن التلقائي متوقف/.test(by.W1.t), { W1: by.W1.t, W2: by.W2.t });
   ok('① W3: «قراءة Earn غير متاحة لمنصة تست إكس بعد» · park not available there · shown dimmed',
      /قراءة Earn غير متاحة لمنصة تست إكس بعد/.test(by.W3.t) && /الركن غير متاح لمنصتها بعد/.test(by.W3.t) && by.W3.off, by.W3);
@@ -65,7 +65,7 @@ const tiles = pg => pg.evaluate(() => [...document.querySelectorAll('#modal .erw
   await pg.click('#modal .ernback'); await sleep(1100);
   T = await tiles(pg);
   const by2 = Object.fromEntries(T.map(x => [x.w, x]));
-  ok('③ back on the tiles: W1 still has its green crumbs · W2 none', T.length === 3 && by2.W1.green && /فتات قابل للبيع: 1/.test(by2.W1.t) && !by2.W2.green && !/فتات قابل للبيع/.test(by2.W2.t), { W1: by2.W1.t, W2: by2.W2.t });
+  ok('③ back on the tiles: W1 still has its green crumbs · W2 none', T.length === 3 && by2.W1.green && /حصاد جاهز للبيع: 1/.test(by2.W1.t) && !by2.W2.green && !/حصاد جاهز للبيع/.test(by2.W2.t), { W1: by2.W1.t, W2: by2.W2.t });
   // ④ W3's page
   await pg.click('#modal .erw[data-w="W3"]'); await sleep(1100);
   t = await mtext(pg);

@@ -26498,14 +26498,16 @@ def _pk_future(b, st, cp, drop=PARK_DROP):
 def _pk_needs(wid, eid=None):
     """🅿️ حاجة البوتات في هذه المحفظة لكل عملة = ما تمسكه حراً (مطالباتها) + مشترياتها/مبيعاتها خلال تحرك 15% ضدها ·
     + المُراكِمات (عملتها وقيد شرائها) + دولار البوتات الموقوفة مؤقتاً ⇒ ({عملة: كمية}, {عملة: [بوتات]})"""
-    need, who = {}, {}
+    need, who, per = {}, {}, {}
 
-    def add(c, q, nm):
+    def add(c, q, nm, lb=None):
         if q > 0:
             need[c] = need.get(c, 0.0) + q
             who.setdefault(c, [])
             if nm not in who[c]:
                 who[c].append(nm)
+            P_ = per.setdefault(c, {})                    # 🏦 v3.36.85: حصة كل بوت (للعرض: كيف تتقاسم البوتات الدولار)
+            P_[lb or nm] = P_.get(lb or nm, 0.0) + q
     for b in bot_dirs().values():
         cfg = b.get("cfg") or {}
         k = str(cfg.get("api_key") or "").strip()
@@ -26514,9 +26516,10 @@ def _pk_needs(wid, eid=None):
         st = _safe(load_json, paths_of(b)[0], default={}) or {}
         cp = float(PX.get(b.get("symbol")) or st.get("current_price") or 0)
         nm = os.path.basename(str(b["dir"]).rstrip("/\\")) or b.get("symbol")
+        _lb = f"{(_BOT_KINDS.get(str(cfg.get('bot_type') or 'grid')) or {}).get('ico', '🤖')} {b.get('symbol')}"
         for src in ((_safe(_gd_free_claims, b, st, default={}) or {}), (_safe(_pk_future, b, st, cp, default={}) or {})):
             for c, q in src.items():
-                add(c, float(q or 0), nm)
+                add(c, float(q or 0), nm, _lb)
     try:
         ast = acc_state() or {}
         for a in acc_cfgs() or []:
@@ -26534,7 +26537,11 @@ def _pk_needs(wid, eid=None):
             add(q, float(_cw_held(wid, q) or 0), "⏳ وقف شراء مؤقت")
     except Exception:
         pass
+    _PK_PER[(wid, eid)] = per
     return need, who
+
+
+_PK_PER = {}                   # 🏦 v3.36.85: (محفظة، منصة) ⇒ {عملة: {بوت: كمية}} — آخر حساب للحاجة (للعرض فقط)
 
 
 _PK_OUT = []
@@ -27087,6 +27094,7 @@ def park_view(now=None):
     for wid, w in W.items():
         name = w["name"]
         need, who = _safe(_pk_needs, wid, w.get("ex"), default=({}, {})) or ({}, {})
+        per = _PK_PER.get((wid, w.get("ex"))) or {}
         trade = {str(d.get("ccy") or "").upper(): d for d in (WDET.get(name) or [])}
         flex = {}
         for it in (WEARN.get(name) or {}).get("flex") or []:
@@ -27105,7 +27113,8 @@ def park_view(now=None):
             rows.append({"wid": wid, "w": name, "ccy": c, "px": px, "free": round(av, 10), "trade": round(tot, 10), "earn": round(fx, 10),
                          "total_usd": round(total, 2), "need": round(float(need.get(c) or 0), 10), "who": (who.get(c) or [])[:6],
                          "st": st, "ack": bool(S.get("ack")), "small": total < PARK_SMALL_USD, "below": total <= cf["floor"],
-                         "fail": float(S.get("fail") or 0) > now, "t_park": S.get("t_park"), "rate": _earn_apr_of(c, w.get("ex")), "ex": w.get("ex")})
+                         "fail": float(S.get("fail") or 0) > now, "t_park": S.get("t_park"), "rate": _earn_apr_of(c, w.get("ex")), "ex": w.get("ex"),
+                         "per": sorted(([k, round(v, 10)] for k, v in (per.get(c) or {}).items() if v > 0), key=lambda x: -x[1])[:10]})
     rows.sort(key=lambda r: (r["w"], -r["total_usd"]))
     unsup = [{"w": w.get("name", ""), "ex": ex_id_of_wallet(w), "ex_name": ex_get(ex_id_of_wallet(w)).name}
              for w in (app_cfg().get("wallets") or []) if w.get("api") and not ex_get(ex_id_of_wallet(w)).can("earn_move")]
@@ -27218,7 +27227,7 @@ def earn_do(data):
                     B["crumb"][f"{n}|{ccy}"] = round(e, 12)
                     n0 += 1
             _eb_save()
-        return {"ok": bool(n0), "msg": f"🧹 صُفّر فتات {ccy} — يبدأ العد من الآن" if n0 else f"لا ربح متجمّع لـ {ccy} الآن"}
+        return {"ok": bool(n0), "msg": f"✅ بدأ حصاد {ccy} من جديد — يُعدّ من الآن" if n0 else f"لا ربح متجمّع لـ {ccy} الآن"}
     return {"ok": False, "msg": "طلب غير معروف"}
 
 
@@ -32141,6 +32150,10 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 .ernt{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .ernt span{font-size:11px;color:var(--mut2)}.ernt b{font-size:16px}
 .ernr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.pkex{margin:8px 0;font-size:12px;line-height:1.7}.pkex table{width:100%;border-collapse:collapse;margin-top:4px}
+.pkex td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}.pkex td:first-child{white-space:nowrap;color:var(--mut2)}
+.pkset label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pkper{line-height:1.8}
+.ernhow{margin-top:10px;font-size:12px;line-height:1.8}.ernhow summary{cursor:pointer;font-weight:700}.ernhow p{margin:6px 0}
 .erws{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:4px}
 .erw{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;margin:0;text-align:start;font:inherit;font-weight:400;color:var(--tx);background:var(--card2);
   border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer;min-width:0;white-space:normal}
@@ -32229,7 +32242,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
       <button onclick="openFlow()" title="خريطة الأرباح: من أين يأتي الربح وإلى أين يذهب — البوتات ⇐ المُراكِمات ⇐ الربح (لكل محفظة) · مباشر">🗺️ الخريطة</button>
       <button onclick="openWallets()" title="الارتباط: المحافظ (مفاتيح OKX) وتيليغرام">🔗 الارتباط</button>
       <button onclick="openWalletView()">💰 محفظتي</button>
-      <button id="bEarn" onclick="openEarn()" title="Earn: خانة لكل محفظة (منصتها) — ما في Earn وربح اليوم والشهر والفتات القابل للبيع">🏦 Earn</button>
+      <button id="bEarn" onclick="openEarn()" title="Earn: خانة لكل محفظة (منصتها) — ما في Earn وربح اليوم والشهر والحصاد الجاهز للبيع">🏦 Earn</button>
       <button id="bGuard" onclick="openGuard()" title="الرقابة: مطابقة الأرصدة والأوامر مع المنصة وكشف البوت الميت">🛡️ الرقابة</button>
       <button id="bNotes" onclick="openNotes()" title="الملاحظات: كتابات وصور للتذكير — تُحفظ في جهازك فقط">📝 الملاحظات</button>
       <button id="bArch" onclick="openArchive()" title="الأرشيف: البوتات المحذوفة — إعداداتها ووقت تشغيلها وربحها">🗄️ الأرشيف</button>
@@ -34561,7 +34574,7 @@ function recDetails(b){
       <tr><td style="text-align:right">مبلغ كل أمر</td><td class="num">${recAmt(r)}${sell&&r.amt_usd?' (يبيع عملات بقيمته)':''}</td></tr>
       <tr><td style="text-align:right">📏 نطاق المواعيد</td><td class="num">${recRng(r)}</td></tr>
       <tr><td style="text-align:right">💸 العمولات المدفوعة</td><td class="num">${Object.entries(r.fees||{}).map(([k,v])=>(+v).toPrecision(4)+' '+gEsc(k)).join(' + ')||'—'} · نسبة حسابك ${(+r.fee_rate||0.1)}%</td></tr>
-      <tr><td style="text-align:right" title="فتات التقريب الذي لا يُباع بخطوة المنصة — يخرج مع الخروج القادم ويُحسب في ربحه">🧹 كسور تنتظر الخروج القادم</td><td class="num">${(+r.dust||0)>0?(sell?(+r.dust).toFixed(6)+'$':recC(r.dust)+' '+gEsc(r.base||'')):'—'}</td></tr>
+      <tr><td style="text-align:right" title="كسور التقريب التي لا تُباع بخطوة المنصة — يخرج مع الخروج القادم ويُحسب في ربحه">🧹 كسور تنتظر الخروج القادم</td><td class="num">${(+r.dust||0)>0?(sell?(+r.dust).toFixed(6)+'$':recC(r.dust)+' '+gEsc(r.base||'')):'—'}</td></tr>
       <tr><td style="text-align:right">🎯 هدف الربح</td><td class="num">${r.tp}% (صافي بعد العمولتين)</td></tr>
       <tr><td style="text-align:right">🛡️ حد الأمان</td><td class="num">${recEx(r.cap,r)}</td></tr>
       ${r.mode==='avg'?'':`<tr><td style="text-align:right">⚖️ إعادة استثمار الربح</td><td class="num">${r.ri_pct}%</td></tr>`}
@@ -39914,15 +39927,16 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
   const kd={park:'🅿️ ركن',pull:'↩️ سحب'};
   let h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
     <button class="${C.on?'on ':''}pkon" onclick="parkSet({on:${!C.on}})">${C.on?'✅ يعمل — اضغط للإيقاف':'⛔ متوقف — اضغط للتشغيل'}</button></div>
-   <p class="sthelp" style="margin:6px 0">يترك في حساب التداول <b>حاجة البوتات + ${+C.keep}%</b> لكل عملة وللدولار، ويركن الزائد في Earn المرن ليربح.
-    الحاجة = ما تمسكه البوتات حراً + ما ستشتريه (أو تبيعه) إذا تحرك السعر ضدها ${P.drop||15}%.
-    إذا نزل الحر إلى الحاجة + ${+C.low}% يعود الفرق من Earn فوراً · وإذا زاد إلى الحاجة + ${+C.high}% يُركن الزائد (مرة كل 12 ساعة لكل عملة على الأكثر).
-    لا حركة أقل من ${P.min||10}$ · عملة مجموعها أقل من ${P.small||25}$ لا تُلمس · عملة مجموعها (التداول + Earn) يصل <b>${+C.floor}$</b> تعود كلها إلى التداول ويتوقف ركنها حتى توافق ▶️.
-    Earn المرن فقط — لا يلمس الثابت ولا أوامر البوتات · كل حركة طلبان فقط · يصلك إشعار مع كل ركن وسحب وتوقف.</p>
-   <div class="pkset"><label>الإبقاء +<input id="pkKeep" type="number" min="1" max="300" step="1" value="${+C.keep}" class="ernin" dir="ltr">%</label>
-    <label>السحب عند +<input id="pkLow" type="number" min="0" max="299" step="1" value="${+C.low}" class="ernin" dir="ltr">%</label>
-    <label>الركن عند +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
-    <label>حد العملة<input id="pkFloor" type="number" min="${P.small||25}" step="5" value="${+C.floor}" class="ernin" dir="ltr">$</label>
+   <p class="sthelp" style="margin:6px 0">المال الذي لا تحتاجه بوتاتك الآن يربح في Earn المرن، ويعود إلى التداول وحده قبل أن تحتاجه.
+    <b>حاجة البوتات</b> لكل عملة وللدولار = مجموع ما يحتاجه كل بوت على المحفظة: ما يمسكه حراً لأوامره + ما سيشتريه (أو يبيعه) إذا تحرك السعر ضده ${P.drop||15}% —
+    البوتات العاملة والموقوفة والمُراكِمات معاً، وفي صفحة كل محفظة ترى حصة كل بوت.</p>
+   ${pkExample(R,C)}
+   <p class="sthelp" style="margin:6px 0">لا حركة أقل من ${P.min||10}$ · عملة مجموعها أقل من ${P.small||25}$ لا تُلمس · Earn المرن فقط — لا يلمس الثابت ولا أوامر البوتات ·
+    كل حركة طلبان فقط · يصلك إشعار مع كل ركن وسحب وتوقف.</p>
+   <div class="pkset"><label>🟢 يبقى في التداول: حاجة البوتات +<input id="pkKeep" type="number" min="1" max="300" step="1" value="${+C.keep}" class="ernin" dir="ltr">%</label>
+    <label>↩️ يعود من Earn إذا نزل الحر إلى: الحاجة +<input id="pkLow" type="number" min="0" max="299" step="1" value="${+C.low}" class="ernin" dir="ltr">%</label>
+    <label>🅿️ يُركن في Earn إذا زاد الحر على: الحاجة +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
+    <label>⏸️ يتوقف ركن العملة إذا أصبح مجموعها (التداول + Earn):<input id="pkFloor" type="number" min="${P.small||25}" step="5" value="${+C.floor}" class="ernin" dir="ltr">$ أو أقل</label>
     <button onclick="parkSet({keep:+$('#pkKeep').value,low:+$('#pkLow').value,high:+$('#pkHigh').value,floor:+$('#pkFloor').value})">💾 حفظ</button></div>`;
   if(part==='rows')h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
     <span class="pkst">${C.on?'✅ يعمل':'⛔ متوقف'}</span></div>
@@ -39936,13 +39950,24 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
     <div class="ernr1">${coinTag(x.ccy)}<b>${gEsc(x.ccy)}</b>${exBadge(x.ex,1)}${multi?`<span class="ernmut">👛 ${gEsc(x.w)}</span>`:''}<span class="pkst">${x.small?'· أقل من '+(P.small||25)+'$ — لا يُلمس':(x.below&&x.st==='new'?'· تحت الحد — لا يُركن':stl[x.st]||'')}${x.ack?' · الحد معلّق':''}${x.fail?' · ⏳ ينتظر بعد رفض':''}</span>
      <b class="num ernv" dir="ltr">$${vaD(x.total_usd)}</b></div>
     <div class="ernr2">🤖 حاجة البوتات <span class="num" dir="ltr">${stN(x.need)}</span> · 🔄 حر <span class="num" dir="ltr">${stN(x.free)}</span> · 🏦 في Earn <span class="num" dir="ltr">${stN(x.earn)}</span>${x.rate!=null?` · ${(+x.rate).toFixed(2)}%`:''}</div>
-    ${x.who&&x.who.length?`<div class="ernr2 ernmut">${x.who.map(gEsc).join(' · ')}</div>`:''}
+    ${(x.per||[]).length?`<div class="ernr2 ernmut pkper">🤖 حصة كل بوت: ${x.per.map(p=>`${gEsc(p[0])} <span class="num" dir="ltr">${/^USD/.test(x.ccy)?'$'+vaD(p[1]):stN(p[1])}</span>`).join(' · ')}</div>`
+      :(x.who&&x.who.length?`<div class="ernr2 ernmut">${x.who.map(gEsc).join(' · ')}</div>`:'')}
     <div class="ernr2">${x.st==='floor'||x.st==='user'?`<button class="ernbtn" onclick="parkAct('resume','${x.wid}','${gEsc(x.ccy)}')">▶️ استئناف الركن</button>`:
       (!x.small?`<button class="ernbtn" onclick="parkAct('stop','${x.wid}','${gEsc(x.ccy)}')">⏸️ لا تركن هذه العملة</button>`:'')}
      ${+x.earn>0?`<button class="ernbtn" onclick="parkAct('pull_all','${x.wid}','${gEsc(x.ccy)}')">↩️ أرجع ما في Earn الآن</button>`:''}</div></div>`).join('')}</div>`;
   if(G.length)h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px">🧾 آخر الحركات (${G.length})</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${G.map(g=>
     `<div class="ernr2">${g.ok?'✅':'⚠️'} ${kd[g.kind]||g.kind} ${gEsc(g.ccy)} <span class="num" dir="ltr">${g.amt}</span> (≈ $${vaD(g.usd)}) · ${noteWhen(g.t)} · ${gEsc(g.msg)}</div>`).join('')}</div></details>`;
   return h+'</div>'}
+/* 🏦 v3.36.85: مثال الركن بأرقام المالك — من أكبر حاجة دولار في محافظه (وإلا 1000$) */
+function pkExample(R,C){const ex=(R||[]).filter(x=>/^USD/.test(x.ccy)&&+x.need>0).sort((a,b)=>b.need-a.need)[0];
+  const n=ex?+ex.need:1000,k=+C.keep||20,lo=+C.low||10,hi=+C.high||30,f=v=>'$'+vaD(Math.round(v*100)/100);
+  const kv=n*(1+k/100),lv=n*(1+lo/100),hv=n*(1+hi/100);
+  return `<div class="pkex"><b>مثال${ex?` من محفظتك (${gEsc(ex.ccy)}${ex.w?' · 👛 '+gEsc(ex.w):''})`:''}:</b> بوتاتك تحتاج <b class="num" dir="ltr">${f(n)}</b>
+   <table><tr><td>🟢 يبقى في التداول</td><td>حاجة البوتات + ${k}% = <b class="num" dir="ltr">${f(kv)}</b></td></tr>
+   <tr><td>↩️ إذا نزل الحر إلى</td><td>الحاجة + ${lo}% = <b class="num" dir="ltr">${f(lv)}</b> ⇐ يعود الفرق من Earn فوراً حتى <b class="num" dir="ltr">${f(kv)}</b></td></tr>
+   <tr><td>⚪ بين الحدّين</td><td>لا حركة</td></tr>
+   <tr><td>🅿️ إذا زاد الحر على</td><td>الحاجة + ${hi}% = <b class="num" dir="ltr">${f(hv)}</b> ⇐ يُركن الزائد في Earn حتى يبقى <b class="num" dir="ltr">${f(kv)}</b> (مرة كل 12 ساعة لكل عملة على الأكثر)</td></tr>
+   <tr><td>⏸️ إذا أصبح مجموع العملة</td><td>(التداول + Earn) <b class="num" dir="ltr">${f(+C.floor||100)}</b> أو أقل ⇐ يعود كل ما في Earn إلى التداول ويتوقف ركنها حتى توافق ▶️</td></tr></table></div>`}
 async function parkSet(b){try{const r=await api('/api/park',Object.assign({act:'cfg'},b));toast(r.msg,r.ok)}catch(e){}openEarn()}
 async function parkAct(a,w,c){try{const r=await api('/api/park',{act:a,wid:w,ccy:c});toast(r.msg,r.ok)}catch(e){}setTimeout(earnRe,a==='pull_all'?1500:0)}
 /* 🏦 v3.36.82: كرت Earn — كل العملات من كل المحافظ في كرت واحد · ربح اليوم وأمس والشهر · الفتات الأخضر · العائد الحقيقي */
@@ -39958,7 +39983,7 @@ function earnTile(x,on){
   return `<button type="button" class="erw${x.green?' green':''}${x.read?'':' off'}" data-w="${gEsc(x.w)}" onclick="openEarnW(${ernQ(x.w)})" title="اضغط لترى عملات هذه المحفظة وربحها والركن فيها">
    <span class="erw1">${exBadge(x.ex)}<b>👛 ${gEsc(x.w)}</b>${x.key?`<span class="num erwk" dir="ltr" title="أول أرقام مفتاح API — محفظتان على المنصة نفسها">🔑 ${gEsc(x.key)}</span>`:''}<span class="erwgo" aria-hidden="true">‹</span></span>
    ${x.read?`<span class="erw2"><b class="num erwv" dir="ltr">$${vaD(x.usd)}</b><span class="ernmut">في Earn · العملات: ${x.n}</span></span>
-   <span class="erw3">📅 اليوم <b class="num" dir="ltr" style="color:var(--green)">+$${vaD(x.today)}</b>${x.green?` · <span class="erngo">🟢 فتات قابل للبيع: ${x.green}</span>`:''}${x.errs?` · <span style="color:var(--red)">⚠️ خطأ في القراءة</span>`:''}</span>`:
+   <span class="erw3">📅 اليوم <b class="num" dir="ltr" style="color:var(--green)">+$${vaD(x.today)}</b>${x.green?` · <span class="erngo">🌾 حصاد جاهز للبيع: ${x.green}</span>`:''}${x.errs?` · <span style="color:var(--red)">⚠️ خطأ في القراءة</span>`:''}</span>`:
    `<span class="erw3">قراءة Earn غير متاحة لمنصة ${gEsc(x.ex_name)} بعد</span>`}
    <span class="erw3">${pk}</span></button>`}
 async function openEarn(){_EARNW=null;let r=null;await exLoad();try{r=await api('/api/earn',0,1)}catch(e){}
@@ -39968,7 +39993,7 @@ async function openEarn(){_EARNW=null;let r=null;await exLoad();try{r=await api(
     والسحب أو انتهاء منتج لا يُحسب خسارة. ${C.day_note?'يصلك إشعار واحد بربح اليوم عند نهايته.':'إشعار نهاية اليوم مطفأ.'}</p>`;
   if(!T.length)h+=`<p style="color:var(--mut)">لا توجد محافظ بمفاتيح — أضفها من 🔗 الارتباط</p>`;
   else h+=`<div class="erws">${T.map(x=>earnTile(x,on)).join('')}</div>
-   <p class="ernmut" style="font-size:11px;margin:6px 0 0">اضغط خانة المحفظة لترى عملاتها والفتات والركن فيها${T.some(x=>x.key)?' · 🔑 أول أرقام مفتاح API يميّز محفظتين على المنصة نفسها':''}.</p>`;
+   <p class="ernmut" style="font-size:11px;margin:6px 0 0">اضغط خانة المحفظة لترى عملاتها وحصادها والركن فيها${T.some(x=>x.key)?' · 🔑 أول أرقام مفتاح API يميّز محفظتين على المنصة نفسها':''}.</p>`;
   h+=`<div class="panel" style="margin-top:12px"><b style="font-size:13px">🔔 إشعارات Earn</b>
    <label class="ernck"><input type="checkbox" id="ernDay" ${C.day_note?'checked':''}> ربح اليوم عند نهايته (إشعار واحد في اليوم)</label>
    <label class="ernck"><input type="checkbox" id="ernApr" ${C.apr_on?'checked':''}> عائد مرتفع لعملة تملكها — مرة في اليوم لكل عملة، إذا وصل عائدها السنوي
@@ -39984,8 +40009,12 @@ async function openEarnW(n){_EARNW=String(n);let r=null;await exLoad();try{r=awa
   if((r.unsup||[]).length)h+=`<p class="ernmut" style="font-size:12px;margin:8px 0">${exBadge(W.ex,1)} قراءة Earn غير متاحة لمنصة ${gEsc(W.ex_name||'')} بعد</p>`;
   else if(!L.length)h+=`<p style="color:var(--mut)">لا توجد عملات في Earn الآن${r.t?'':' — ⏳ جارٍ القراءة من المنصة'}</p>`;
   else h+=`<div class="panel earnc"><div style="display:flex;flex-direction:column;gap:6px">${L.map(earnRow).join('')}</div>
-   <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») أصبح قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
-    بعد أن تبيعها بنفسك اضغط «🧹» ليبدأ العد من جديد.</p></div>`;
+   <details class="ernhow"><summary>❓ كيف تُحسب الأرقام هنا</summary>
+    <p><b>📅 ربح اليوم:</b> المنصة تعطي لكل عملة في Earn «الربح المتجمّع» (كل ما ربحته منذ دخلت Earn). اللوحة تقرؤه كل دقيقتين، والزيادة بين قراءتين هي ربح
+     تلك الدقيقتين — تُجمع لليوم بعملتها وبالدولار بسعرها. السحب أو انتهاء منتج لا يُحسب خسارة.</p>
+    <p><b>🌾 الحصاد:</b> ما ربحته العملة في Earn منذ آخر مرة ضغطت «✅ بعته». يصبح <b>🟢 جاهزاً للبيع</b> إذا زادت قيمته على ${vaD(r.crumb_usd)}$ وكان ≥ ${r.crumb_min} × أقل كمية
+     تقبلها المنصة — إشارة فقط، لا يُباع شيء آلياً. بعد أن تبيعه بنفسك اضغط «✅ بعته» ليبدأ العد من جديد (الدولار لا يحتاج بيعاً).</p>
+    <p><b>🏦 في Earn الآن:</b> قيمة ما في Earn المرن والثابت بسعر العملة الآن · <b>العائد %:</b> عائد الإقراض السنوي الحقيقي للعملة في آخر ساعة.</p></details></div>`;
   (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
   h+=(typeof parkHtml==='function'?parkHtml(r,'rows'):'');
   showModal(`<h2>🏦 Earn — 👛 ${gEsc(W.w||n)}</h2>${h}${earnBtns()}`)}
@@ -39994,10 +40023,10 @@ function earnRow(c){const W=c.wallets||[],multi=(_EARN&&_EARN.n_wallets>1);
     +c.trade>0?`🔄 تداول <span class="num" dir="ltr">${stN(c.trade)}</span>`:''].filter(Boolean).join(' · ');
   const apr=c.apr!=null?`<span class="num" dir="ltr" title="العائد السنوي لإقراض Earn المرن (آخر ساعة)">${(+c.apr).toFixed(2)}%</span>`:(+c.apr_fixed>0?`<span class="num" dir="ltr" title="عائد المنتج الثابت">${+c.apr_fixed}%</span>`:'');
   const cr=c.stable?(+c.crumb>0?`<span class="ernmut">💵 +${stN(c.crumb)} — دولار لا يحتاج بيعاً</span>`:''):
-    (+c.crumb>0?`<span class="${c.green?'erngo':'ernmut'}">${c.green?'🟢 قابل للبيع':'🌱 فتات'} +<span class="num" dir="ltr">${stN(c.crumb)}</span> ≈ $${vaD(c.crumb_usd)}</span>`:'');
+    (+c.crumb>0?`<span class="${c.green?'erngo':'ernmut'}">${c.green?'🌾 حصاد 🟢 جاهز للبيع':'🌾 حصاد'} +<span class="num" dir="ltr">${stN(c.crumb)}</span> ≈ $${vaD(c.crumb_usd)}</span>`:'');
   return `<div class="ernr${c.green?' green':''}" data-ex="${gEsc(c.ex||'okx')}"><div class="ernr1">${coinTag(c.ccy)}<b>${gEsc(c.ccy)}</b>${exBadge(c.ex,1)}${apr}<b class="num ernv" dir="ltr">$${vaD(c.usd)}</b></div>
    <div class="ernr2">${parts}${+c.earn>0?` · ربح المنصة المتجمّع <span class="num" dir="ltr" style="color:var(--green)">+${stN(c.earn)}</span>`:''}</div>
-   ${cr?`<div class="ernr2">${cr}${+c.crumb>0?` <button class="ernbtn" onclick="earnCrumb('${gEsc(c.ccy)}','${gEsc(c.ex||'')}')" title="بعتها بنفسك؟ ابدأ العد من الآن">🧹</button>`:''}</div>`:''}
+   ${cr?`<div class="ernr2">${cr}${+c.crumb>0?` <button class="ernbtn" onclick="earnCrumb('${gEsc(c.ccy)}','${gEsc(c.ex||'')}')" title="بعت حصاد هذه العملة بنفسك؟ يبدأ العد من الآن">✅ بعته</button>`:''}</div>`:''}
    ${multi?`<div class="ernr2 ernmut">${W.map(w=>`👛 ${gEsc(w.w)}: ${stN((+w.flex||0)+(+w.fixed||0))}${w.sell?' 🟢':''}`).join(' · ')}</div>`:''}</div>`}
 async function earnCrumb(c,x){try{const r=await api('/api/earn',{act:'crumb_reset',ccy:c,ex:x||'',w:_EARNW||''});toast(r.msg,r.ok)}catch(e){}earnRe()}
 async function earnCfgSave(){try{const r=await api('/api/earn',{act:'cfg',day_note:!!($('#ernDay')||{}).checked,apr_on:!!($('#ernApr')||{}).checked,apr_min:+(($('#ernMin')||{}).value||8)});

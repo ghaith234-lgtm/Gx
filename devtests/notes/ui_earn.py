@@ -79,6 +79,13 @@ try:
         W += [{"name": "W2", "api": "FAKE2-KEY", "sec": "FAKE-SECRET2", "pass": "FAKE-PASS2"},
               {"name": "W3", "api": "TX-KEY", "sec": "TX-SECRET", "pass": "", "exchange": "testex"}]
     json.dump({"wallets": W}, open(os.path.join(R, "monitor_config.json"), "w"))
+    # 🏦 v3.36.85: بوتان على W1 يتقاسمان الدولار (شبكة XRP + دوري شرائي) ⇒ حصة كل بوت في صفوف الركن
+    K = {"api_key": "FAKE-KEY", "secret_key": "FAKE-SECRET", "passphrase": "FAKE-PASS"}
+    for nm, c, st, sn in (("bot_grid", dict(K, symbol="XRP-USDT", bot_type="grid", usd_value=10, grid_percentage=0.01), {"current_price": 2.0}, "grid_state_XRP-USDT.json"),
+                          ("bot_rec", dict(K, symbol="SOL-USDT", bot_type="rec_buy", amount=20, every=1, unit="d"), {"current_price": 150.0}, "rec_state_SOL-USDT.json")):
+        os.makedirs(os.path.join(R, nm), exist_ok=True)
+        json.dump(c, open(os.path.join(R, nm, f"config_{c['symbol']}.json"), "w"))
+        json.dump(st, open(os.path.join(R, nm, sn), "w"))
     open(os.path.join(R, "_l.py"), "w").write(LAUNCH)
     P1 = port()
     d = subprocess.Popen([sys.executable, os.path.join(R, "_l.py"), R, str(P1)], stdout=subprocess.PIPE, text=True, env=env)

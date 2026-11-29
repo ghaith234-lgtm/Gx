@@ -44,8 +44,8 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   const rx = rows.find(r => /XRP/.test(r.t)) || {}, ru = rows.find(r => /USDT/.test(r.t)) || {};
   ok('② a tap on the tile opens the wallet: «🏦 Earn — 👛 W1» · back to all wallets · its today $0.42 · one row per coin',
      /🏦 Earn — 👛 W1/.test(t) && /كل المحافظ/.test(t) && /اليوم[\s\S]*\$0\.42/.test(t) && rows.length === 3, { t: t.slice(0, 600), rows });
-  ok('② XRP: green «قابل للبيع» (12.5 earned ≈ $25) · its real rate 3.10% (not the 1% minimum) · USDT: not green (dollars)',
-     rx.g && /قابل للبيع/.test(rx.t) && /3\.10%/.test(rx.t) && !/1\.00%/.test(rx.t) && !ru.g && /4\.50%/.test(ru.t), { rx, ru });
+  ok('② XRP: green «🌾 حصاد 🟢 جاهز للبيع» (12.5 earned ≈ $25) · its real rate 3.10% (not the 1% minimum) · USDT: not green (dollars)',
+     rx.g && /حصاد 🟢 جاهز للبيع/.test(rx.t) && !/فتات/.test(rx.t) && /✅ بعته/.test(rx.t) && /3\.10%/.test(rx.t) && !/1\.00%/.test(rx.t) && !ru.g && /4\.50%/.test(ru.t), { rx, ru });
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'earn_card.png'), fullPage: false });
   await pg.click('.earnc .ernr.green .ernbtn'); await sleep(1200);
   const g2 = await pg.evaluate(() => [...document.querySelectorAll('.earnc .ernr')].filter(r => r.classList.contains('green')).length);
@@ -57,7 +57,7 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   ok('④ the notices settings saved (end-of-day off · high rate 12%)', cf.apr_min === 12 && cf.day_note === false, cf);
   t = await mtext(pg);
   ok('⑤ the auto-park section: off at first, says what it does (need + 20% · +10% back · +30% parked · $10 · $25 · the floor $100)',
-     /الركن التلقائي في Earn المرن/.test(t) && /متوقف — اضغط للتشغيل/.test(t) && /حاجة البوتات \+ 20%/.test(t) && /100\$/.test(t) && /10\$/.test(t), t.slice(t.indexOf('الركن'), t.indexOf('الركن') + 700));
+     /الركن التلقائي في Earn المرن/.test(t) && /متوقف — اضغط للتشغيل/.test(t) && /حاجة البوتات \+ 20%/.test(t) && /\$100|100\$/.test(t) && /10\$/.test(t) && !/فتات/.test(t), t.slice(t.indexOf('الركن'), t.indexOf('الركن') + 700));
   await pg.click('.pkon'); await sleep(1300);
   t = await mtext(pg);
   const pk1 = (JSON.parse(fs.readFileSync(path.join(DIR, 'monitor_config.json'), 'utf8')).park || {});
@@ -73,6 +73,8 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   const prow = await pg.evaluate(() => [...document.querySelectorAll('.pkr')].map(r => r.innerText));
   ok('⑤ the floor saved ($150) · each coin with the bots\' need · free · in Earn · ⏸️ / ↩️ buttons',
      pk3.floor === 150 && prow.length >= 2 && prow.every(x => /حاجة البوتات/.test(x) && /في Earn/.test(x)) && prow.some(x => /أرجع ما في Earn/.test(x)), { pk3, prow });
+  const per = await pg.evaluate(() => [...document.querySelectorAll('.pkr .pkper')].map(r => r.innerText));
+  ok(`⑤ 🤖 each park row shows each bot's share of the need («${(per[0] || '').slice(0, 60)}») — how the bots share the dollars`, per.length >= 1 && per.every(x => /حصة كل بوت/.test(x)) && per.some(x => /XRP-USDT/.test(x) && /SOL-USDT/.test(x)), per);
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'earn_park.png'), fullPage: false });
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => openWalletView()); await sleep(1200);
