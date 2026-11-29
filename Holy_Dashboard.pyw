@@ -37887,12 +37887,24 @@ function earnHtml(E){if(!E||!E.t)return '';
   if(!h)return '';
   return `<div class="earnbox" style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px">
     <p style="color:var(--mut2);font-size:11px;line-height:1.7;margin:0">🏦 خارج حساب التداول — للعرض فقط: لا يستخدمها أي بوت ولا تدخل في أي ربح${tot>0?` · مجموعها <b class="num" dir="ltr">$${vaD(tot)}</b>`:''}${+E.earn_usd>0?` · ربح Earn المتجمّع ≈ <b class="num" dir="ltr" style="color:var(--green)">$${vaD(E.earn_usd)}</b>`:''}</p>${h}</div>`}
+/* 💰 v3.36.82: كل المحفظة برقم واحد = التداول + Earn المرن + Earn الثابت والستيكنغ + التمويل (عرض فقط) */
+function wAll(w){const U=((w||{}).earn||{}).usd||{},t=w&&w.eq!=null?+w.eq||0:null;
+  const p={trade:t,flex:+U.flex||0,fixed:+U.fixed||0,fund:+U.fund||0},has=!!((w||{}).earn&&(w.earn||{}).t);
+  p.all=t==null&&!has?null:Math.round(((t||0)+p.flex+p.fixed+p.fund)*100)/100;p.earn=has;return p}
+function wAllLine(p){const it=[['🔄','التداول',p.trade],['🏦','Earn المرن',p.flex],['🔒','Earn الثابت والستيكنغ',p.fixed],['💼','التمويل',p.fund]];
+  return `<div class="wall" style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--mut2);margin:-4px 0 10px">${it.filter((x,i)=>i===0||+x[2]>0).map(x=>
+    `<span>${x[0]} ${x[1]} <b class="num" dir="ltr" style="color:var(--tx)">${x[2]==null?'—':'$'+vaD(x[2])}</b></span>`).join('<span style="color:var(--line)">·</span>')}${p.earn?'':
+    '<span>🏦 Earn ⏳ جارٍ القراءة</span>'}</div>`}
 async function openWalletView(){let s={wallets:[]};try{s=await api('/api/settings')}catch(e){}
  const ws=s.wallets||[], bf=s.bot_fx||[];let h='';
+ if(ws.length>1){const A=ws.map(wAll),g=A.reduce((a,p)=>a+(+p.all||0),0);
+  h+=`<div class="panel wallsum" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:14px">💰 مجموع كل المحافظ</b>
+   <span class="num" dir="ltr" style="font-size:20px;background:linear-gradient(92deg,var(--cyan),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent">$${vaD(g)}</span>
+   <span style="font-size:11px;color:var(--mut2)">${ws.length} محافظ · التداول وEarn والتمويل معاً</span></div>`}
  h+=`<p style="color:var(--mut2);font-size:11px;line-height:1.75;margin:-6px 0 12px">📉 <b>أثر السعر اليوم</b> = كمية كل عملة لديك الآن (الحرة + المحجوزة في أوامر) × (سعرها الآن − سعرها في أول اليوم${s.fx_day?' '+s.fx_day:''}).
   أي كم تغيّرت <b>قيمة عملاتك بالدولار</b> بسبب حركة السعر فقط — <b>ليس ربحاً ولا خسارة تداول</b>، ودولاراتك (USDT) لا تتأثر. يعود حين يعود السعر.</p>`;
  if(!ws.length&&!bf.length)h+='<p style="color:var(--mut)">لا توجد محافظ بعد — أضفها من 🔗 الارتباط</p>';
- ws.forEach(w=>{h+=`<div class="panel" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">👛 ${w.name}</b><span class="num" style="font-size:19px;background:linear-gradient(92deg,var(--cyan),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent">${w.eq!=null?'$'+w.eq:'—'}</span>${w.fx&&w.fx.n?fxChip(w.fx.usd,true):''}${w.err?('<span style="color:var(--red);font-size:11px">'+w.err+'</span>'):''}</div>`;
+ ws.forEach(w=>{h+=`<div class="panel" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">👛 ${w.name}</b><span class="num" dir="ltr" title="كل المحفظة: التداول + Earn + التمويل" style="font-size:19px;background:linear-gradient(92deg,var(--cyan),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent">${(()=>{const p=wAll(w);return p.all!=null?'$'+vaD(p.all):'—'})()}</span>${w.fx&&w.fx.n?fxChip(w.fx.usd,true):''}${w.err?('<span style="color:var(--red);font-size:11px">'+w.err+'</span>'):''}</div>${wAllLine(wAll(w))}`;
   const cs=w.coins||[];
   if(cs.length){h+='<div style="display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow-y:auto">';
    cs.forEach(c=>{h+=fxRow(c)});
