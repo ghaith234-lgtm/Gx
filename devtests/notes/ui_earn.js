@@ -105,6 +105,20 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await pg.click('button:has-text("✕ بلا تذكير")'); await pg.click('#noteSv'); await sleep(1100);
   const st2 = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')).notes[0] || {};
   ok('⑧ editing shows the same time · «✕ بلا تذكير» removes it', back === when && !st2.rem, { back, when, rem: st2.rem });
+  // 🗺️ v3.36.85: Earn كأنه بوت في الخريطة
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
+  await pg.evaluate(() => ctModal()); await sleep(1500);
+  const ct = await mtext(pg);
+  ok('🪙 the coin trading window lists Earn like a bot: «XRP · 🏦 Earn · 👛 W1» (yesterday +0.6 XRP added at the day\'s end) · USDT too', /XRP · 🏦 Earn · 👛 W1/.test(ct) && /USDT · 🏦 Earn · 👛 W1/.test(ct), ct.slice(0, 600));
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
+  await pg.evaluate(() => openFlow()); await sleep(2500);
+  const fe = await pg.evaluate(() => { const n = document.querySelector('#flBody .fl-e'); return n ? n.innerText : '' });
+  if (SHOTS) { const el = await pg.$('#flBody .fl-lane'); if (el) await el.screenshot({ path: path.join(SHOTS, 'map_earn.png') }) }
+  ok(`🗺️ the map: the wallet has a «🏦 Earn» node beside its bots (today +0.21 XRP · added to coin trading 0.6 XRP · 0.05 USDT)`,
+     /🏦 Earn/.test(fe) && /\+0\.21 XRP/.test(fe) && /0\.6 XRP/.test(fe) && /0\.05 USDT/.test(fe) && !/0\.600000/.test(fe) && /\+\$?0\.42/.test(fe) && /تداول العملات/.test(fe), fe);
+  await pg.click('#flBody .fl-e'); await sleep(1200);
+  ok('🗺️ … a tap on it opens that wallet\'s Earn page', /🏦 Earn — 👛 W1/.test(await mtext(pg)), '');
+  await pg.evaluate(() => { try { hideModal(); closeFlow() } catch (e) {} }); await sleep(400);
   // 🔌 v3.36.83: المنصة — شارة OKX بصفوف Earn وبمحفظتي · 🔗 الارتباط يختار منصة المحفظة الجديدة
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => openEarnW('W1')); await sleep(1000);

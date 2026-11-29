@@ -13592,6 +13592,7 @@ COINTR_FILE = os.path.join(ROOT, "Holy_CoinTrade.json")
 ACCPL_FILE = os.path.join(ROOT, "Holy_AccProfit.json")
 _CT_T = _kinds(book="coin_trade")            # 📐 v3.32.0: من الجدول
 _CT_TL = {k: _BOT_KINDS[k]["lbl"] for k in _CT_T}
+_CT_TL["earn"] = "🏦 Earn"                    # 🏦 v3.36.85: ربح Earn كأنه بوت (ليس نوع بوت للنشر)
 
 
 def _ct_day(ts):
@@ -13706,6 +13707,8 @@ def coin_trade_tick():
             e["q"] = round(float(e.get("q") or 0) + q, 10)
             e["qr"] = round(float(e.get("qr") or 0) + qr, 10)
             e["c"] = int(e.get("c") or 0) + 1
+    if _safe(_ct_earn_book, T, daily, meta, since, default=False):
+        changed = True
     if first:
         _ct_backfill(T, booked, rel_live, live_k, since)
         T["v"] = 1
@@ -13715,8 +13718,48 @@ def coin_trade_tick():
     return T
 
 
+def _ct_earn_book(T, daily, meta, since):
+    """🏦 v3.36.85: ربح Earn في «تداول العملات» كأنه بوت — كل يوم انتهى يُضاف مرة واحدة: لكل محفظة ولكل عملة بعملتها ·
+    يوم قبل هذه النسخة (بلا تقسيم المحافظ) ⇒ لمحفظة Earn الوحيدة، أو «🏦 Earn» وحده حين تتعدد"""
+    today = datetime.now().strftime("%Y-%m-%d")
+    done = set(T.get("earn_days") or [])
+    with _EB_LOCK:
+        EBD = {d: dict(v) for d, v in (_eb_load().get("days") or {}).items() if isinstance(v, dict)}
+    one = [w.get("name", "") for w in _earn_wallets()]
+    hit = False
+    for d in sorted(EBD):
+        if d >= today or d in done:
+            continue
+        done.add(d)
+        hit = True
+        if since and d < since:
+            continue
+        D = EBD[d]
+        wc = D.get("wc") if isinstance(D.get("wc"), dict) and D.get("wc") else None
+        src = wc or {(one[0] if len(one) == 1 else ""): (D.get("c") or {})}
+        for nm, cs in src.items():
+            for c, q in (cs or {}).items():
+                try:
+                    q = float(q or 0)
+                except Exception:
+                    continue
+                if not (q > 0):
+                    continue
+                cu = str(c).upper()
+                k = f"earn|{nm}|{cu}"
+                e = daily.setdefault(d, {}).setdefault(k, {"b": cu, "q": 0.0, "qr": 0.0, "c": 0})
+                e["q"] = round(float(e.get("q") or 0) + q, 10)
+                e["c"] = int(e.get("c") or 0) + 1
+                meta[k] = {"sym": f"{cu}-USDT", "type": "earn", "b": cu, "w": nm}
+    if hit:
+        T["earn_days"] = sorted(done)[-800:]
+    return hit
+
+
 def _ct_name(k, m, live, dup):
     base = m.get("b") or "?"
+    if m.get("type") == "earn":                         # 🏦 v3.36.85
+        return f"{base} · 🏦 Earn" + (f" · 👛 {m.get('w')}" if m.get("w") else "")
     t = _CT_TL.get(m.get("type"), "")
     if m.get("old"):
         return f"{base} · {t} (قبل v3.30 · محذوف/قديم)"
@@ -13762,7 +13805,7 @@ def coin_trade_period(start, end, tick=False):
         t = B["q"] + B["qr"]
         out.append({"k": k, "name": _ct_name(k, m, live, grp.get((m.get("b"), m.get("type"), bool(m.get("old"))), 0) > 1),
                     "b": B["b"], "type": m.get("type") or "", "tl": _CT_TL.get(m.get("type"), ""), "mode": m.get("mode") or "",
-                    "live": k in live, "old": bool(m.get("old")), "q": round(B["q"], 10), "qr": round(B["qr"], 10), "t": round(t, 10),
+                    "live": k in live or m.get("type") == "earn", "old": bool(m.get("old")), "q": round(B["q"], 10), "qr": round(B["qr"], 10), "t": round(t, 10),
                     "c": B["c"], "act": sum(1 for v in B["d"].values() if abs(v) > 1e-14),
                     "best": {"d": best[0], "v": best[1]} if best and best[1] > 1e-14 else None, "days": B["d"]})
     out.sort(key=lambda x: (x["b"], -x["t"], x["k"]))
@@ -14549,6 +14592,43 @@ def _pf_amt(x, bal, coin=False):
     return round(amt, 10 if coin else 8)
 
 
+def _flow_earn_wallets():
+    """🏦 v3.36.85: محافظ الخريطة التي فيها Earn (أو أُضيف ربحها لتداول العملات) ⇒ {بصمة المفتاح: اسمها}"""
+    T = load_json(COINTR_FILE) or {}
+    booked = {str(m.get("w") or "") for m in ((T.get("bots") or {}) if isinstance(T, dict) else {}).values()
+              if isinstance(m, dict) and m.get("type") == "earn"}
+    out = {}
+    for w in _earn_wallets():
+        n = w.get("name", "")
+        E = WEARN.get(n) or {}
+        if E.get("unsupported"):
+            continue
+        has = any(float(it.get("amt") or 0) > 0 for src in ("flex", "fixed") for it in (E.get(src) or []))
+        if has or n in booked:
+            out[_gd_wid(str(w.get("api") or "").strip())] = n
+    return out
+
+
+def _flow_earn_node(wid, name, today):
+    """🏦 v3.36.85: عقدة Earn بالخريطة — اليوم لكل عملة (يُضاف نهاية اليوم) · ما أُضيف لتداول العملات حتى الآن · ما في Earn الآن"""
+    with _EB_LOCK:
+        D = dict(_eb_load()["days"].get(today) or {})
+    one = len(_earn_wallets()) == 1
+    tq = dict(((D.get("wc") or {}).get(name)) or (D.get("c") if one else {}) or {})   # محفظة Earn وحيدة ⇒ مجموع اليوم نفسه
+    tu = float(((D.get("w") or {}).get(name)) or (D.get("usd") if one else 0) or 0)
+    T = load_json(COINTR_FILE) or {}
+    tot = {}
+    for _d, row in ((T.get("daily") or {}) if isinstance(T, dict) else {}).items():
+        for k, e in (row or {}).items():
+            if str(k).startswith(f"earn|{name}|") and isinstance(e, dict):
+                b = e.get("b") or k.rsplit("|", 1)[-1]
+                tot[b] = tot.get(b, 0.0) + float(e.get("q") or 0)
+    E = WEARN.get(name) or {}
+    usd = sum(float(it.get("usd") or 0) for src in ("flex", "fixed") for it in (E.get(src) or []))
+    return {"id": "e:" + wid, "w": name, "today": {c: round(float(q), 10) for c, q in tq.items() if float(q or 0) > 0},
+            "today_usd": round(tu, 6), "tot": {c: round(q, 10) for c, q in tot.items() if q > 0}, "usd": round(usd, 2)}
+
+
 def flow_view():
     """🗺️ لقطة الخريطة (v3.23.0) — لكل محفظة: البوتات ⇒ 📥 صندوق الربح المحرر ⇒ المُراكِمات (نهاية اليوم بنسبها) و💰 الصندوق النهائي
     (الباقي — أو مباشر لو ماكو مُراكِم) · 🪙 العملة من البوت للمُراكِم/النهائي مباشرة · المُراكِم ⇒ النهائي (تحويل دولار/عملة · بيع · إنهاء).
@@ -14620,7 +14700,10 @@ def flow_view():
         v = float((e.get("daily") or {}).get(today) or 0)
         if abs(v) > 1e-12:
             ltd.setdefault(_led_wid(k, e, live) or "", []).append((k, e, v))
-    order = sorted(set(wbots) | set((pb.get("W") or {})) | aws | {w for w in ltd if w},
+    _ewm = _safe(_flow_earn_wallets, default={}) or {}     # 🏦 v3.36.85
+    for _w, _n in _ewm.items():
+        wlab.setdefault(_w, _n)
+    order = sorted(set(wbots) | set((pb.get("W") or {})) | aws | {w for w in ltd if w} | set(_ewm),
                    key=lambda w: (w not in aws, wlab.get(w) or w))
     closed = [x for x in (ast.get("_closed") or []) if isinstance(x, dict)]
     aw_of = {a.get("id"): acc_wid(a) for a in cfgs}
@@ -14745,7 +14828,8 @@ def flow_view():
         for pre, nm_ in (("s|", "sold"), ("w|", "wd"), ("x|", "end")):
             src[nm_] = round(sum(float((t or {}).get("t") or 0) for eid, t in edges.items()
                                  if eid.startswith(pre) and aw_of.get(eid[2:], "?") == wid), 8)
-        wallets.append({"wid": wid, "label": wlab.get(wid) or ("محفظة غير معروفة" if wid == "?" else wid), "ci": wi, "acc": wid in aws,
+        wallets.append({"earn": (_safe(_flow_earn_node, wid, _ewm[wid], today, default=None) if wid in _ewm else None),
+                        "wid": wid, "label": wlab.get(wid) or ("محفظة غير معروفة" if wid == "?" else wid), "ci": wi, "acc": wid in aws,
                         "sum_pct": sumw.get(wid, 0.0), "act_pct": actw.get(wid, 0.0), "mode": mode,
                         "bots": bl, "u_today": round(sum(x["u_today"] for x in bl), 6), "u_wait": round(sum(x["u_wait"] for x in bl), 6),
                         "held": round(sum((x["ri"] or {}).get("held", 0) for x in bl), 6), "rel": rel,
@@ -25988,6 +26072,8 @@ def _eb_tick(name, out, now=None):
                 D.setdefault("c", {})[c] = round(float(D["c"].get(c) or 0) + d, 12)
                 Dw = D.setdefault("w", {})                   # 🏦 v3.36.84: ربح كل محفظة وحدها
                 Dw[name] = round(float(Dw.get(name) or 0) + d * px, 6)
+                Dc = D.setdefault("wc", {}).setdefault(name, {})   # 🏦 v3.36.85: … ولكل عملة بعملتها (⇐ تداول العملات · الخريطة)
+                Dc[c] = round(float(Dc.get(c) or 0) + d, 12)
             for k in [k for k in L if k.startswith(pre) and k not in seen]:
                 L.pop(k, None)
         if len(B["days"]) > EARN_KEEP_DAYS:
@@ -26033,7 +26119,8 @@ def _eb_day_close(now=None):
                 mon = sum(float((v or {}).get("usd") or 0) for k, v in B["days"].items() if k[:7] == prev[:7])
                 msg = (f"🏦 ربح Earn ليوم {prev}: ≈ {usd:.2f}$\n"
                        + (" · ".join(f"{c} +{_okx_num(q)}" for q, c in cs[:8]) + (f" · و{len(cs) - 8} غيرها" if len(cs) > 8 else "") + "\n" if cs else "")
-                       + f"مجموع الشهر {prev[:7]}: ≈ {mon:.2f}$ — يُحسب من نمو الربح المتجمّع الذي تعيده المنصة")
+                       + f"مجموع الشهر {prev[:7]}: ≈ {mon:.2f}$ — يُحسب من نمو الربح المتجمّع الذي تعيده المنصة\n"
+                       + "🪙 يُضاف ربح كل عملة إلى «ربح تداول العملات» بعملتها — كأنه بوت")
         _eb_save()
     if msg:
         _earn_notify("USDT", msg)
@@ -32150,6 +32237,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 .ernt{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .ernt span{font-size:11px;color:var(--mut2)}.ernt b{font-size:16px}
 .ernr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.fl-ec{font-size:12px;font-weight:700;color:var(--amber);margin:-2px 0 6px;text-align:right;overflow-wrap:anywhere}
 .pkex{margin:8px 0;font-size:12px;line-height:1.7}.pkex table{width:100%;border-collapse:collapse;margin-top:4px}
 .pkex td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}.pkex td:first-child{white-space:nowrap;color:var(--mut2)}
 .pkset label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pkper{line-height:1.8}
@@ -37348,6 +37436,15 @@ function flBot(b){
   if(b.coin)rows.push(`<div class="r"><span>🪙 اليوم</span><b class="c">+${flC(b.c_today)} ${flE(b.base)}</b></div>`);
   return `<div class="fl-n fl-b" data-id="${flE(b.id)}" data-u="${b.usd?1:0}" data-c="${b.coin?1:0}" onclick="flInfo('${flE(b.id)}')">
     <h4><span class="dot${b.alive?' on':''}"></span>${flIco(b.type)} ${flE(b.name)} <small>${flE(b.sym)}</small></h4>${rows.join('')}</div>`}
+/* 🏦 v3.36.85: Earn كأنه بوت في الخريطة — ربحه يبقى في Earn ويُضاف إلى «ربح تداول العملات» بعملته نهاية اليوم */
+function flEarn(w){const E=w.earn||{},td=Object.entries(E.today||{}),tt=Object.entries(E.tot||{});
+  return `<div class="fl-n fl-b fl-e" data-id="${flE(E.id)}" data-u="0" data-c="1" onclick="openEarnW(${ernQ(E.w)})" title="اضغط: صفحة Earn لهذه المحفظة">
+    <h4><span class="dot on"></span>🏦 Earn <small>${flE(E.w)}</small></h4>
+    <div class="r"><span>🪙 اليوم</span><b class="c">${td.length?td.map(([k,v])=>`+${stN(+v)} ${flE(k)}`).join(' · '):'—'}</b></div>
+    <div class="r"><span>💵 بالدولار اليوم</span><b class="u">+${fl$(E.today_usd)}</b></div>
+    <div class="r"><span>📒 أُضيف لتداول العملات حتى الآن</span></div><div class="fl-ec" dir="ltr">${tt.length?tt.map(([k,v])=>`${stN(+v)} ${flE(k)}`).join(' · '):'—'}</div>
+    <div class="r"><span>🏦 في Earn الآن</span><b>${fl$(E.usd)}</b></div>
+    <div class="fl-why">يبقى في Earn ويُضاف إلى «🪙 ربح تداول العملات» بعملته في نهاية اليوم — كأنه بوت</div></div>`}
 function flAcc(a,r){
   const tl=`<span class="fl-tl${a.light==='g'||a.light==='r'?' blink':''}"><i class="r${a.light==='r'?' on':''}"></i><i class="y${a.light==='y'||a.light==='o'?' on':''}"></i><i class="g${a.light==='g'?' on':''}"></i></span>`;
   const waitWin=a.light==='r'&&/نافذة/.test(a.why);
@@ -37392,10 +37489,10 @@ function flRender(r){
     <div class="fl-note">👛 كل محفظة (مفتاح API) حسابها مستقل · 📥 يتجمّع ربح البوتات بالدولار في «الربح المحرر» ويذهب في <b>نهاية اليوم</b> إلى مُراكِمات محفظته بنسبها والباقي إلى <b>💰 الصندوق النهائي</b> · محفظة بلا مُراكِم ⇒ للنهائي <b>مباشرة</b> · 🪙 العملة تذهب خلال ثوانٍ (إلى المُراكِم بنسبة العملة — العملة نفسها والمحفظة نفسها — والباقي إلى النهائي) · المُراكِم ⇒ النهائي: 📤 تحويل (دولار أو عملة — زر في البطاقة) · 💰 بيع (ربح أو خسارة — المبلغ كله) · 🛑 إنهاء (عملته ودولاره) · 💠 إعادة الاستثمار تبقى في مكانها حتى تتحرّر · الحقن ليس ربحاً فلا يظهر · الأرقام على الخطوط من يوم التفعيل.</div>`;
   // 👛 v3.23.1: كل محفظة بإطار معزول لحالها (بوتاتها ⇒ 📥 المحرر ⇒ مُراكِماتها ⇒ 💰 النهائي) — ولا خط يطلع من إطاره
   const lane=w=>{const acc=r.accs.filter(a=>a.wid===w.wid);
-    const t=[w.bots.length?w.bots.map(flBot).join(''):'',w.rel?flRel(w):'',acc.length?acc.map(a=>flAcc(a,r)).join(''):'',flProfit(w)].filter(Boolean);
+    const t=[w.bots.length||w.earn?w.bots.map(flBot).join('')+(w.earn?flEarn(w):''):'',w.rel?flRel(w):'',acc.length?acc.map(a=>flAcc(a,r)).join(''):'',flProfit(w)].filter(Boolean);
     return `<div class="fl-lane" data-w="${flE(w.wid)}" style="--wc:${FL_WC[w.ci%FL_WC.length]}"><span class="fl-wlab">👛 ${flE(w.label)}${w.mode==='live'?' · ⚡ مباشر':''}</span>${t.map(x=>`<div class="fl-tier">${x}</div>`).join('<div class="fl-gap"></div>')}</div>`};
   let h='';
-  if(!r.wallets.some(w=>w.bots.length)&&!r.accs.length)h='<div class="fl-empty">لا توجد بوتات حقيقية بعد</div>';
+  if(!r.wallets.some(w=>w.bots.length||w.earn)&&!r.accs.length)h='<div class="fl-empty">لا توجد بوتات حقيقية بعد</div>';
   else h=`<div class="fl-lanes">${r.wallets.map(lane).join('')}</div>`;
   $('#flBody').innerHTML=h;
   document.querySelectorAll('#flBody .fl-n').forEach(n=>{n.onmouseenter=()=>flHL(n.dataset.id);n.onmouseleave=()=>flHL(null)});
@@ -40014,7 +40111,8 @@ async function openEarnW(n){_EARNW=String(n);let r=null;await exLoad();try{r=awa
      تلك الدقيقتين — تُجمع لليوم بعملتها وبالدولار بسعرها. السحب أو انتهاء منتج لا يُحسب خسارة.</p>
     <p><b>🌾 الحصاد:</b> ما ربحته العملة في Earn منذ آخر مرة ضغطت «✅ بعته». يصبح <b>🟢 جاهزاً للبيع</b> إذا زادت قيمته على ${vaD(r.crumb_usd)}$ وكان ≥ ${r.crumb_min} × أقل كمية
      تقبلها المنصة — إشارة فقط، لا يُباع شيء آلياً. بعد أن تبيعه بنفسك اضغط «✅ بعته» ليبدأ العد من جديد (الدولار لا يحتاج بيعاً).</p>
-    <p><b>🏦 في Earn الآن:</b> قيمة ما في Earn المرن والثابت بسعر العملة الآن · <b>العائد %:</b> عائد الإقراض السنوي الحقيقي للعملة في آخر ساعة.</p></details></div>`;
+    <p><b>🏦 في Earn الآن:</b> قيمة ما في Earn المرن والثابت بسعر العملة الآن · <b>العائد %:</b> عائد الإقراض السنوي الحقيقي للعملة في آخر ساعة.</p>
+    <p><b>🪙 في نهاية اليوم:</b> ربح Earn لكل عملة يُضاف إلى «ربح تداول العملات» بعملتها — كأنه بوت، ويظهر في 🗺️ الخريطة بجانب بوتات المحفظة.</p></details></div>`;
   (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
   h+=(typeof parkHtml==='function'?parkHtml(r,'rows'):'');
   showModal(`<h2>🏦 Earn — 👛 ${gEsc(W.w||n)}</h2>${h}${earnBtns()}`)}

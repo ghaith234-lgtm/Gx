@@ -54,6 +54,8 @@ m.balances_once()
 B = m._eb_load()
 d = m._earn_day()
 B["days"] = {d: {"usd": 0.42, "c": {"XRP": 0.21}}, m._earn_day(time.time() - 86400): {"usd": 1.25, "c": {"XRP": 0.6, "USDT": 0.05}}}
+B["days"][d]["wc"] = {"W1": {"XRP": 0.21}}                  # 🏦 v3.36.85: لكل محفظة ولكل عملة (⇐ الخريطة · تداول العملات)
+B["days"][m._earn_day(time.time() - 86400)]["wc"] = {"W1": {"XRP": 0.6, "USDT": 0.05}}
 if TILES:
     B["days"][d]["w"] = {"W1": 0.3, "W2": 0.12}
     B["days"][m._earn_day(time.time() - 86400)]["w"] = {"W1": 1.0, "W2": 0.25}

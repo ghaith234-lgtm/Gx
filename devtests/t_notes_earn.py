@@ -97,7 +97,9 @@ try:
     EARN_USERS = {"_wallet_earn", "balances_once", "settings_payload",                     # القراءة · التحديث · الإعدادات
                   "_earn_held", "earn_view", "earn_do", "_earn_coins",                      # 🏦 v3.36.82: كرت Earn (عرض · الفتات) · v3.36.84: صفوفه لمحفظة أو أكثر
                   "_park_cover", "_pk_flex", "_pk_fund", "_pk_wallet", "park_view", "park_do",   # 🅿️ الركن: يقرأ ما في Earn ليقرر نقله فقط
-                  "_pk_done"}                                                               # (يطلب قراءة جديدة بعد حركة)
+                  "_pk_done",                                                               # (يطلب قراءة جديدة بعد حركة)
+                  "_flow_earn_wallets", "_flow_earn_node"}                                  # 🗺️ v3.36.85: عقدة Earn بالخريطة (عرض فقط) — ربح Earn
+                  # يدخل «تداول العملات» بطلب المالك («ارباحه تنحسب تداول عملات … كانه بوت») من دفتر Earn نفسه، لا من أرصدة البوتات
     ok("⑤ only the reading, the refresh, the settings, the Earn card and the auto-park touch it — no bot's free coins, no profit total",
        set(users) <= EARN_USERS, sorted(set(users) - EARN_USERS))
 
