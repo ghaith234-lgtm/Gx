@@ -9565,8 +9565,7 @@ def _gd_apply(g, snap, now):
             for e in new_ev:
                 if e["ccy"] == ccy and str(e.get("id") or "").startswith("park:"):
                     if info.get("mode") not in ("dca", "mixed") and not info.get("inflight"):    # 🅿️ v3.36.82: الركن نقل رصيدك الحر ⇒ المتوقَّع يتحرك معه
-                        c["adj"] = round(float(c.get("adj") or 0.0) + float(e["q"]), 12)
-                        _gd_hist(c, "park", float(e["q"]), note=e["txt"], by="🅿️ الركن التلقائي", px=float(info.get("px") or 0))
+                        _gd_hist(c, "park", float(e["q"]), note=e["txt"], by="🅿️ الركن التلقائي", px=float(info.get("px") or 0))   # (السطر نفسه يحرّك المتوقَّع — مرة واحدة)
                     continue
                 if e["ccy"] == ccy:
                     c["pev"].append({k: e[k] for k in ("q", "ts", "id", "txt")})

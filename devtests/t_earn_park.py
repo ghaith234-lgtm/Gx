@@ -482,6 +482,33 @@ try:
        m.park_bill_ours(WID, "XRP", -540.0, ts, "b1") and m.park_bill_ours(WID, "XRP", -540.0, ts, "b1")
        and not m.park_bill_ours(WID, "XRP", -540.0, ts, "b2") and not m.park_bill_ours(WID, "XRP", -12.0, ts, "b3")
        and not m.park_bill_ours(WID, "XRP", 540.0, ts, "b4"), P()["ev"].get(WID))
+    # الرقابة نفسها: جولة أساس ⇒ ركن 456 XRP (حركة حساب من نوع تحويل) ⇒ ثم سحب حقيقي ليس منّا
+    GW = m._gd_wid("FAKE-KEY")
+    gg = {"wallets": {}, "events": [], "bots": {}}
+    gg = m._gd_load()
+
+    def gsnap(cash, bills, ev_max):
+        return {"wid": GW, "label": "W1", "ok_bal": True, "ok_pend": True, "ok_ev": True, "ev_complete": True, "baseline": False,
+                "bal": {"XRP": {"cash": cash, "avail": cash, "frozen": 0.0}, "USDT": {"cash": 100.0, "avail": 100.0, "frozen": 0.0}},
+                "pending": {}, "fills": [], "bills": bills, "ev_max": ev_max,
+                "coins": {"XRP": {"mode": "grid", "base_exp": 50.0, "handoff": 0.0, "acc": 0.0, "bots": ["XRP-USDT"], "px": 2.0, "tol_q": 0.1, "inflight": False}},
+                "quotes": {"USDT": {"bots_frozen": 0.0, "min_next": 10.0}}, "tracked": {}, "bots": {}, "details": {}, "acc": {}, "acc_ok": False, "err": [],
+                "free": {}, "qa_bots": {}, "qa_mt1": {}, "qa_bad": [], "qa_badn": [], "qa_seen": {}}
+    tg0 = time.time()
+    m._gd_apply(gg, gsnap(650.0, [], 1), tg0)
+    GC = gg["wallets"][GW]["coins"]["XRP"]
+    m._gd_hist(GC, "accept", 600.0, note="test baseline")       # المالك اعتمد عملاته الزائدة
+    m._gd_apply(gg, gsnap(650.0, [], 2), tg0 + 600)
+    d0 = GC.get("diff")
+    m._pk_ev(P(), GW, "XRP", -456.0, "opg:xfer")
+    tsb = int((tg0 + 700) * 1000)
+    m._gd_apply(gg, gsnap(194.0, [{"billId": "G1", "ccy": "XRP", "balChg": "-456", "type": "1", "subType": "12", "ordId": "", "ts": tsb}], tsb + 1), tg0 + 1200)
+    d1, ev1, hk = GC.get("diff"), [e.get("kind") for e in gg["events"]], [h.get("kind") for h in GC.get("hist") or []]
+    m._gd_apply(gg, gsnap(184.0, [{"billId": "G2", "ccy": "XRP", "balChg": "-10", "type": "1", "subType": "12", "ordId": "", "ts": tsb + 5000}], tsb + 6000), tg0 + 1800)
+    ok("⑫ the guard itself: our 456 XRP transfer ⇒ no «withdrawal» event · no difference (the expected moved ONCE) · «🅿️ ركن Earn» in its history · "
+       "a real withdrawal of 10 still shows (event + difference)",
+       d0 == 0 and abs(d1 or 0) < 1e-9 and "transfer" not in ev1 and hk[0] == "park" and abs(float(GC.get("adj")) - 144.0) < 1e-9
+       and abs(float(GC.get("diff")) + 10) < 1e-9 and any(e.get("kind") == "transfer" for e in gg["events"]), (d0, d1, ev1, hk, GC.get("adj"), GC.get("diff")))
     gsrc = inspect.getsource(m._gd_apply) if hasattr(m, "_gd_apply") else open(DASH, encoding="utf-8").read()
     ok("⑫ the guard marks our transfers (no «withdrawal» event · the expected coins move with them · 🅿️ in its history)",
        "park_bill_ours" in gsrc and 'startswith("park:")' in gsrc and '_gd_hist(c, "park"' in gsrc, "")
