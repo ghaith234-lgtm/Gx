@@ -222,9 +222,13 @@ try:
     exp0 = 2.0 * 10 + 2.0 * 0.98 * 10 + 2.0 * 0.95 * 20 + 2.0 * 0.905 * 40               # 2% · 5% · 9.5% (14.75% … 21.9% خارج 15%)
     ok("① DCA buy about to start: the base + the safety orders within 15% (same formula as the engine)", abs(f0.get("USDT", 0) - exp0) < 1e-6, (f0, exp0))
     f1 = fut("dca_buy", DCA, {"phase": "selling", "pending_levels": [{"price": 1.8, "qty": 20, "n": 3}, {"price": 1.6, "qty": 40, "n": 4}]})
-    ok("① DCA buy mid-cycle: only its waiting levels within 15% · closing ⇒ the next cycle (its base comes right after) · stop after the cycle ⇒ nothing",
-       abs(f1.get("USDT", 0) - 36) < 1e-9 and abs(fut("dca_buy", DCA, {"phase": "buying"}).get("USDT", 0) - exp0) < 1e-6
-       and not fut("dca_buy", DCA, {"phase": "buying", "stop_after_cycle": True}), f1)
+    ok("① DCA buy mid-cycle: its waiting levels within 15% + always one whole new cycle (the close cancels its live orders and a new cycle "
+       "starts at once) · closing ⇒ the new cycle · «stop after the cycle» ⇒ only what is left",
+       abs(f1.get("USDT", 0) - (36 + exp0)) < 1e-6 and abs(fut("dca_buy", DCA, {"phase": "buying"}).get("USDT", 0) - exp0) < 1e-6
+       and not fut("dca_buy", DCA, {"phase": "buying", "stop_after_cycle": True})
+       and abs(fut("dca_buy", DCA, {"phase": "selling", "stop_after_cycle": True, "pending_levels": [{"price": 1.8, "qty": 20}]}).get("USDT", 0) - 36) < 1e-9, f1)
+    fp = fut("dca_buy", dict(DCA, dca_plus=True, plus_rows=[{"d": 0, "q": 5, "x": 1}, {"d": 3, "q": 10, "x": 1}, {"d": 5, "q": 20, "x": 1}]), {"phase": "init"})
+    ok("① DCA+: all its rows count for a new cycle (35 × $2)", abs(fp.get("USDT", 0) - 70) < 1e-6, fp)
     ok("③ the free amount = total − locked (OKX «0» free was read as the whole amount)",
        m._pk_free({"bal": 30.0, "tot": 30.0, "lock": 30.0}) == (0.0, 30.0) and m._pk_free({"bal": 8.0, "tot": 10.0, "lock": 2.0}) == (8.0, 10.0), "")
     f2 = fut("dca", DCA, {"phase": "init"})
@@ -286,8 +290,11 @@ try:
     n0 = len(X.posts); due(); cycle()
     ok("⑤ surplus again within 12 hours of the last park ⇒ waits", len(X.posts) == n0 and X.trade["USDT"] == 400, posts_since(n0))
     P()["coins"][f"{WID}|USDT"]["t_park"] -= 13 * 3600
+    n0 = len(X.posts); due(); cycle()
+    ok("⑤ 12 hours later — but this coin needed money back today ⇒ it waits 24 hours (no park-pull-park)", len(X.posts) == n0 and X.trade["USDT"] == 400, posts_since(n0))
+    P()["coins"][f"{WID}|USDT"]["t_park"] -= 12 * 3600
     due(); cycle()
-    ok("⑤ after 12 hours ⇒ parked down to need + 20%", abs(X.trade["USDT"] - 156) < 1e-6, X.trade)
+    ok("⑤ after 24 hours ⇒ parked down to need + 20%", abs(X.trade["USDT"] - 156) < 1e-6, X.trade)
     X.trade["USDT"] = 164.0
     P()["coins"][f"{WID}|USDT"]["t_park"] -= 13 * 3600
     n0 = len(X.posts); due(); cycle()

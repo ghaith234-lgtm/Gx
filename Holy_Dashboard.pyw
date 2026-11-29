@@ -25863,21 +25863,25 @@ def _pk_future(b, st, cp, drop=PARK_DROP):
     elif bt in ("dca_buy", "dca"):
         buy = bt == "dca_buy"
         ph = str(st.get("phase") or "init")
-        if ph in ("init", "finished", "buying"):               # 📈📉 p163: الإغلاق ⇒ دورة جديدة بعده مباشرة (أساسها ينحسب)
-            if st.get("stop_after_cycle") or cfg.get("stop_after_cycle"):
-                return out
-            lv = [{"price": cp, "qty": float(cfg.get("base_order_qty") or 0)}] if cfg.get("dca_plus") else _pk_dca_levels(cfg, cp, buy)
-        elif ph == "selling":
-            lv = [l for l in (st.get("pending_levels") or []) if isinstance(l, dict)]
+        stop = bool(st.get("stop_after_cycle") or cfg.get("stop_after_cycle"))
+        if cfg.get("dca_plus"):                                # ⚡ DCA+: كل صفوفه بسعر الآن (تقدير يميل للزيادة)
+            _pr, _pw = _plus_rows_ok(cfg.get("plus_rows"))
+            nxt = [{"price": cp, "qty": float(r.get("q") or 0)} for r in (_pr or [])] or [{"price": cp, "qty": float(cfg.get("base_order_qty") or 0)}]
         else:
-            lv = []                                        # الإغلاق جارٍ — لا أوامر أمان جديدة
-        try:
-            if buy:
-                out[quote] = sum(float(l.get("price") or 0) * float(l.get("qty") or 0) for l in lv if float(l.get("price") or 0) >= lo_cp)
-            else:
-                out[base] = sum(float(l.get("qty") or 0) for l in lv if 0 < float(l.get("price") or 0) <= hi_cp)
-        except Exception:
-            return {}
+            nxt = _pk_dca_levels(cfg, cp, buy)
+        cur = [l for l in (st.get("pending_levels") or []) if isinstance(l, dict)] if ph == "selling" else []
+
+        def _sum(lv, cut):
+            try:
+                if buy:
+                    return sum(float(l.get("price") or 0) * float(l.get("qty") or 0) for l in lv if not cut or float(l.get("price") or 0) >= lo_cp)
+                return sum(float(l.get("qty") or 0) for l in lv if 0 < float(l.get("price") or 0) and (not cut or float(l.get("price") or 0) <= hi_cp))
+            except Exception:
+                return 0.0
+        # 📈📉 p164: لحظة إغلاق الدورة تنلغي أوامر أمانها وحالتها ما زالت «بالدورة» ⇒ دورة جديدة كاملة محجوزة دائماً (إلا «أوقف بعد الدورة»)
+        v = _sum(cur, True) + (0.0 if stop else _sum(nxt, True))
+        if v > 0:
+            out[quote if buy else base] = v
     elif bt in ("rec_buy", "rec_sell"):
         if st.get("close"):
             return out
@@ -26412,8 +26416,8 @@ def _pk_wallet(wid, w, cf, now):
                                   + f" ⇒ يعود إلى {tgt:.8g} (+{cf['keep']:g}%)" + (f" · {nm}" if nm else ""))))
                 continue
             if full and not young and S.get("st") != "user" and av > 0 and (nd <= 0 or av >= nd * (1 + hi_)):
-                if now - float(S.get("t_park") or 0) < PARK_COOL:
-                    continue
+                if now - float(S.get("t_park") or 0) < PARK_COOL * (2 if _pk_pulled(P, name, c, now, 24 * 3600) > 0 else 1):
+                    continue                                # 🔁 p164: احتاجت سحباً آخر 24 ساعة ⇒ تنتظر 24 ساعة قبل الركن الجاي
                 if not rated.get(c):
                     continue                                # لا منتج Earn مرن معروف لهذه العملة
                 amt = av - tgt
