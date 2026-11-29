@@ -30,7 +30,7 @@ const vis = 'el => !!el && el.offsetHeight > 0';
   // ── the groups and their order
   const gr = await pg.evaluate(() => [...document.querySelectorAll('#modal .sgrp')].map(g => ({
     t: g.querySelector('.sgt').textContent.trim(), rows: [...g.querySelectorAll('.sgl>.sitem')].map(r => (r.querySelector('.stt b') || {}).textContent) })));
-  const GT = ['🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🏦 Earn', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
+  const GT = ['🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🏦 Earn', '🕐 التوقيت', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
   ok(`⚙️ ${gr.length} groups in order: ${gr.map(g => g.t.split(' — ')[0]).join(' · ')}`, gr.length === GT.length && GT.every((t, i) => gr[i] && gr[i].t.startsWith(t)), gr.map(g => g.t));
   const G = t => (gr.find(g => g.t.startsWith(t)) || { rows: [] }).rows;
   ok('🔔 the notifications together: Telegram + the price ticker (its alerts) + 📈 the market notices (v3.36.66 · v3.36.71 · v3.36.75)', G('🔔').join('|') === 'تنبيهات تيليغرام|شريط الأسعار وإشعاراته|تنبيهات السوق', G('🔔'));
@@ -40,11 +40,22 @@ const vis = 'el => !!el && el.offsetHeight > 0';
   // ── every row with choices: closed, shows its value
   const sx = await pg.evaluate(() => [...document.querySelectorAll('#modal .sx')].map(r => ({ k: r.dataset.k, open: r.classList.contains('open'),
     body: r.querySelector('.sbody').offsetHeight, val: r.querySelector('.sval').textContent.trim(), aria: r.querySelector('.shd').getAttribute('aria-expanded') })));
-  ok(`⚙️ ${sx.length} rows with choices (${sx.map(x => x.k).join(' · ')}) — all closed at first, their choices hidden`, sx.map(x => x.k).join() === 'theme,bg,skin,font,anim,cfx,mbi,poll,fps,tone' && sx.every(x => !x.open && !x.body && x.aria === 'false'), sx);
+  ok(`⚙️ ${sx.length} rows with choices (${sx.map(x => x.k).join(' · ')}) — all closed at first, their choices hidden`, sx.map(x => x.k).join() === 'theme,bg,skin,font,anim,cfx,mbi,poll,fps,tz,tone' && sx.every(x => !x.open && !x.body && x.aria === 'false'), sx);
   const want = await pg.evaluate(() => ({ theme: (THEMES.find(t => t[0] === uiTheme()) || [])[1], font: (HFONTS.find(x => x[0] === uiFont()) || [])[2],
-    anim: (HW_ANIMS.find(x => x[0] === uiAnim()) || [])[1], fps: uiFps() + ' فريم', poll: pollMs() === 3000 ? 'عادي 3ث' : '?', skin: 'القديم', bg: 'الأصلية', tone: 'بلا', cfx: '5 من 5 تعمل', mbi: '11 من 11' }));
+    anim: (HW_ANIMS.find(x => x[0] === uiAnim()) || [])[1], fps: uiFps() + ' فريم', poll: pollMs() === 3000 ? 'عادي 3ث' : '?', skin: 'القديم', bg: 'الأصلية', tone: 'بلا', cfx: '5 من 5 تعمل', mbi: '11 من 11', tz: 'توقيت الجهاز' }));
   const badV = sx.filter(x => !x.val.startsWith(want[x.k]));
   ok(`⚙️ each row shows its current value without opening it (المظهر «${want.theme}» · الفريمات «${want.fps}» …)`, !badV.length, { badV, want });
+  // ── 🕐 v3.36.85: توقيت البرنامج — كل مناطق العالم · الحفظ · الرجوع لتوقيت الجهاز
+  await pg.click('#modal .sx[data-k="tz"] .shd'); await pg.waitForTimeout(300);
+  const tz0 = await pg.evaluate(() => { const s = document.getElementById('tzSel'); return s ? { n: s.options.length, v: s.value, first: s.options[0].text, b3: [...s.options].find(o => o.value === '180').text,
+    i530: !!([...s.options].find(o => o.value === '330')), now: (document.querySelector('#modal .sx[data-k="tz"] .sbody') || {}).innerText || '' } : null });
+  ok(`🕐 «توقيت البرنامج»: ${tz0 && tz0.n} choices — the device's clock (as before) + every zone (−12:00 … +14:00 with the half hours) · each with its cities · the time now shown`,
+     tz0 && tz0.n === 39 && tz0.v === '' && tz0.first.includes('توقيت الجهاز') && /UTC\+03:00/.test(tz0.b3) && tz0.b3.includes('بغداد') && tz0.i530 && /الساعة الآن في البرنامج/.test(tz0.now), tz0);
+  await pg.selectOption('#tzSel', '180'); await pg.click('#modal .sx[data-k="tz"] button:has-text("حفظ")'); await pg.waitForTimeout(900);
+  const tz1 = await pg.evaluate(() => ({ lbl: (DATA.tz || {}).label, val: ((document.querySelector('#modal .sx[data-k="tz"] .sval') || {}).textContent || '').trim(),
+    toast: ((document.querySelector('#toast, .toast') || {}).innerText || '') }));
+  ok(`🕐 saving +03:00: the program runs at it at once («${tz1.toast.slice(0, 70)}») · the row shows UTC+03:00`, tz1.lbl === 'UTC+03:00' && tz1.val === 'UTC+03:00' && /UTC\+03:00/.test(tz1.toast), tz1);
+  await pg.evaluate(async () => { await api('/api/tz', { min: null }); if (DATA) DATA.tz = null; STO.delete('tz'); openSettings() }); await pg.waitForTimeout(500);
   // ── tap المظهر ⇒ the colours · tap again ⇒ hidden
   await pg.click('#modal .sx[data-k="theme"] .shd'); await pg.waitForTimeout(300);
   const t1 = await pg.evaluate(() => { const r = document.querySelector('#modal .sx[data-k="theme"]'); return { open: r.classList.contains('open'), n: r.querySelectorAll('.sbody .thb').length,

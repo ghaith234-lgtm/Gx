@@ -41,6 +41,55 @@ def _pick_python():
 PYTHON_EXE, PY_CANDS = _pick_python()
 APP_CFG = os.path.join(ROOT, "monitor_config.json")      # نفس ملف المونيتر القديم: المحافظ + تيليغرام (استمرارية كاملة)
 DASH_CFG = os.path.join(ROOT, "dashboard_config.json")   # اختياري: pin/port
+# 🕐 v3.36.85: توقيت البرنامج — فارق ثابت عن التوقيت العالمي (بلا تغيير صيفي/شتوي) · يُطبَّق من أول سطر بالتشغيل قبل أي قراءة للوقت ·
+#    كل محرك تشغّله اللوحة يرثه · المحرك الذي يعمل يتبع Holy_TZ.txt عبر مشغّله (المحركات نفسها لا تُلمس)
+TZ_FILE = os.path.join(ROOT, "Holy_TZ.txt")
+_TZ0 = os.environ.get("TZ")                               # توقيت الجهاز كما بدأ التشغيل
+
+
+def tz_posix(mins):
+    """فارق بالدقائق شرق التوقيت العالمي ⇒ نص TZ (لينكس وويندوز): +180 ⇒ «HTZ-3» · +330 ⇒ «HTZ-5:30» · −570 ⇒ «HTZ+9:30»"""
+    m = int(mins)
+    s = "-" if m > 0 else "+"
+    h, mi = divmod(abs(m), 60)
+    return f"HTZ{s}{h}" + (f":{mi:02d}" if mi else "")
+
+
+def _tz_set(posix):
+    if posix:
+        os.environ["TZ"] = posix
+    elif _TZ0 is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = _TZ0
+    try:
+        time.tzset()
+    except AttributeError:
+        pass                                              # ويندوز: يُطبَّق من أول التشغيل فقط
+
+
+def _tz_boot():
+    os.environ["HOLY_TZ_FILE"] = TZ_FILE                  # مشغّل المحرك يقرأ منه
+    os.environ["HOLY_TZ0"] = _TZ0 or ""
+    try:
+        m = json.load(open(APP_CFG, encoding="utf-8")).get("tz_min")
+    except Exception:
+        m = None
+    try:
+        p = tz_posix(m) if m is not None and -720 <= int(m) <= 840 else ""
+    except Exception:
+        p = ""
+    _tz_set(p)
+    try:
+        if (open(TZ_FILE, encoding="utf-8").read().strip() if os.path.exists(TZ_FILE) else "") != p:
+            with open(TZ_FILE + ".tmp", "w", encoding="utf-8") as f:
+                f.write(p)
+            os.replace(TZ_FILE + ".tmp", TZ_FILE)
+    except Exception:
+        pass
+
+
+_tz_boot()
 APP_VERSION = "3.36.84"     # 🏷️ نفس الرقم المكتوب بملف الضغط
 FEE_RATE_DEFAULT = 0.0008   # 🧾 صانع OKX 0.080% — بوت الجرد ينشر أوامر تنتظر
 #    التنفيذ، وهذا تعريف الصانع. (الآخذ 0.100% يخص من ياخذ سعر السوق فوراً)
@@ -6978,7 +7027,7 @@ def overview():
             "indic": _safe(indic_view, default={"on": False, "rows": [], "fng": {}}),   # 🔄 ربح التداول + مكوّنات إجمالي التداول
             "guard": _safe(guard_alerts, default=[]),
             "running": sum(1 for b in bots if b["alive"]), "muted": TG_MUTED["v"],
-            "watchdog": WATCHDOG["on"], "boot": boot_enabled(), "srv_os": os.name, "engine_v": ENGINE_VERSION, "wallets": len(app_cfg().get("wallets") or []), "bal_err": " · ".join(list(BAL_ERR.values())[:2]), "ex_b": _ex_n[0], "ex_s": _ex_n[1], "spark": global_daily(14), "bots": bots}
+            "watchdog": WATCHDOG["on"], "boot": boot_enabled(), "srv_os": os.name, "tz": _safe(tz_view, default=None), "engine_v": ENGINE_VERSION, "wallets": len(app_cfg().get("wallets") or []), "bal_err": " · ".join(list(BAL_ERR.values())[:2]), "ex_b": _ex_n[0], "ex_s": _ex_n[1], "spark": global_daily(14), "bots": bots}
 
 # 🔌 v3.36.49 (المالك 14-11: «زيل من السجل بس ما اتغير في المحرك»): أسطر المحركات عن انقطاع الاتصال وما بعده («🔌 انقطع الإنترنت» ·
 #    «🌐 عاد الإنترنت» · «[انقطاع]» · «قبل الانقطاع») تبقى بملف البوت كما هي — المحرك ما يتغيّر والحسابات تقراها كما كانت — بس ما تُعرض
@@ -7792,6 +7841,30 @@ def _take(f):
         import fcntl
         fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
+def _tz_follow():
+    # the program's time zone (Holy_TZ.txt, written by the dashboard): followed while the engine runs — one small file read every
+    # 10 seconds · Linux/macOS only (Windows takes it at the next start) · the engine itself is not touched
+    tf = os.environ.get("HOLY_TZ_FILE") or ""
+    if not tf or not hasattr(time, "tzset"):
+        return
+    t0 = os.environ.get("HOLY_TZ0") or ""
+
+    def run():
+        while True:
+            try:
+                v = (open(tf, encoding="utf-8").read().strip() if os.path.exists(tf) else "") or t0
+                if v != (os.environ.get("TZ") or ""):
+                    if v:
+                        os.environ["TZ"] = v
+                    else:
+                        os.environ.pop("TZ", None)
+                    time.tzset()
+            except Exception:
+                pass
+            time.sleep(10)
+    import threading
+    threading.Thread(target=run, name="holy-tz", daemon=True).start()
+
 if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     f = open(".holy_run.lock", "a+")
@@ -7809,10 +7882,94 @@ if __name__ == "__main__":
             p.write(str(os.getpid()))
     except Exception:
         pass
+    _tz_follow()
     sys.argv = sys.argv[1:]
     sys.path.insert(0, os.getcwd())
     runpy.run_path(sys.argv[0], run_name="__main__")
 """
+
+
+# 🕐 v3.36.85: كل مناطق العالم (فارق ثابت) — يختار المالك من ⚙️
+TZ_ZONES = ((-720, "جزيرة بيكر"), (-660, "ساموا الأمريكية"), (-600, "هاواي"), (-570, "جزر ماركيساس"), (-540, "ألاسكا"),
+            (-480, "لوس أنجلوس"), (-420, "دنفر"), (-360, "مكسيكو سيتي · شيكاغو"), (-300, "نيويورك · بوغوتا · ليما"),
+            (-240, "كاراكاس · سانتو دومينغو"), (-210, "نيوفاوندلاند"), (-180, "ساو باولو · بوينس آيرس"), (-120, "جورجيا الجنوبية"),
+            (-60, "جزر الأزور · الرأس الأخضر"), (0, "التوقيت العالمي · لندن · لشبونة · داكار"), (60, "باريس · برلين · الجزائر · تونس · لاغوس"),
+            (120, "طرابلس · الخرطوم · جوهانسبرغ · أثينا"), (180, "بغداد · الرياض · الكويت · الدوحة · عمّان · دمشق · إسطنبول · موسكو"),
+            (210, "طهران"), (240, "دبي · مسقط · باكو"), (270, "كابل"), (300, "كراتشي · طشقند"), (330, "نيودلهي · كولومبو"), (345, "كاتماندو"),
+            (360, "دكا · ألماتي"), (390, "يانغون"), (420, "بانكوك · جاكرتا · هانوي"), (480, "سنغافورة · كوالالمبور · بكين · مانيلا"),
+            (525, "يوكلا"), (540, "طوكيو · سيول"), (570, "داروين"), (600, "بريزبن · غوام"), (630, "جزيرة لورد هاو"), (660, "نوميا · جزر سليمان"),
+            (720, "فيجي · كامتشاتكا"), (765, "جزر تشاتام"), (780, "تونغا · ساموا"), (840, "كيريباتي (جزر لاين)"))
+_TZ_MINS = {m for m, _ in TZ_ZONES}
+
+
+def tz_label(mins):
+    if mins is None:
+        return "توقيت الجهاز"
+    m = int(mins)
+    h, mi = divmod(abs(m), 60)
+    return f"UTC{'+' if m >= 0 else '−'}{h:02d}:{mi:02d}"
+
+
+_TZ_OLD = {"t": 0.0, "v": []}
+
+
+def _tz_old_runners():
+    """البوتات التي تعمل الآن بمشغّل أقدم من v3.36.85 (لا يتبع تغيير التوقيت وهو يعمل) — تتبعه بعد إعادة تشغيلها مرة واحدة"""
+    now = time.time()
+    if now - _TZ_OLD["t"] < 60:
+        return _TZ_OLD["v"]
+    out = []
+    for b in bot_dirs().values():
+        try:
+            if _one_held(b["dir"]) and open(os.path.join(b["dir"], ONE_RUNNER), encoding="utf-8").read() != _ONE_SRC:
+                out.append(b["symbol"])
+        except Exception:
+            continue
+    _TZ_OLD.update(t=now, v=out)
+    return out
+
+
+def tz_view():
+    m = app_cfg().get("tz_min")
+    try:
+        m = int(m) if m is not None else None
+    except Exception:
+        m = None
+    return {"min": m, "label": tz_label(m), "now": datetime.now().strftime("%Y-%m-%d %H:%M"), "live": hasattr(time, "tzset"),
+            "old": _safe(_tz_old_runners, default=[]) or []}
+
+
+def tz_do(data):
+    """🕐 حفظ توقيت البرنامج — «min» فارق بالدقائق من القائمة · null = توقيت الجهاز"""
+    v = data.get("min")
+    if v in (None, "", "machine"):
+        m = None
+    else:
+        try:
+            m = int(v)
+        except Exception:
+            return {"ok": False, "msg": "توقيت غير معروف"}
+        if m not in _TZ_MINS:
+            return {"ok": False, "msg": "توقيت غير معروف"}
+    c = app_cfg()
+    if m is None:
+        c.pop("tz_min", None)
+    else:
+        c["tz_min"] = m
+    save_app_cfg(c)
+    p = tz_posix(m) if m is not None else ""
+    try:
+        with open(TZ_FILE + ".tmp", "w", encoding="utf-8") as f:
+            f.write(p)
+        os.replace(TZ_FILE + ".tmp", TZ_FILE)
+    except Exception:
+        return {"ok": False, "msg": "تعذّر حفظ التوقيت"}
+    _tz_set(p)
+    _TZ_OLD["t"] = 0.0
+    v = tz_view()
+    live = v["live"]
+    return {"ok": True, "tz": v, "msg": f"🕐 توقيت البرنامج: {tz_label(m)} — الساعة فيه الآن {v['now'][11:]}"
+            + ("" if live else " · يُطبَّق كاملاً بعد إعادة تشغيل البرنامج والبوتات")}
 
 
 def _one_write(d):
@@ -29750,6 +29907,11 @@ class Handler(_AuthMixin, BaseHTTPRequestHandler):
                 return self._json(park_do(data))
             except Exception as ex:
                 return self._json({"ok": False, "msg": f"تعذّر: {type(ex).__name__}"})
+        if path == "/api/tz":                             # 🕐 v3.36.85: توقيت البرنامج
+            try:
+                return self._json(tz_do(data))
+            except Exception as ex:
+                return self._json({"ok": False, "msg": f"تعذّر: {type(ex).__name__}"})
         if path == "/api/earn":                           # 🏦 v3.36.82: إعدادات كرت Earn والفتات (لا أوامر)
             try:
                 return self._json(earn_do(data))
@@ -34011,7 +34173,7 @@ async function openDeployVa(){
     <div class="fld vd_pct"><label title="يبيع الفائض كلما صعد السعر هذه النسبة عن آخر خطوة — فوق الكلفة فقط">📈 يبيع كل صعود (%)</label><input id="vd_rise" class="num" oninput="vaPreview()"></div>
     <div class="fld vd_time" id="vd_every_f"><label>⏰ خطوة كل</label><div style="display:flex;gap:6px"><input id="vd_every" class="num" style="width:70px" oninput="vaPreview()">
       <select id="vd_unit" onchange="vaSync()" style="flex:1"><option value="h">ساعة</option><option value="d" selected>يوم</option></select></div></div>
-    <div class="fld vd_time" id="vd_at_f"><label>🕘 الساعة (للأيام)</label><input id="vd_at" type="time" value="09:00" oninput="vaPreview()"></div>
+    <div class="fld vd_time" id="vd_at_f"><label>🕘 الساعة (للأيام) — بتوقيت البرنامج</label><input id="vd_at" type="time" value="09:00" oninput="vaPreview()"></div>
     <div class="fld vd_time"><label title="فرق أصغر من هذه النسبة من الهدف لا يُتداول — يوفّر العمولة. قياسنا: 2–8% تعطي النتيجة نفسها بصفقات أقل كلما كبر">⚖️ النطاق (%)</label><input id="vd_band" class="num" oninput="vaPreview()"></div>
     <div class="fld"><label title="أكبر شراء في خطوة واحدة — يمنع صرف الميزانية بنزلة واحدة">🧱 أقصى أمر ($)</label><input id="vd_mo" class="num" oninput="vaPreview()"></div>
     <div class="fld"><label title="أقصى كلفة للعملة التي يحملها البوت — إذا امتلأت يتوقف الشراء ويبقى البيع">🛡️ الميزانية ($)</label><input id="vd_cap" class="num" oninput="vaPreview()"></div>
@@ -34425,7 +34587,7 @@ async function openDeployRec(){
     <div class="fld"><label id="rd_amt_l">💵 مبلغ كل أمر ($)</label><input id="rd_amt" class="num" value="2" oninput="recPreview()"></div>
     <div class="fld"><label>⏰ كل</label><div style="display:flex;gap:6px"><input id="rd_every" class="num" value="1" style="width:70px" oninput="recPreview()">
       <select id="rd_unit" onchange="recFormSync()" style="flex:1"><option value="h">ساعة</option><option value="d" selected>يوم</option><option value="m">شهر</option></select></div></div>
-    <div class="fld" id="rd_at_f"><label>🕘 الساعة (للأيام والأشهر)</label><input id="rd_at" type="time" value="09:00" oninput="recPreview()"></div>
+    <div class="fld" id="rd_at_f"><label>🕘 الساعة (للأيام والأشهر) — بتوقيت البرنامج</label><input id="rd_at" type="time" value="09:00" oninput="recPreview()"></div>
     <div class="fld"><label id="rd_tp_l">🎯 هدف الربح % (فوق سعر الشراء)</label><input id="rd_tp" class="num" value="5" oninput="recPreview()"></div>
     <div class="fld"><label id="rd_cap_l">🛡️ حد الأمان — أقصى مبلغ بالأوامر المفتوحة ($)</label><input id="rd_cap" class="num" value="60" oninput="recPreview()"></div>
     <div class="fld" id="rd_ri_f"><label>⚖️ إعادة استثمار الربح % (للأمر القادم)</label><input id="rd_ri" class="num" value="0" oninput="recPreview()"></div>
@@ -34914,6 +35076,26 @@ function riPctPrev(net){
    🎞️ الفريمات …) · التشغيل والإطفاء بمفتاح على صفه · النوافذ صفوف تنتهي بـ‹ · الصف المفتوح يبقى مفتوحاً لما تنرسم النافذة من جديد ·
    المجموعات: الشكل والحركة · الأداء · الإشعارات (تيليغرام + شريط الأسعار) · الأصوات (الربح + فتح القفل) · التطبيقات · الحماية · التشخيص · النظام · الخطر */
 const STO=new Set();let STT=0;
+/* 🕐 v3.36.85: توقيت البرنامج — كل مناطق العالم (فارق ثابت) */
+const TZS=[[-720,'جزيرة بيكر'],[-660,'ساموا الأمريكية'],[-600,'هاواي'],[-570,'جزر ماركيساس'],[-540,'ألاسكا'],[-480,'لوس أنجلوس'],[-420,'دنفر'],
+  [-360,'مكسيكو سيتي · شيكاغو'],[-300,'نيويورك · بوغوتا · ليما'],[-240,'كاراكاس · سانتو دومينغو'],[-210,'نيوفاوندلاند'],[-180,'ساو باولو · بوينس آيرس'],
+  [-120,'جورجيا الجنوبية'],[-60,'جزر الأزور · الرأس الأخضر'],[0,'التوقيت العالمي · لندن · لشبونة · داكار'],[60,'باريس · برلين · الجزائر · تونس · لاغوس'],
+  [120,'طرابلس · الخرطوم · جوهانسبرغ · أثينا'],[180,'بغداد · الرياض · الكويت · الدوحة · عمّان · دمشق · إسطنبول · موسكو'],[210,'طهران'],[240,'دبي · مسقط · باكو'],
+  [270,'كابل'],[300,'كراتشي · طشقند'],[330,'نيودلهي · كولومبو'],[345,'كاتماندو'],[360,'دكا · ألماتي'],[390,'يانغون'],[420,'بانكوك · جاكرتا · هانوي'],
+  [480,'سنغافورة · كوالالمبور · بكين · مانيلا'],[525,'يوكلا'],[540,'طوكيو · سيول'],[570,'داروين'],[600,'بريزبن · غوام'],[630,'جزيرة لورد هاو'],
+  [660,'نوميا · جزر سليمان'],[720,'فيجي · كامتشاتكا'],[765,'جزر تشاتام'],[780,'تونغا · ساموا'],[840,'كيريباتي (جزر لاين)']];
+function tzL(m){const a=Math.abs(m),h=Math.floor(a/60),mi=a%60;return `UTC${m>=0?'+':'−'}${String(h).padStart(2,'0')}:${String(mi).padStart(2,'0')}`}
+function tzBody(z){const cur=z.min==null?'':String(z.min);
+  return `<div class="snote">مواعيد البوت الدوري ومسار القيمة (الساعة التي تكتبها عند النشر) · أوقات السجل والإشعارات · بداية «اليوم» في الأرباح والتقارير ·
+    نهاية يوم Earn — كلها بهذا التوقيت. فارق ثابت: لا يتغيّر صيفاً ولا شتاءً من نفسه (بلا ساعة مكررة ولا ساعة ناقصة)؛ البلد الذي يغيّر ساعته صيفاً يختار الفارق الجديد هنا.</div>
+   <div class="pollrow" style="align-items:center"><select id="tzSel" style="max-width:100%;font:inherit">
+    <option value=""${cur===''?' selected':''}>توقيت الجهاز (كما هو)</option>${TZS.map(x=>`<option value="${x[0]}"${cur===String(x[0])?' selected':''}>${tzL(x[0])} — ${x[1]}</option>`).join('')}</select>
+    <button type="button" onclick="tzSave()">💾 حفظ</button></div>
+   <div class="snote">الساعة الآن في البرنامج: <b class="num" dir="ltr">${gEsc(z.now||'—')}</b>${z.live===false?' · على ويندوز يُطبَّق كاملاً بعد إعادة تشغيل البرنامج والبوتات':''}
+    ${(z.old||[]).length?`<br>⚠️ بوتات تعمل منذ ما قبل هذا الإصدار تتبع التوقيت بعد إعادة تشغيلها مرة واحدة: ${(z.old||[]).map(gEsc).join(' · ')}`:''}
+    <br>الموعد القادم المحفوظ لبوت دوري لا يتحرك (لحظته نفسها) — المواعيد التي بعده بالتوقيت الجديد.</div>`}
+async function tzSave(){const v=($('#tzSel')||{}).value;try{const r=await api('/api/tz',{min:v===''?null:+v});toast(r.msg,r.ok);
+  if(r.ok&&DATA)DATA.tz=r.tz}catch(e){}openSettings()}
 function stTog(k){const on=!STO.has(k);if(on)STO.add(k);else STO.delete(k);
   const r=document.querySelector('#modal .sx[data-k="'+k+'"]');
   if(r){r.classList.toggle('open',on);r.classList.add('anim');const h=r.querySelector('.shd');if(h)h.setAttribute('aria-expanded',String(on))}
@@ -34975,6 +35157,7 @@ function openSettings(){
      +L('📈','شريط الأسعار وإشعاراته','openTicker()','العملات في الشريط · إشعارات الأسعار')
      +L('📈','تنبيهات السوق',"openSig('cfg')",'المجاميع · الاتجاه · الحجم · كسر المستويات · الحركة خارج المدى · الأخبار الأمريكية'))}
    ${G('🏦 Earn',L('🏦','Earn والركن التلقائي','openEarn()','كل عملاتك في Earn · ربح اليوم والشهر · ركن الزائد تلقائياً وإعداداته'))}
+   ${G('🕐 التوقيت',X('tz','🕐','توقيت البرنامج',gEsc(((d.tz||{}).label)||'توقيت الجهاز'),tzBody(d.tz||{})))}
    ${G('🔊 الأصوات — لهذا الجهاز',
       T('🎵','صوت الربح',"toggleSound();openSettings()",'sSound',soundOn(),'يعمل — نغمة مع كل ربح','متوقف')
      +T('🔊','صوت فتح القفل','uiUnlockToggle()','bUnl',uiUnlockOn(),'يعمل — نغمة عند فتح القفل','متوقف')
