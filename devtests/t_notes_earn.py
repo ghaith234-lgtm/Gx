@@ -71,9 +71,9 @@ try:
     fx = {x["ccy"]: x for x in E["flex"]}
     fi = {x["ccy"]: x for x in E["fixed"]}
     fu = {x["ccy"]: x for x in E["fund"]}
-    ok("① Earn flexible: XRP 1000 ($2000 · earned 12.5 XRP ≈ $25 · 3.1% a year) · USDT 250 ($250) · an empty coin left out",
+    ok("① Earn flexible: XRP 1000 ($2000 · earned 12.5 XRP ≈ $25 · the owner's minimum rate 3.1% kept apart — the real yield comes from the public rate, none here) · USDT 250 ($250) · an empty coin left out",
        fx.get("XRP", {}).get("amt") == 1000 and fx["XRP"]["usd"] == 2000 and fx["XRP"]["earn"] == 12.5 and fx["XRP"]["earn_usd"] == 25
-       and fx["XRP"]["apr"] == 3.1 and fx.get("USDT", {}).get("usd") == 250 and "ADA" not in fx, E["flex"])
+       and fx["XRP"]["min_rate"] == 3.1 and fx["XRP"]["apr"] == 0 and fx.get("USDT", {}).get("usd") == 250 and "ADA" not in fx, E["flex"])
     ok("① Earn fixed/staking: two SOL orders summed (3 SOL = $450 · earned 0.01 SOL · best rate 7.2%)",
        fi.get("SOL", {}).get("amt") == 3 and fi["SOL"]["usd"] == 450 and fi["SOL"]["earn"] == 0.01 and fi["SOL"]["apr"] == 7.2 and fi["SOL"]["n"] == 2, E["fixed"])
     ok("① the Funding account apart: DOT 30 ($120) · an empty coin left out", fu.get("DOT", {}).get("usd") == 120 and "XRP" not in fu, E["fund"])
@@ -94,8 +94,12 @@ try:
     we = (sp.get("wallets") or [{}])[0].get("earn") or {}
     ok("④ the page's settings carry it under the wallet (no key inside)", we.get("flex") and "FAKE-SECRET" not in json.dumps(sp), list(we))
     users = [n for n, f in inspect.getmembers(m, inspect.isfunction) if "WEARN" in (inspect.getsource(f) if f.__module__ == m.__name__ else "")]
-    ok("⑤ only the reading, the balance refresh and the settings touch it — no bot's free coins, no profit total", set(users) <= {"_wallet_earn", "balances_once", "settings_payload"},
-       users)
+    EARN_USERS = {"_wallet_earn", "balances_once", "settings_payload",                     # القراءة · التحديث · الإعدادات
+                  "_earn_held", "earn_view", "earn_do",                                     # 🏦 v3.36.82: كرت Earn (عرض · الفتات)
+                  "_park_cover", "_pk_flex", "_pk_fund", "_pk_wallet", "park_view", "park_do",   # 🅿️ الركن: يقرأ ما في Earn ليقرر نقله فقط
+                  "_pk_done"}                                                               # (يطلب قراءة جديدة بعد حركة)
+    ok("⑤ only the reading, the refresh, the settings, the Earn card and the auto-park touch it — no bot's free coins, no profit total",
+       set(users) <= EARN_USERS, sorted(set(users) - EARN_USERS))
 
     # ── 📝 the notes
     r1 = m.notes_do({"act": "save", "title": "تذكير", "text": "سطر أول\nسطر ثان", "new_imgs": [PNG, JPG]})

@@ -22,7 +22,7 @@ ld = importlib.machinery.SourceFileLoader("hd_notes_ui", os.path.join(R, "Holy_D
 m = importlib.util.module_from_spec(importlib.util.spec_from_loader("hd_notes_ui", ld))
 sys.argv = ["x"]
 ld.exec_module(m)
-m._okx_pub = lambda p: None
+m._okx_pub = lambda p: ({"code": "0", "data": [{"ccy": "XRP", "lendingRate": "0.031", "rate": "0.2"}]} if "lending-rate-history?ccy=XRP" in p else None)
 m._okx_post = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("devtests: no orders"))
 m.tg_send = lambda *a, **k: True
 PXS = {"XRP-USDT": 2.0, "SOL-USDT": 150.0, "DOT-USDT": 4.0}
@@ -34,6 +34,8 @@ ANS = {"/api/v5/account/balance": {"code": "0", "data": [{"totalEq": "500", "det
        "/api/v5/asset/balances": {"code": "0", "data": [{"ccy": "DOT", "bal": "30"}]}}
 m._okx_get = lambda path, *a, **k: json.loads(json.dumps(ANS.get(path.split("?")[0], {"code": "0", "data": []})))
 m.balances_once()
+m.WEARN_FORCE["v"] = True
+m.balances_once()                     # 🏦 v3.36.82: العائد الحقيقي (من الرابط العام) يظهر بالقراءة الثانية
 print("dashboard up", flush=True)
 m.ThreadingHTTPServer(("127.0.0.1", PORT), m.Handler).serve_forever()
 '''
