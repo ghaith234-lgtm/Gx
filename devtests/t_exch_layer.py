@@ -7,6 +7,9 @@
 #      name the exchange · a passphrase-less exchange needs two keys
 #   ④ the engines never change: a bot on an exchange without a runner does not start (reason given) · with a runner it starts through it
 #      (the same engine file behind it) · an OKX bot starts as before
+#   ⑤ Earn follows the wallet's exchange: an exchange that cannot read it says so (no request) and stays out of the auto-park · one that
+#      can: one row per exchange × coin · the rate and the crumbs' minimum from that exchange · 🧹 per exchange · the high-rate notice
+#      names the exchange · a wallet's need counts only the bots on its exchange
 #   python3 devtests/t_exch_layer.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
 import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile, time
 
@@ -129,6 +132,74 @@ try:
             m.PROCS[b["dir"]].kill()
         except Exception:
             pass
+    shutil.rmtree(b1["dir"], ignore_errors=True); shutil.rmtree(b2["dir"], ignore_errors=True)
+
+    # ⑤ Earn يتبع منصة المحفظة
+    m.WEARN.clear(); TXC.clear()
+    E0 = m._wallet_earn(next(w for w in m.app_cfg()["wallets"] if w["name"] == "W-TX"), force=True)
+    ok("⑤ a wallet whose exchange cannot read Earn: says so · not one request sent", E0.get("unsupported") and E0.get("ex") == "testex" and not TXC, (E0, TXC))
+    v0 = m.earn_view()
+    ok("⑤ the Earn card lists it as «not available on تست إكس yet»", any(u["w"] == "W-TX" and u["ex_name"] == "تست إكس" for u in v0.get("unsup") or []), v0.get("unsup"))
+    ok("⑤ the auto-park leaves it out (its exchange cannot move Earn) and says so",
+       all(w["ex"] == "okx" for w in m._pk_wallets().values()) and any(u["w"] == "W-TX" for u in (m.park_view().get("unsup") or [])), m._pk_wallets())
+    # المنصة الثانية تقرأ Earn الآن
+    TestEx.features = {"trade": True, "passphrase": False, "earn_read": True, "earn_move": True}
+    TX_EARN = {"/api/v5/finance/savings/balance": {"code": "0", "data": [{"ccy": "XRP", "amt": "300", "earnings": "9", "rate": "0.01"}]},
+               "/api/v5/finance/staking-defi/orders-active": {"code": "0", "data": []},
+               "/api/v5/asset/balances": {"code": "0", "data": []},
+               "/api/v5/account/balance": {"code": "0", "data": [{"totalEq": "100", "details": [{"ccy": "XRP", "availBal": "50", "cashBal": "50", "eq": "50", "eqUsd": "100"}]}]}}
+    TestEx.get = lambda self, path, key, sec, pas: TXC.append(("get", path, key)) or TX_EARN.get(path.split("?")[0], {"code": "0", "data": []})
+    PUBS = []
+    TestEx.pub = lambda self, path: PUBS.append(("tx", path)) or ({"code": "0", "data": [{"lendingRate": "0.07"}]} if "lending-rate" in path else
+                                                                    {"code": "0", "data": [{"minSz": "2", "lotSz": "0.01"}]} if "instruments" in path else None)
+    OKX_EARN = {"/api/v5/finance/savings/balance": {"code": "0", "data": [{"ccy": "XRP", "amt": "1000", "earnings": "12", "rate": "0.01"}]},
+                "/api/v5/account/balance": {"code": "0", "data": [{"totalEq": "100", "details": [{"ccy": "XRP", "availBal": "50", "cashBal": "50", "eq": "50", "eqUsd": "100"}]}]}}
+    m._okx_get_raw = lambda path, *k: OKXC.append(("get", path, k[0])) or OKX_EARN.get(path.split("?")[0], {"code": "0", "data": []})
+    m._okx_pub = lambda path: PUBS.append(("okx", path)) or ({"code": "0", "data": [{"lendingRate": "0.03"}]} if "lending-rate" in path else
+                                                              {"code": "0", "data": [{"minSz": "1", "lotSz": "0.000001"}]} if "instruments" in path else None)
+    m._acc_price = lambda s: 2.0 if s.startswith("XRP") else 0
+    m.WEARN.clear(); m._EB["d"] = None; m._EX_SPEC.clear()
+    m.WEARN_FORCE["v"] = True
+    m.balances_once()
+    m.WEARN_FORCE["v"] = True
+    m.balances_once()
+    v = m.earn_view()
+    rows = {(c["ex"], c["ccy"]): c for c in v["coins"]}
+    ok("⑤ the same coin on two exchanges = two rows, each with its exchange (OKX 1000 · تست إكس 300)",
+       rows.get(("okx", "XRP"), {}).get("flex") == 1000 and rows.get(("testex", "XRP"), {}).get("flex") == 300 and v.get("exs") == ["okx", "testex"], list(rows))
+    ok("⑤ each row's real rate comes from its own exchange (OKX 3% · تست إكس 7%) — each exchange asked for its own coins",
+       rows[("okx", "XRP")]["apr"] == 3.0 and rows[("testex", "XRP")]["apr"] == 7.0 and any(p[0] == "tx" and "lending-rate" in p[1] for p in PUBS), (rows[("okx", "XRP")]["apr"], rows[("testex", "XRP")]["apr"]))
+    ok("⑤ the crumbs' minimum comes from that exchange (تست إكس minSz 2)", rows[("testex", "XRP")]["min_sz"] == 2 and rows[("okx", "XRP")]["min_sz"] == 1,
+       (rows[("testex", "XRP")]["min_sz"], rows[("okx", "XRP")]["min_sz"]))
+    r = m.earn_do({"act": "crumb_reset", "ccy": "XRP", "ex": "testex"})
+    v2 = {(c["ex"], c["ccy"]): c for c in m.earn_view()["coins"]}
+    ok("⑤ 🧹 on the تست إكس row resets that exchange only", r["ok"] and v2[("testex", "XRP")]["crumb"] == 0 and v2[("okx", "XRP")]["crumb"] == 12, (v2[("testex", "XRP")]["crumb"], v2[("okx", "XRP")]["crumb"]))
+    SENT = []
+    m._earn_notify = lambda sym, t: SENT.append(t)
+    m.earn_do({"act": "cfg", "apr_min": 5})
+    m._earn_apr_check()
+    ok("⑤ the high-rate notice names the exchange when there are several (تست إكس 7% ≥ 5% · OKX 3% not)",
+       len(SENT) == 1 and "على تست إكس" in SENT[0] and "7.00%" in SENT[0], SENT)
+    # الركن: حاجة المحفظة من بوتات منصتها فقط
+    def gridbot(name, key, ex):
+        d = os.path.join(R, name)
+        os.makedirs(d, exist_ok=True)
+        cfg = {"symbol": "XRP-USDT", "bot_type": "grid", "usd_value": 10, "grid_percentage": 0.01, "api_key": key, "secret_key": "s",
+               "passphrase": "p", "exchange": ex}
+        json.dump(cfg, open(os.path.join(d, "config_XRP-USDT.json"), "w"))
+        json.dump({"current_price": 2.0}, open(os.path.join(d, "grid_state_XRP-USDT.json"), "w"))
+    gridbot("g_okx", "OKX-KEY", "okx")
+    gridbot("g_tx", "TX-KEY", "testex")
+    m.PX["XRP-USDT"] = 2.0
+    PW = m._pk_wallets()
+    wo = next(k for k, w in PW.items() if w["ex"] == "okx")
+    wt = next(k for k, w in PW.items() if w["ex"] == "testex")
+    no, wo_who = m._pk_needs(wo, "okx")
+    nt, wt_who = m._pk_needs(wt, "testex")
+    ok("⑤ 🅿️ both wallets park now · each wallet's need counts only the bot on ITS exchange (the other never holds money back there)",
+       wo_who.get("USDT") == ["g_okx"] and wt_who.get("USDT") == ["g_tx"] and abs(no["USDT"] - nt["USDT"]) < 1e-9, (wo_who, wt_who))
+    pv = m.park_view()
+    ok("⑤ 🅿️ the auto-park rows carry their exchange", {x["ex"] for x in pv["rows"]} == {"okx", "testex"} and not pv["unsup"], {x["ex"] for x in pv["rows"]})
 finally:
     os.chdir(H)
     shutil.rmtree(R, ignore_errors=True)

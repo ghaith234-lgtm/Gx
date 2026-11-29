@@ -25477,6 +25477,29 @@ WEARN_FORCE = {"v": False}
 EARN_EVERY = 120.0
 
 
+_EX_SPEC = {}
+
+
+def ex_spec(eid, sym):
+    """📏 v3.36.83: مواصفة العملة على منصة معيّنة بلغة OKX (minSz · lotSz) — OKX: `_acc_spec` كما كان"""
+    e = str(eid or EX_DEFAULT).strip().lower()
+    if e == EX_DEFAULT:
+        return _acc_spec(sym)
+    c = _EX_SPEC.get((e, sym))
+    if c and time.time() - c["t"] < 3600:
+        return c["v"]
+    v = {"lotSz": 0.00000001, "minSz": 0.0}
+    try:
+        r = ex_get(e).pub(f"/api/v5/public/instruments?instType=SPOT&instId={sym}")
+        if r and str(r.get("code")) == "0" and (r.get("data") or []):
+            d = r["data"][0]
+            v = {"lotSz": float(d.get("lotSz") or 0.00000001), "minSz": float(d.get("minSz") or 0)}
+    except Exception:
+        pass
+    _EX_SPEC[(e, sym)] = {"t": time.time(), "v": v}
+    return v
+
+
 def _earn_px(ccy):
     c = str(ccy or "").upper()
     if c in STABLE_CCY:
@@ -25498,7 +25521,13 @@ def _wallet_earn(w, force=False):
     keys = (w.get("api", ""), w.get("sec", ""), w.get("pass", ""))
     if not keys[0]:
         return old
-    out = {"t": time.time(), "flex": [], "fixed": [], "fund": [], "err": {}}
+    _ad = ex_get(ex_id_of_wallet(w))                  # 🔌 v3.36.83: Earn من منصة المحفظة
+    if not _ad.can("earn_read"):
+        out = {"t": time.time(), "flex": [], "fixed": [], "fund": [], "err": {}, "usd": {"flex": 0.0, "fixed": 0.0, "fund": 0.0},
+               "earn_usd": 0.0, "ex": _ad.id, "unsupported": True}
+        WEARN[name] = out
+        return out                                    # لا طلب: المنصة لا تقرأ Earn بعد
+    out = {"t": time.time(), "flex": [], "fixed": [], "fund": [], "err": {}, "ex": _ad.id}
     pxc = {}
 
     def px(c):
@@ -25517,7 +25546,7 @@ def _wallet_earn(w, force=False):
                 if not c or amt <= 0:
                     continue
                 ern, p = float(d.get("earnings") or 0), px(c)
-                _ra = _earn_apr_of(c)               # 🏦 v3.36.82: «rate» هنا = أقل سعر إقراض حدّده المالك عند الشراء — العائد الحقيقي من الرابط العام
+                _ra = _earn_apr_of(c, _ad.id)       # 🏦 v3.36.82: «rate» هنا = أقل سعر إقراض حدّده المالك عند الشراء — العائد الحقيقي من الرابط العام
                 out["flex"].append({"ccy": c, "amt": round(amt, 8), "usd": round(amt * p, 2), "earn": round(ern, 8), "earn_usd": round(ern * p, 2),
                                     "apr": round(_ra, 3) if _ra is not None else 0.0, "min_rate": round(float(d.get("rate") or 0) * 100, 3), "px": p})
             except Exception:
@@ -25637,9 +25666,15 @@ def _earn_notify(sym, text):
         pass
 
 
-def _earn_apr_of(ccy):
+def _earn_key(eid, ccy):
+    """🔌 مفتاح العملة بالدفتر: OKX باسم العملة وحده (كما كان) · غيرها «منصة|عملة»"""
+    c, e = str(ccy or "").upper(), str(eid or EX_DEFAULT).lower()
+    return c if e == EX_DEFAULT else f"{e}|{c}"
+
+
+def _earn_apr_of(ccy, eid=None):
     with _EB_LOCK:
-        a = (_eb_load()["apr"].get(str(ccy or "").upper()) or {})
+        a = (_eb_load()["apr"].get(_earn_key(eid, ccy)) or {})
     try:
         return float(a.get("r")) if a.get("r") is not None else None
     except Exception:
@@ -25726,87 +25761,94 @@ def _eb_day_close(now=None):
     return msg
 
 
+def _earn_wallets():
+    """🔌 v3.36.83: المحافظ التي تقرأ منصتُها Earn"""
+    return [w for w in (app_cfg().get("wallets") or []) if w.get("api") and ex_get(ex_id_of_wallet(w)).can("earn_read")]
+
+
 def _earn_held():
-    """العملات التي تملكها (كل المحافظ): التداول (≥ 1$) + Earn ⇒ {عملة: {"usd", "earn_usd"}}"""
+    """العملات التي تملكها لكل منصة: التداول (≥ 1$) + Earn ⇒ {(منصة، عملة): {"usd", "earn_usd"}} — منصات تقرأ Earn فقط"""
     out = {}
-    for w in app_cfg().get("wallets") or []:
-        n = w.get("name", "")
+    for w in _earn_wallets():
+        n, e = w.get("name", ""), ex_id_of_wallet(w)
         for d in WDET.get(n) or []:
             try:
                 c, u = str(d.get("ccy") or "").upper(), float(d.get("usd") or 0)
             except Exception:
                 continue
             if c and u >= 1:
-                out.setdefault(c, {"usd": 0.0, "earn_usd": 0.0})["usd"] += u
+                out.setdefault((e, c), {"usd": 0.0, "earn_usd": 0.0})["usd"] += u
         E = WEARN.get(n) or {}
         for src in ("flex", "fixed"):
             for it in E.get(src) or []:
                 c = str(it.get("ccy") or "").upper()
                 if c:
-                    o = out.setdefault(c, {"usd": 0.0, "earn_usd": 0.0})
+                    o = out.setdefault((e, c), {"usd": 0.0, "earn_usd": 0.0})
                     o["usd"] += float(it.get("usd") or 0)
                     o["earn_usd"] += float(it.get("usd") or 0)
     return out
 
 
 def _earn_rates_round(now=None):
-    """🏦 العائد السنوي الحقيقي لإقراض Earn المرن — رابط OKX العام (lending-rate-history · آخر ساعة · بلا مفاتيح) ·
+    """🏦 العائد السنوي الحقيقي لإقراض Earn المرن — من منصة كل عملة (OKX: رابطها العام lending-rate-history · آخر ساعة · بلا مفاتيح) ·
     مرة بالساعة لكل عملة تملكها · 12 عملة بالجولة على الأكثر · ثم فحص التنبيه"""
     now = time.time() if now is None else now
     held = _earn_held()
     with _EB_LOCK:
         A = _eb_load()["apr"]
-        due = sorted((c for c in held if now - float((A.get(c) or {}).get("t") or 0) >= EARN_APR_EVERY),
-                     key=lambda c: -held[c]["usd"])[:EARN_APR_MAXN]
+        due = sorted((k for k in held if now - float((A.get(_earn_key(*k)) or {}).get("t") or 0) >= EARN_APR_EVERY),
+                     key=lambda k: -held[k]["usd"])[:EARN_APR_MAXN]
     got = {}
-    for c in due:
+    for e, c in due:
         r = None
         try:
-            j = _okx_pub(f"/api/v5/finance/savings/lending-rate-history?ccy={c}&limit=1")
+            j = ex_get(e).pub(f"/api/v5/finance/savings/lending-rate-history?ccy={c}&limit=1")
             if j and str(j.get("code")) == "0" and (j.get("data") or []):
                 d0 = j["data"][0]
                 r = float(d0.get("lendingRate") or d0.get("rate") or 0) * 100
         except Exception:
             r = None
-        got[c] = r
+        got[_earn_key(e, c)] = r
     if got:
         with _EB_LOCK:
             A = _eb_load()["apr"]
-            for c, r in got.items():
+            for k, r in got.items():
                 if r is not None and math.isfinite(r) and r >= 0:
-                    A[c] = {"r": round(r, 3), "t": now}
+                    A[k] = {"r": round(r, 3), "t": now}
                 else:                                    # لا عائد لهذه العملة (أو تعذّر) ⇒ إعادة بعد 6 ساعات (لا طلبات متكررة)
-                    o = A.get(c) or {}
-                    A[c] = {"r": o.get("r"), "t": now - EARN_APR_EVERY + 6 * 3600 if o.get("r") is None else now - EARN_APR_EVERY + 600}
+                    o = A.get(k) or {}
+                    A[k] = {"r": o.get("r"), "t": now - EARN_APR_EVERY + 6 * 3600 if o.get("r") is None else now - EARN_APR_EVERY + 600}
             _eb_save()
     _earn_apr_check(held, now)
 
 
 def _earn_apr_check(held=None, now=None):
-    """🏦 عائد مرتفع: عملة تملكها وعائد إقراضها الحقيقي ≥ حدك ⇒ إشعار مرة في اليوم لكل عملة"""
+    """🏦 عائد مرتفع: عملة تملكها وعائد إقراضها الحقيقي (على منصتها) ≥ حدك ⇒ إشعار مرة في اليوم لكل عملة ومنصة"""
     now = time.time() if now is None else now
     cf = earn_cfg()
     if not cf["apr_on"]:
         return []
     held = _earn_held() if held is None else held
+    multi = len({e for e, _c in held}) > 1
     day = _earn_day(now)
     sent = []
     with _EB_LOCK:
         B = _eb_load()
-        for c, h in sorted(held.items(), key=lambda t: -t[1]["usd"]):
-            a = B["apr"].get(c) or {}
+        for (e, c), h in sorted(held.items(), key=lambda t: -t[1]["usd"]):
+            k = _earn_key(e, c)
+            a = B["apr"].get(k) or {}
             try:
                 r = float(a.get("r"))
             except Exception:
                 continue
-            if r < cf["apr_min"] or B["apr_sent"].get(c) == day or now - float(a.get("t") or 0) > 3 * EARN_APR_EVERY:
+            if r < cf["apr_min"] or B["apr_sent"].get(k) == day or now - float(a.get("t") or 0) > 3 * EARN_APR_EVERY:
                 continue
-            B["apr_sent"][c] = day
-            sent.append((c, r, h))
+            B["apr_sent"][k] = day
+            sent.append((e, c, r, h))
         if sent:
             _eb_save()
-    for c, r, h in sent:
-        _earn_notify(f"{c}-USDT", f"🏦 عائد Earn مرتفع — {c}: {r:.2f}% سنوياً (Earn المرن · آخر ساعة)\n"
+    for e, c, r, h in sent:
+        _earn_notify(f"{c}-USDT", f"🏦 عائد Earn مرتفع — {c}" + (f" على {ex_get(e).name}" if multi else "") + f": {r:.2f}% سنوياً (Earn المرن · آخر ساعة)\n"
                                   f"لديك {c} ≈ {h['usd']:.2f}$" + (f" · منها في Earn ≈ {h['earn_usd']:.2f}$" if h["earn_usd"] > 0.005 else " · لا شيء منها في Earn")
                                   + f"\nالتنبيه مرة في اليوم لكل عملة · الحد {cf['apr_min']:g}% (من 🏦 Earn)")
     return sent
@@ -25822,10 +25864,14 @@ def earn_view(now=None):
         base = dict(B["crumb"])
         apr = dict(B["apr"])
         sums = _eb_sums(B, now)
-    errs, t_last = [], 0.0
+    errs, t_last, unsup = [], 0.0, []
     for w in ws:
         n = w.get("name", "")
+        _e = ex_id_of_wallet(w)                       # 🔌 v3.36.83
         E = WEARN.get(n) or {}
+        if E.get("unsupported") or not ex_get(_e).can("earn_read"):
+            unsup.append({"w": n, "ex": _e, "ex_name": ex_get(_e).name})
+            continue
         t_last = max(t_last, float(E.get("t") or 0))
         for k, e in (E.get("err") or {}).items():
             errs.append({"w": n, "src": k, "msg": str(e)[:160]})
@@ -25835,7 +25881,7 @@ def earn_view(now=None):
                 c = str(it.get("ccy") or "").upper()
                 if not c:
                     continue
-                o = coins.setdefault(c, {"ccy": c, "flex": 0.0, "fixed": 0.0, "trade": 0.0, "usd": 0.0, "earn": 0.0, "earn_usd": 0.0,
+                o = coins.setdefault((_e, c), {"ccy": c, "ex": _e, "flex": 0.0, "fixed": 0.0, "trade": 0.0, "usd": 0.0, "earn": 0.0, "earn_usd": 0.0,
                                          "crumb": 0.0, "crumb_usd": 0.0, "px": 0.0, "apr_fixed": 0.0, "w": {}, "_tw": set()})
                 o[src] += float(it.get("amt") or 0)
                 o["usd"] += float(it.get("usd") or 0)
@@ -25851,11 +25897,11 @@ def earn_view(now=None):
                     o["_tw"].add(n)
                     o["trade"] += float(trade[c].get("tot") or trade[c].get("bal") or 0)
     out = []
-    for c, o in coins.items():
+    for (_e, c), o in coins.items():
         px = o["px"] or _earn_px(c)
         stable = c in STABLE_CCY
         try:
-            mn = 0.0 if stable else float((_safe(_acc_spec, f"{c}-USDT", default={}) or {}).get("minSz") or 0)
+            mn = 0.0 if stable else float((_safe(ex_spec, _e, f"{c}-USDT", default={}) or {}).get("minSz") or 0)
         except Exception:
             mn = 0.0
         green, cr = False, 0.0
@@ -25866,14 +25912,15 @@ def earn_view(now=None):
             if not stable and q * px > EARN_CRUMB_USD and q >= EARN_CRUMB_MIN * mn and px > 0:
                 wk["sell"] = True
                 green = True
-        a = apr.get(c) or {}
-        out.append({"ccy": c, "flex": round(o["flex"], 10), "fixed": round(o["fixed"], 10), "trade": round(o["trade"], 10),
+        a = apr.get(_earn_key(_e, c)) or {}
+        out.append({"ccy": c, "ex": _e, "ex_name": ex_get(_e).name, "flex": round(o["flex"], 10), "fixed": round(o["fixed"], 10), "trade": round(o["trade"], 10),
                     "usd": round(o["usd"], 2), "earn": round(o["earn"], 10), "earn_usd": round(o["earn_usd"], 2),
                     "crumb": round(cr, 10), "crumb_usd": round(cr * px, 2), "green": green, "stable": stable,
                     "min_sz": mn, "apr": a.get("r"), "apr_t": a.get("t"), "apr_fixed": round(o["apr_fixed"], 3),
                     "wallets": [{k: (round(v, 10) if isinstance(v, float) else v) for k, v in wk.items()} for wk in o["w"].values()]})
     out.sort(key=lambda x: (not x["green"], -x["usd"]))
     return {"ok": True, "coins": out, "sums": sums, "cfg": earn_cfg(), "errs": errs, "t": t_last, "n_wallets": len(ws),
+            "unsup": unsup, "exs": sorted({x["ex"] for x in out}),
             "park": _safe(park_view, now, default=None),
             "total_usd": round(sum(x["usd"] for x in out), 2), "crumb_usd": EARN_CRUMB_USD, "crumb_min": EARN_CRUMB_MIN}
 
@@ -25935,12 +25982,26 @@ def _pk_save():
 
 
 def _pk_wallets():
+    """🅿️ المحافظ التي تنقل منصتُها Earn (🔌 v3.36.83) — {بصمة المفتاح: {"name", "keys", "ex"}}"""
     out = {}
     for w in app_cfg().get("wallets") or []:
         k, s, p = str(w.get("api") or "").strip(), str(w.get("sec") or ""), str(w.get("pass") or "")
-        if k and s and p:
-            out[_gd_wid(k)] = {"name": w.get("name", ""), "keys": (k, s, p)}
+        e = ex_id_of_wallet(w)
+        ad = ex_get(e)
+        if k and s and (p or not ad.can("passphrase")) and ad.can("earn_move"):
+            out[_gd_wid(k)] = {"name": w.get("name", ""), "keys": (k, s, p), "ex": e}
     return out
+
+
+def _pk_bot_on(wid, eid, b):
+    """بوت حقيقي على هذه المحفظة: نفس المنصة ونفس الحساب (🔌 بوت على منصة أخرى لا يحجز هنا شيئاً)"""
+    cfg = b.get("cfg") or {}
+    k = str(cfg.get("api_key") or "").strip()
+    if cfg.get("is_demo") or not k:
+        return False
+    if eid and ex_id_of_bot(b) != eid:
+        return False
+    return _pk_same(wid, _gd_wid(k))
 
 
 def _pk_amt(q):
@@ -25968,6 +26029,9 @@ def _pk_uid_round(now=None):
     got = {}
     for wid, ks in todo[:6]:
         u = ""
+        if not ex_for_key(ks[0]).can("uid"):
+            got[wid] = ""                                 # 🔌 منصة بلا رقم حساب ⇒ لا طلب
+            continue
         try:
             r = _okx_get("/api/v5/account/config", *ks)
             if r and str(r.get("code")) == "0" and (r.get("data") or []):
@@ -26102,7 +26166,7 @@ def _pk_future(b, st, cp, drop=PARK_DROP):
     return {k: v for k, v in out.items() if v > 0}
 
 
-def _pk_needs(wid):
+def _pk_needs(wid, eid=None):
     """🅿️ حاجة البوتات في هذه المحفظة لكل عملة = ما تمسكه حراً (مطالباتها) + مشترياتها/مبيعاتها خلال تحرك 15% ضدها ·
     + المُراكِمات (عملتها وقيد شرائها) + دولار البوتات الموقوفة مؤقتاً ⇒ ({عملة: كمية}, {عملة: [بوتات]})"""
     need, who = {}, {}
@@ -26116,7 +26180,7 @@ def _pk_needs(wid):
     for b in bot_dirs().values():
         cfg = b.get("cfg") or {}
         k = str(cfg.get("api_key") or "").strip()
-        if cfg.get("is_demo") or not k or not _pk_same(wid, _gd_wid(k)):
+        if not _pk_bot_on(wid, eid, b):
             continue
         st = _safe(load_json, paths_of(b)[0], default={}) or {}
         cp = float(PX.get(b.get("symbol")) or st.get("current_price") or 0)
@@ -26228,7 +26292,7 @@ def _park_cover(wid, q, gap):
         return False
 
 
-def _pk_scan_short(wid, now):
+def _pk_scan_short(wid, now, eid=None):
     """سطر «ما يكفي» جديد في سجل بوت على هذه المحفظة ⇒ العملة التي نقصت (الدولار · أو عملته لو ذكرها البيع)"""
     out = {}
     with _PK_LOCK:
@@ -26244,7 +26308,7 @@ def _pk_scan_short(wid, now):
     for b in bot_dirs().values():
         cfg = b.get("cfg") or {}
         k = str(cfg.get("api_key") or "").strip()
-        if cfg.get("is_demo") or not k or not _pk_same(wid, _gd_wid(k)):
+        if not _pk_bot_on(wid, eid, b):
             continue
         base, quote = (str(b.get("symbol") or "").split("-") + ["USDT"])[:2]
         for e in (_safe(load_json, paths_of(b)[1], default=[]) or [])[:25]:
@@ -26277,13 +26341,13 @@ def _pk_free(d):
     return max(0.0, min(bal, tot - lock)), max(tot, bal)
 
 
-def _pk_young(wid, now=None, age=1800.0):
+def _pk_young(wid, now=None, age=1800.0, eid=None):
     """🆕 بوت بدأ للتو على هذه المحفظة (لا حالة بعد · أو أقل من نصف ساعة) ⇒ لا ركن الآن (يأخذ ما يحتاجه للبداية أولاً)"""
     now = time.time() if now is None else now
     for b in bot_dirs().values():
         cfg = b.get("cfg") or {}
         k = str(cfg.get("api_key") or "").strip()
-        if cfg.get("is_demo") or not k or not _pk_same(wid, _gd_wid(k)):
+        if not _pk_bot_on(wid, eid, b):
             continue
         sp = paths_of(b)[0]
         if not os.path.exists(sp):
@@ -26554,10 +26618,10 @@ def _pk_wallet(wid, w, cf, now):
         return None                                        # ننتظر قراءة بعد آخر حركة
     full = now - float(L.get("full") or 0) >= PARK_EVERY
     urg = {c: float(v.get("gap") or 0) for (wd, c), v in list(PARK_URGENT.items()) if wd == wid and now - float(v.get("t") or 0) < 900}
-    for c, g in _pk_scan_short(wid, now).items():
+    for c, g in _pk_scan_short(wid, now, w.get("ex")).items():
         urg[c] = max(urg.get(c, 0.0), g)
-    need, who = _pk_needs(wid)
-    young = _pk_young(wid, now)                                       # 🆕 p163
+    need, who = _pk_needs(wid, w.get("ex"))
+    young = _pk_young(wid, now, eid=w.get("ex"))                      # 🆕 p163 · 🔌 بوتات منصتها
     trade = {str(d.get("ccy") or "").upper(): d for d in (WDET.get(name) or [])}
     flex = {}
     for it in E.get("flex") or []:
@@ -26567,7 +26631,7 @@ def _pk_wallet(wid, w, cf, now):
     cand = []
     stops = []
     pxs = {c: _earn_px(c) for c in set(trade) | set(flex)}
-    rated = {c: _earn_apr_of(c) is not None for c in pxs}
+    rated = {c: _earn_apr_of(c, w.get("ex")) is not None for c in pxs}
     with _PK_LOCK:
         C = P["coins"]
         for c in sorted(pxs):
@@ -26693,7 +26757,7 @@ def park_view(now=None):
         log = list(P["log"][:20])
     for wid, w in W.items():
         name = w["name"]
-        need, who = _safe(_pk_needs, wid, default=({}, {})) or ({}, {})
+        need, who = _safe(_pk_needs, wid, w.get("ex"), default=({}, {})) or ({}, {})
         trade = {str(d.get("ccy") or "").upper(): d for d in (WDET.get(name) or [])}
         flex = {}
         for it in (WEARN.get(name) or {}).get("flex") or []:
@@ -26712,9 +26776,12 @@ def park_view(now=None):
             rows.append({"wid": wid, "w": name, "ccy": c, "px": px, "free": round(av, 10), "trade": round(tot, 10), "earn": round(fx, 10),
                          "total_usd": round(total, 2), "need": round(float(need.get(c) or 0), 10), "who": (who.get(c) or [])[:6],
                          "st": st, "ack": bool(S.get("ack")), "small": total < PARK_SMALL_USD, "below": total <= cf["floor"],
-                         "fail": float(S.get("fail") or 0) > now, "t_park": S.get("t_park"), "rate": _earn_apr_of(c)})
+                         "fail": float(S.get("fail") or 0) > now, "t_park": S.get("t_park"), "rate": _earn_apr_of(c, w.get("ex")), "ex": w.get("ex")})
     rows.sort(key=lambda r: (r["w"], -r["total_usd"]))
-    return {"cfg": cf, "rows": rows, "ops": ops, "log": log, "small": PARK_SMALL_USD, "min": PARK_MIN_USD, "drop": round(PARK_DROP * 100)}
+    unsup = [{"w": w.get("name", ""), "ex": ex_id_of_wallet(w), "ex_name": ex_get(ex_id_of_wallet(w)).name}
+             for w in (app_cfg().get("wallets") or []) if w.get("api") and not ex_get(ex_id_of_wallet(w)).can("earn_move")]
+    return {"cfg": cf, "rows": rows, "ops": ops, "log": log, "small": PARK_SMALL_USD, "min": PARK_MIN_USD, "drop": round(PARK_DROP * 100),
+            "unsup": unsup}
 
 
 def park_do(data):
@@ -26805,10 +26872,13 @@ def earn_do(data):
         ccy = str(data.get("ccy") or "").upper().strip()
         if not re.fullmatch(r"[A-Z0-9]{1,15}", ccy):
             return {"ok": False, "msg": "عملة غير صالحة"}
+        _ex = str(data.get("ex") or "").strip().lower()
         n0 = 0
         with _EB_LOCK:
             B = _eb_load()
             for w in app_cfg().get("wallets") or []:
+                if _ex and ex_id_of_wallet(w) != _ex:
+                    continue                              # 🔌 v3.36.83: 🧹 لمنصة الصف وحدها
                 n = w.get("name", "")
                 e = sum(float(it.get("earn") or 0) for src in ("flex", "fixed") for it in ((WEARN.get(n) or {}).get(src) or [])
                         if str(it.get("ccy") or "").upper() == ccy)
@@ -31723,6 +31793,8 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 .bgb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px 8px;border-radius:12px;font-size:11.5px;min-width:0}
 .bgb canvas{width:100%;max-width:132px;aspect-ratio:5/3;height:auto;border-radius:8px;display:block;background:var(--bg0)}
 /* 🏦 v3.36.82: كرت Earn */
+.exb{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border:1px solid var(--line);border-radius:7px;font-size:10.5px;color:var(--mut2);line-height:1.5;vertical-align:middle;white-space:nowrap}
+.exb img{width:13px;height:13px;border-radius:3px;object-fit:contain}.exb b{font-weight:700;letter-spacing:.2px}.exb.sm{font-size:9.5px;padding:0 5px}.exb.sm img{width:11px;height:11px}
 .pkset{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:12px}.pkset label{display:flex;gap:4px;align-items:center}
 .pkon{padding:4px 10px;border-radius:9px;font-size:12px}.pkon.on{border-color:var(--green);color:var(--green)}
 .pkst{font-size:11px;color:var(--mut2)}.pkr.st-on{border-color:rgb(var(--green-rgb)/.5)}.pkr.st-floor,.pkr.st-user{border-color:rgb(var(--amber-rgb)/.6)}
@@ -39446,6 +39518,12 @@ function fxRow(c){const tot=(c.tot!=null?c.tot:c.bal), lk=+c.lock||0;
    <span class="fxp">${c.fx!=null?`<span class="num" dir="ltr" style="color:${c.pct>=0?'var(--green)':'var(--red)'}" title="تغيّر سعرها من أول اليوم">${c.pct>=0?'+':''}${c.pct}%</span>`:''}</span><span class="fxc">${c.fx!=null?fxChip(c.fx):''}</span>
    <b class="num fxv" dir="ltr">$${c.usd}</b></div>`}
 /* 🏦 v3.36.81: Earn المرن · Earn الثابت والستيكنغ · حساب التمويل — كل قسم وحده تحت حساب التداول (قراءة فقط) */
+/* 🔌 v3.36.83: المنصات — الاسم والأيقونة (من موقع المنصة وقت العرض · لا تُخزَّن) · اسمها المختصر دائماً بجانبها */
+let EXS={okx:{id:'okx',name:'OKX',short:'OKX',logo:'https://www.okx.com/favicon.ico',features:{}}};
+async function exLoad(){try{const r=await api('/api/exchanges',0,1);if(r&&r.ok)(r.exchanges||[]).forEach(e=>{EXS[e.id]=e})}catch(e){}}
+function exBadge(id,sm){const e=EXS[id||'okx']||{id:id,short:String(id||'').toUpperCase(),name:String(id||'')};
+  return `<span class="exb${sm?' sm':''}" title="${gEsc(e.name||e.short)}" data-ex="${gEsc(e.id||'')}">${e.logo?`<img src="${gEsc(e.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<b>${gEsc(e.short||e.name||'')}</b></span>`}
+setTimeout(()=>{try{exLoad()}catch(e){}},900);
 /* 🅿️ v3.36.82: الركن التلقائي في Earn المرن — داخل نافذة 🏦 Earn */
 function parkHtml(r){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P.log||[];
   const stl={on:'🟢 يُركن',new:'⚪ لم يُركن بعد',floor:'⏸️ متوقف تحت الحد',user:'⏸️ أوقفته أنت'};
@@ -39462,10 +39540,11 @@ function parkHtml(r){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P
     <label>الركن عند +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
     <label>حد العملة<input id="pkFloor" type="number" min="${P.small||25}" step="5" value="${+C.floor}" class="ernin" dir="ltr">$</label>
     <button onclick="parkSet({keep:+$('#pkKeep').value,low:+$('#pkLow').value,high:+$('#pkHigh').value,floor:+$('#pkFloor').value})">💾 حفظ</button></div>`;
+  (P.unsup||[]).forEach(u=>{h+=`<p class="ernmut" style="font-size:11px;margin:6px 0 0">${exBadge(u.ex,1)} 👛 ${gEsc(u.w)}: الركن غير متاح لمنصة ${gEsc(u.ex_name)} بعد</p>`});
   if(O.length)h+=`<p style="font-size:11.5px;color:var(--amber);margin:8px 0 0">⏳ ${O.map(o=>`${kd[o.kind]||o.kind} ${gEsc(o.ccy)} ${o.amt} — ${o.unsure?'نتحقق من المنصة':'جارٍ'}`).join(' · ')}</p>`;
   const multi=new Set(R.map(x=>x.w)).size>1;
   if(R.length)h+=`<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${R.map(x=>`<div class="ernr pkr st-${x.st}">
-    <div class="ernr1">${coinTag(x.ccy)}<b>${gEsc(x.ccy)}</b>${multi?`<span class="ernmut">👛 ${gEsc(x.w)}</span>`:''}<span class="pkst">${x.small?'· أقل من '+(P.small||25)+'$ — لا يُلمس':(x.below&&x.st==='new'?'· تحت الحد — لا يُركن':stl[x.st]||'')}${x.ack?' · الحد معلّق':''}${x.fail?' · ⏳ ينتظر بعد رفض':''}</span>
+    <div class="ernr1">${coinTag(x.ccy)}<b>${gEsc(x.ccy)}</b>${exBadge(x.ex,1)}${multi?`<span class="ernmut">👛 ${gEsc(x.w)}</span>`:''}<span class="pkst">${x.small?'· أقل من '+(P.small||25)+'$ — لا يُلمس':(x.below&&x.st==='new'?'· تحت الحد — لا يُركن':stl[x.st]||'')}${x.ack?' · الحد معلّق':''}${x.fail?' · ⏳ ينتظر بعد رفض':''}</span>
      <b class="num ernv" dir="ltr">$${vaD(x.total_usd)}</b></div>
     <div class="ernr2">🤖 حاجة البوتات <span class="num" dir="ltr">${stN(x.need)}</span> · 🔄 حر <span class="num" dir="ltr">${stN(x.free)}</span> · 🏦 في Earn <span class="num" dir="ltr">${stN(x.earn)}</span>${x.rate!=null?` · ${(+x.rate).toFixed(2)}%`:''}</div>
     ${x.who&&x.who.length?`<div class="ernr2 ernmut">${x.who.map(gEsc).join(' · ')}</div>`:''}
@@ -39479,7 +39558,7 @@ async function parkSet(b){try{const r=await api('/api/park',Object.assign({act:'
 async function parkAct(a,w,c){try{const r=await api('/api/park',{act:a,wid:w,ccy:c});toast(r.msg,r.ok)}catch(e){}setTimeout(openEarn,a==='pull_all'?1500:0)}
 /* 🏦 v3.36.82: كرت Earn — كل العملات من كل المحافظ في كرت واحد · ربح اليوم وأمس والشهر · الفتات الأخضر · العائد الحقيقي */
 let _EARN=null;
-async function openEarn(){let r=null;try{r=await api('/api/earn',0,1)}catch(e){}
+async function openEarn(){let r=null;await exLoad();try{r=await api('/api/earn',0,1)}catch(e){}
   if(!r||!r.ok){showModal(`<h2>🏦 Earn — كل العملات</h2><p style="color:var(--mut)">${gEsc((r&&r.msg)||'تعذّر الجلب — أعد المحاولة')}</p><div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`);return}
   _EARN=r;const S=r.sums||{},C=r.cfg||{};
   const tile=(t,v,c)=>`<div class="ernt"><span>${t}</span><b class="num" dir="ltr"${c?` style="color:${c}"`:''}>$${vaD(v)}</b></div>`;
@@ -39491,6 +39570,7 @@ async function openEarn(){let r=null;try{r=await api('/api/earn',0,1)}catch(e){}
   else{h+=`<div class="panel earnc"><div style="display:flex;flex-direction:column;gap:6px">${L.map(earnRow).join('')}</div>
    <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») أصبح قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
     بعد أن تبيعها بنفسك اضغط «🧹» ليبدأ العد من جديد.</p></div>`}
+  (r.unsup||[]).forEach(u=>{h+=`<p class="ernmut" style="font-size:11px;margin:6px 0 0">${exBadge(u.ex,1)} 👛 ${gEsc(u.w)}: قراءة Earn غير متاحة لمنصة ${gEsc(u.ex_name)} بعد</p>`});
   (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${gEsc(e.w)} · ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
   h+=`<div class="panel" style="margin-top:12px"><b style="font-size:13px">🔔 إشعارات Earn</b>
    <label class="ernck"><input type="checkbox" id="ernDay" ${C.day_note?'checked':''}> ربح اليوم عند نهايته (إشعار واحد في اليوم)</label>
@@ -39505,14 +39585,15 @@ function earnRow(c){const W=c.wallets||[],multi=(_EARN&&_EARN.n_wallets>1);
   const apr=c.apr!=null?`<span class="num" dir="ltr" title="العائد السنوي لإقراض Earn المرن (آخر ساعة)">${(+c.apr).toFixed(2)}%</span>`:(+c.apr_fixed>0?`<span class="num" dir="ltr" title="عائد المنتج الثابت">${+c.apr_fixed}%</span>`:'');
   const cr=c.stable?(+c.crumb>0?`<span class="ernmut">💵 +${stN(c.crumb)} — دولار لا يحتاج بيعاً</span>`:''):
     (+c.crumb>0?`<span class="${c.green?'erngo':'ernmut'}">${c.green?'🟢 قابل للبيع':'🌱 فتات'} +<span class="num" dir="ltr">${stN(c.crumb)}</span> ≈ $${vaD(c.crumb_usd)}</span>`:'');
-  return `<div class="ernr${c.green?' green':''}"><div class="ernr1">${coinTag(c.ccy)}<b>${gEsc(c.ccy)}</b>${apr}<b class="num ernv" dir="ltr">$${vaD(c.usd)}</b></div>
+  return `<div class="ernr${c.green?' green':''}" data-ex="${gEsc(c.ex||'okx')}"><div class="ernr1">${coinTag(c.ccy)}<b>${gEsc(c.ccy)}</b>${exBadge(c.ex,1)}${apr}<b class="num ernv" dir="ltr">$${vaD(c.usd)}</b></div>
    <div class="ernr2">${parts}${+c.earn>0?` · ربح المنصة المتجمّع <span class="num" dir="ltr" style="color:var(--green)">+${stN(c.earn)}</span>`:''}</div>
-   ${cr?`<div class="ernr2">${cr}${+c.crumb>0?` <button class="ernbtn" onclick="earnCrumb('${gEsc(c.ccy)}')" title="بعتها بنفسك؟ ابدأ العد من الآن">🧹</button>`:''}</div>`:''}
+   ${cr?`<div class="ernr2">${cr}${+c.crumb>0?` <button class="ernbtn" onclick="earnCrumb('${gEsc(c.ccy)}','${gEsc(c.ex||'')}')" title="بعتها بنفسك؟ ابدأ العد من الآن">🧹</button>`:''}</div>`:''}
    ${multi?`<div class="ernr2 ernmut">${W.map(w=>`👛 ${gEsc(w.w)}: ${stN((+w.flex||0)+(+w.fixed||0))}${w.sell?' 🟢':''}`).join(' · ')}</div>`:''}</div>`}
-async function earnCrumb(c){try{const r=await api('/api/earn',{act:'crumb_reset',ccy:c});toast(r.msg,r.ok)}catch(e){}openEarn()}
+async function earnCrumb(c,x){try{const r=await api('/api/earn',{act:'crumb_reset',ccy:c,ex:x||''});toast(r.msg,r.ok)}catch(e){}openEarn()}
 async function earnCfgSave(){try{const r=await api('/api/earn',{act:'cfg',day_note:!!($('#ernDay')||{}).checked,apr_on:!!($('#ernApr')||{}).checked,apr_min:+(($('#ernMin')||{}).value||8)});
   toast(r.msg,r.ok);if(r.ok)openEarn()}catch(e){}}
 function earnHtml(E){if(!E||!E.t)return '';
+  if(E.unsupported)return `<p class="ernmut" style="font-size:11px;margin:10px 0 0">${exBadge(E.ex,1)} 🏦 قراءة Earn والتمويل غير متاحة لمنصة هذه المحفظة بعد</p>`;
   const er=E.err||{},U=E.usd||{},tot=(+U.flex||0)+(+U.fixed||0)+(+U.fund||0);
   const row=(c,earn)=>`<div class="fxr nofx earnr">${coinTag(c.ccy)}<b class="fxn">${gEsc(c.ccy)}</b>
     <span class="fxq"><span class="num" dir="ltr">${stN(c.amt)}</span></span>
