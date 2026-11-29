@@ -25976,7 +25976,7 @@ def _tg_b(b, text, **k):
     return tg_send(text, **k)
 
 
-def tg_send(text, force=False, plain=False):
+def tg_send(text, force=False, plain=False, nolog=False):
     if getattr(_TG_DEMO, "on", False):                 # 🧪 v3.36.59: فعل يخص بوت ديمو ⇒ ولا إشعار (ولا حتى «إجباري»)
         return False
     if TG_MUTED["v"] and not force:
@@ -26004,10 +26004,10 @@ def tg_send(text, force=False, plain=False):
             j = json.loads(r.read().decode("utf-8"))
         if j.get("ok"):
             TG_DIAG["last"] = "✅ آخر إرسال نجح"
-            journal("notify", "✈️ " + str(text)[:1800], "ok")
+            journal("notify", "✈️ " + ("⏰ تذكير بملاحظة — العنوان والنص لا يُكتبان في السجل" if nolog else str(text)[:1800]), "ok")
             return True
         TG_DIAG["last"] = f"❌ تيليغرام رفض: {j.get('description', 'خطأ مجهول')}"
-        journal("notify", "✈️ لم يُرسَل: " + TG_DIAG["last"] + " — " + str(text)[:300], "err", rl="tgfail:" + str(j.get('description', ''))[:60])
+        journal("notify", "✈️ لم يُرسَل: " + TG_DIAG["last"] + " — " + ("⏰ تذكير بملاحظة" if nolog else str(text)[:300]), "err", rl="tgfail:" + str(j.get('description', ''))[:60])
         return False
     except urllib.error.HTTPError as e:
         body = ""
@@ -27711,6 +27711,9 @@ def notes_do(data):
         text = str(data.get("text") or "")
         if len(text) > NOTE_TEXT_MAX:
             return {"ok": False, "msg": f"النص أطول من {NOTE_TEXT_MAX} حرف"}
+        rem, why = _note_rem_parse(data.get("rem"))        # ⏰ v3.36.82: «ذكّرني» اختياري
+        if why:
+            return {"ok": False, "msg": "⏰ " + why}
         own = list((cur or {}).get("imgs") or [])
         keep = [x for x in (data.get("imgs") or []) if isinstance(x, str) and x in own]
         new = [x for x in (data.get("new_imgs") or []) if isinstance(x, str)]
@@ -27732,10 +27735,79 @@ def notes_do(data):
             cur = {"id": "n" + _sc.token_hex(6), "t": now, "pin": False}
             L.append(cur)
         gone = [x for x in own if x not in keep]
+        if float(cur.get("rem") or 0) != rem:
+            cur.pop("rem_done", None)                         # ⏰ موعد جديد ⇒ يذكّر من جديد
+        cur["rem"] = rem
         cur.update(title=title, text=text, imgs=keep + made, t_edit=now)
         save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
         _note_img_drop(gone)
-        return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة"}
+        return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة" + (" · ⏰ يصلك التذكير في موعده" if rem else "")}
+
+
+NOTE_REM_MAX = 5 * 366 * 86400        # ⏰ الموعد حتى 5 سنوات للأمام
+NOTE_REM_EVERY = 20.0
+
+
+def _note_rem_parse(v, now=None):
+    """⏰ الموعد من الصفحة (ملّي ثانية من ساعة الجهاز) ⇒ ثوانٍ · 0/فارغ = بلا تذكير · (None, سبب) لو غلط"""
+    now = time.time() if now is None else now
+    if v in (None, "", 0, "0", False):
+        return 0.0, None
+    try:
+        t = float(v) / 1000.0
+    except Exception:
+        return None, "موعد التذكير غير صالح"
+    if not math.isfinite(t):
+        return None, "موعد التذكير غير صالح"
+    if t < now - 60:
+        return None, "موعد التذكير مضى — اختر وقتاً قادماً"
+    if t > now + NOTE_REM_MAX:
+        return None, "موعد التذكير بعيد جداً (الحد 5 سنوات)"
+    return round(t, 3), None
+
+
+def notes_remind_tick(now=None):
+    """⏰ كل 20 ثانية: ملاحظة حان موعدها ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها فقط · سطر 🔔 دائماً حتى مع الكتم ·
+    السجل: سطر عام بلا عنوان ولا نص"""
+    now = time.time() if now is None else now
+    due = []
+    with _NOTES_LOCK:
+        L = notes_load()
+        for n in L:
+            try:
+                r = float(n.get("rem") or 0)
+            except Exception:
+                continue
+            if r > 0 and r <= now and not n.get("rem_done"):
+                n["rem_done"] = round(now, 3)
+                due.append((r, str(n.get("title") or "").strip()))
+        if due:
+            save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
+    for r, ti in due:
+        late = now - r > 600
+        msg = (f"⏰ تذكير: {ti[:80] or 'ملاحظة بلا عنوان'}"
+               + (f" (موعده كان {datetime.fromtimestamp(r).strftime('%Y-%m-%d %H:%M')})" if late else "")
+               + "\nافتحها من 📝 الملاحظات")
+        DASH_EVENTS.insert(0, {"sym": "", "base": "", "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "msg": msg})
+        del DASH_EVENTS[40:]
+        try:
+            journal("notify", "⏰ تذكير بملاحظة حان موعده — العنوان والنص لا يُكتبان في السجل", "info")
+        except Exception:
+            pass
+        try:
+            tg_send(msg, nolog=True)
+        except Exception:
+            pass
+    return len(due)
+
+
+def notes_remind_loop():
+    while True:
+        try:
+            notes_remind_tick()
+        except Exception:
+            pass
+        time.sleep(NOTE_REM_EVERY)
 
 
 # 🔤 v3.36.40 (المالك 13-11: أرسل خط خالد وأرسلان وسام): خطوط المالك من مجلد fonts جنب اللوحة — ما تنكتب بالكود (المستودع عام ·
@@ -30542,6 +30614,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 .ernck{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin-top:8px;line-height:1.6}
 .ernin{width:74px;font:inherit;padding:3px 6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--tx)}
 /* 📝 v3.36.81: الملاحظات */
+.noterem{font-size:11.5px;color:var(--amber);margin:2px 0 4px}.noterem.done{color:var(--mut2)}
 .notetop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
 .noteq{flex:1;min-width:140px}
 .notelist{display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto}
@@ -34266,9 +34339,12 @@ function stAgeT(x){const t=+(x&&x.started)||0;if(!t)return '';const D=new Date(t
 /* 📝 v3.36.81: الملاحظات — كتابات وصور للتذكير · تعديل · تثبيت · حذف · بحث · تُحفظ في مجلد اللوحة فقط */
 let _NOTES=[],_NQ='',_NED=null;
 function noteWhen(t){try{return new Date((+t||0)*1000).toLocaleString('ar-IQ',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function noteRemIn(t){if(!(+t>0))return '';const d=new Date(+t*1000),p=x=>String(x).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
 function noteCard(n){const im=n.imgs||[];
   return `<div class="note${n.pin?' pinned':''}" data-id="${n.id}">
    <div class="noteh"><b class="notet">${n.pin?'📌 ':''}${gEsc(n.title||'بلا عنوان')}</b><span class="notew">${noteWhen(n.t_edit||n.t)}</span></div>
+   ${+n.rem>0?`<div class="noterem${n.rem_done?' done':''}">${n.rem_done?'✅ ذُكّرت':'⏰ تذكير'} ${noteWhen(n.rem)}</div>`:''}
    ${n.text?`<div class="notex">${gEsc(n.text)}</div>`:''}
    ${im.length?`<div class="noteims">${im.map(x=>`<img src="/note_img/${x}" loading="lazy" alt="" onclick="noteImg('${x}')">`).join('')}</div>`:''}
    <div class="notebt"><button onclick="noteEdit('${n.id}')">✏️ تعديل</button><button onclick="notePin('${n.id}')">${n.pin?'إلغاء التثبيت':'📌 تثبيت'}</button>
@@ -34279,7 +34355,8 @@ function notesList(){const q=_NQ.trim().toLowerCase();
 async function openNotes(){let r=null;try{r=await api('/api/notes',0,1)}catch(e){}
   _NOTES=(r&&r.notes)||[];
   showModal(`<h2>📝 الملاحظات</h2>
-   <p class="sthelp">كتابات وصور للتذكير. تُحفظ في جهازك فقط (مجلد اللوحة) ولا تُرسل إلى أي جهة، ويمكنك تعديلها متى شئت.</p>
+   <p class="sthelp">كتابات وصور للتذكير. تُحفظ في جهازك فقط (مجلد اللوحة) ولا تُرسل إلى أي جهة، ويمكنك تعديلها متى شئت.
+    «⏰ ذكّرني» اختياري: في موعده يصلك إشعار بعنوان الملاحظة فقط (ويبقى في 🔔 حتى مع الكتم) — النص والصور لا يخرجان.</p>
    <div class="notetop"><button class="primary" onclick="noteEdit()">➕ ملاحظة جديدة</button>
    <input id="noteQ" class="noteq" placeholder="🔎 بحث في الملاحظات" value="${gEsc(_NQ)}" oninput="_NQ=this.value;const b=$('#noteList');if(b)b.innerHTML=notesList()"></div>
    <div id="noteList" class="notelist">${notesList()}</div>
@@ -34290,7 +34367,10 @@ function noteEdit(id){const n=id?_NOTES.find(x=>x.id===id):null;
   _NED={id:n?n.id:'',imgs:n?(n.imgs||[]).slice():[],add:[]};
   showModal(`<h2>${n?'✏️ تعديل الملاحظة':'📝 ملاحظة جديدة'}</h2>
    <div class="frm"><div class="fld" style="grid-column:1/-1"><label>العنوان</label><input id="noteTi" maxlength="200" value="${gEsc(n?n.title||'':'')}"></div>
-   <div class="fld" style="grid-column:1/-1"><label>النص</label><textarea id="noteTx" rows="8" class="notetx">${gEsc(n?n.text||'':'')}</textarea></div></div>
+   <div class="fld" style="grid-column:1/-1"><label>النص</label><textarea id="noteTx" rows="8" class="notetx">${gEsc(n?n.text||'':'')}</textarea></div>
+   <div class="fld" style="grid-column:1/-1"><label>⏰ ذكّرني (اختياري)</label><div class="notetop" style="margin:0"><input id="noteRem" type="datetime-local" class="noteq" value="${n&&!n.rem_done?noteRemIn(n.rem):''}">
+    <button type="button" onclick="const i=$('#noteRem');if(i)i.value=''">✕ بلا تذكير</button></div>
+    <span class="sthelp" style="margin:4px 0 0">في الموعد: إشعار بعنوان الملاحظة فقط — مرة واحدة</span></div></div>
    <div class="noteims" id="noteIms"></div>
    <div class="notetop"><button type="button" onclick="notePick()">🖼 أضف صوراً</button><span class="sthelp" style="margin:0">تُصغَّر الصورة قبل الحفظ · حتى 20 صورة</span></div>
    <input type="file" id="noteIn" accept="image/*" multiple hidden onchange="noteAdd(this)">
@@ -34311,7 +34391,8 @@ async function noteAdd(inp){const fs=[...((inp&&inp.files)||[])];if(!fs.length||
    const u=await noteShrink(f);if(u)_NED.add.push(u);else toast('تعذّرت قراءة صورة',false)}
   noteImsDraw()}
 async function noteSave(){if(!_NED)return;const b=$('#noteSv');if(b)b.disabled=true;
-  try{const r=await api('/api/notes',{act:'save',id:_NED.id,title:($('#noteTi')||{}).value||'',text:($('#noteTx')||{}).value||'',imgs:_NED.imgs,new_imgs:_NED.add});
+  try{const r=await api('/api/notes',{act:'save',id:_NED.id,title:($('#noteTi')||{}).value||'',text:($('#noteTx')||{}).value||'',imgs:_NED.imgs,new_imgs:_NED.add,
+     rem:(()=>{const v=($('#noteRem')||{}).value;const t=v?new Date(v).getTime():0;return isFinite(t)?t:0})()});
    toast(r.msg,r.ok);if(r.ok){_NED=null;openNotes()}}catch(e){toast('تعذّر الحفظ',false)}finally{const g=$('#noteSv');if(g)g.disabled=false}}
 async function notePin(id){try{const r=await api('/api/notes',{act:'pin',id});toast(r.msg,r.ok)}catch(e){}openNotes()}
 function noteDelAsk(id){const n=_NOTES.find(x=>x.id===id);if(!n)return;
@@ -43676,6 +43757,7 @@ def main():
         except Exception:
             pass
         threading.Thread(target=balances_loop, daemon=True).start()
+        threading.Thread(target=notes_remind_loop, daemon=True).start()   # ⏰ v3.36.82: تذكير الملاحظات
         threading.Thread(target=guard_loop, daemon=True).start()   # 🛡️ حارس المطابقة
         threading.Thread(target=qa_sample_loop, daemon=True).start()   # 👀 v3.21.5: لمح أوامر البيع لتدقيق الكميات (قراءة فقط)
         threading.Thread(target=price_loop, daemon=True).start()
