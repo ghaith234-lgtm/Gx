@@ -838,7 +838,7 @@ def okx_fee_rate(b):
     try:
         s = b["cfg"].get("secret_key") or ""
         p = b["cfg"].get("passphrase") or ""
-        if not (k and s and p):
+        if not ex_keys_ok(k, s, p):
             return None
         r = _okx_get(f"/api/v5/account/trade-fee?instType=SPOT&instId={sym}", k, s, p)
         d = ((r or {}).get("data") or [{}])[0]
@@ -2096,8 +2096,8 @@ def _acc_keys():
             return w["api"], w["sec"], w["pass"], w.get("name", "")
     for b in bot_dirs().values():
         c = b["cfg"]
-        if not c.get("is_demo") and c.get("api_key") and c.get("secret_key") and c.get("passphrase"):
-            return c["api_key"], c["secret_key"], c["passphrase"], b["symbol"]
+        if not c.get("is_demo") and ex_keys_ok(c.get("api_key"), c.get("secret_key"), c.get("passphrase")):
+            return c["api_key"], c["secret_key"], c.get("passphrase") or "", b["symbol"]
     return None, None, None, None
 
 # ───── 👛 v3.22.9: المُراكِم لكل محفظة — حساب مستقل: ياخذ من ربح بوتات محفظته بس · يشتري ويبيع بمفاتيحها · تختارها قبل النشر ─────
@@ -2273,8 +2273,10 @@ def day_profit(day):
 
 _INST_CACHE = {}
 
-def _acc_spec(sym):
-    """📏 مواصفة العملة (حد أدنى · وحدة الكمية) — لازمة حتى لا يُرفض البيع"""
+def _acc_spec(sym, ex=None):
+    """📏 مواصفة العملة (حد أدنى · وحدة الكمية) — لازمة حتى لا يُرفض البيع · 🔌 v3.36.83: منصة غير OKX ⇒ مواصفتها هي"""
+    if ex and str(ex).lower() != EX_DEFAULT:
+        return ex_spec(ex, sym)
     c = _INST_CACHE.get(sym)
     if c and time.time() - c["t"] < 3600:
         return c["v"]
@@ -2290,9 +2292,9 @@ def _acc_spec(sym):
     _INST_CACHE[sym] = {"t": time.time(), "v": v}
     return v
 
-def _acc_fmt_qty(sym, q):
-    """يقرّب الكمية لأسفل لوحدة العملة"""
-    sp = _acc_spec(sym); lot = sp["lotSz"] or 0.00000001
+def _acc_fmt_qty(sym, q, ex=None):
+    """يقرّب الكمية لأسفل لوحدة العملة (على منصتها)"""
+    sp = _acc_spec(sym, ex); lot = sp["lotSz"] or 0.00000001
     try:
         n = math.floor(float(q) / lot + 1e-9) * lot          # 🔢 v3.26.2: + هامش ضجيج الكسور (3000 وحدة ما تصير 2999)
         return round(n, 10)
@@ -2350,10 +2352,11 @@ def acc_sell_preview(aid):
     if coin <= 0: return {"ok": False, "msg": "لا توجد عملة مجمّعة"}
     sym = a.get("symbol", ""); px = _acc_price(sym)
     if px <= 0: return {"ok": False, "msg": "تعذّر جلب السعر"}
-    sellable = _acc_fmt_qty(sym, coin)
-    sp = _acc_spec(sym)
+    _ax = _acc_ex(a)                                  # 🔌 v3.36.83: منصة المُراكِم
+    sellable = _acc_fmt_qty(sym, coin, _ax)
+    sp = _acc_spec(sym, _ax)
     if sellable <= 0 or (sp["minSz"] and sellable < sp["minSz"]):
-        return {"ok": False, "msg": f"الكمية أقل من حد OKX ({sp['minSz']} {sym.split('-')[0]})"}
+        return {"ok": False, "msg": f"الكمية أقل من حد {ex_get(_ax).name} ({sp['minSz']} {sym.split('-')[0]})"}
     gross = round(sellable * px, 4)
     avg = round(spent / coin, 10) if coin > 0 else 0
     cost = round(sellable * avg, 4)
@@ -2377,10 +2380,11 @@ def acc_sell_now(aid, qty=None, reason="يدوي"):
     sym = a.get("symbol", "")
     want = float(qty) if qty else coin
     want = min(want, coin)
-    sell_q = _acc_fmt_qty(sym, want)
-    sp = _acc_spec(sym)
+    _ax = _acc_ex(a)                                  # 🔌 v3.36.83: منصة المُراكِم
+    sell_q = _acc_fmt_qty(sym, want, _ax)
+    sp = _acc_spec(sym, _ax)
     if sell_q <= 0 or (sp["minSz"] and sell_q < sp["minSz"]):
-        return False, f"الكمية {want} أقل من حد OKX ({sp['minSz']})"
+        return False, f"الكمية {want} أقل من حد {ex_get(_ax).name} ({sp['minSz']})"
     k, s, p, who = _acc_keys_for(a)                     # 👛 v3.22.9
     if not k: return False, "🔑 محفظة هذا المُراكِم بلا مفاتيح (هل حُذفت؟) — اختر محفظته من ⚙️ في البطاقة"
     cl = "HACS" + str(int(time.time()))[-7:] + _sc.token_hex(2)
@@ -8616,7 +8620,7 @@ def _gd_migrate(old):
     by_sym = {}
     for b in bot_dirs().values():
         c = b.get("cfg") or {}
-        if c.get("is_demo") or not (c.get("api_key") and c.get("secret_key") and c.get("passphrase")):
+        if c.get("is_demo") or not ex_keys_ok(c.get("api_key"), c.get("secret_key"), c.get("passphrase")):
             continue
         by_sym.setdefault(b["symbol"], []).append(b)
     for sym, e in bots_old.items():
@@ -8914,7 +8918,7 @@ def _gd_wallets():
             continue
         k = str(cfg.get("api_key") or "").strip()
         s, p = cfg.get("secret_key") or "", cfg.get("passphrase") or ""
-        if not (k and s and p):
+        if not ex_keys_ok(k, s, p):
             continue
         wid = _gd_wid(k)
         w = W.setdefault(wid, {"wid": wid, "keys": (k, s, p), "bots": [], "acc": False})
@@ -9344,6 +9348,8 @@ def _gd_gather(W, prev, now):
         snap["baseline"] = True            # أول فحص: نبدي العدّ من الآن (ما ننبش الماضي)
         snap["ok_ev"] = snap["ev_complete"] = True
         snap["ev_max"] = now_ms
+    elif not (ex_for_key(keys[0]).can("fills") and ex_for_key(keys[0]).can("bills")):   # 🔌 v3.36.83: منصة لا تعطي الأدلة ⇒ الأرصدة فقط
+        snap["err"].append(f"أدلة المنصة (التنفيذات والتحويلات) غير متاحة في {ex_for_key(keys[0]).name} — فحص الأرصدة فقط")
     else:
         begin = max(cur - 120000, now_ms - 3 * 86400000 + 60000)   # التنفيذات متاحة 3 أيام
         fills, fc = _gd_pages(f"/api/v5/trade/fills?instType=SPOT&limit=100&begin={begin}",
@@ -25289,6 +25295,11 @@ def ex_for_key(key):
     return ex_get(ex_id_of_key(key))
 
 
+def ex_keys_ok(k, s, p):
+    """🔑 المفاتيح كاملة لمنصة هذا المفتاح (منصة بلا Passphrase يكفيها اثنان)"""
+    return bool(k and s and (p or not ex_for_key(k).can("passphrase")))
+
+
 def ex_id_of_wallet(w):
     return str((w or {}).get("exchange") or EX_DEFAULT).strip().lower()
 
@@ -25298,18 +25309,28 @@ def ex_id_of_bot(b):
     return str(c.get("exchange") or "").strip().lower() or ex_id_of_key(c.get("api_key"))
 
 
+def _ex_tag(ad, r):
+    """رد منصة غير OKX يحمل اسمها (`_ex`) ⇒ نصوص الرفض تسمّيها · OKX كما هو"""
+    if ad.id != EX_DEFAULT and isinstance(r, dict):
+        r.setdefault("_ex", ad.name)
+    return r
+
+
 def _okx_get(path, key, sec, pas):
     """🔌 v3.36.83: طلب موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان تماماً)"""
-    return ex_for_key(key).get(path, key, sec, pas)
+    ad = ex_for_key(key)
+    return _ex_tag(ad, ad.get(path, key, sec, pas))
 
 
 def _okx_post(path, payload, key, sec, pas):
     """🔌 v3.36.83: أمر موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان — مضيف واحد · لا إعادة على ضياع الرد)"""
-    return ex_for_key(key).post(path, payload, key, sec, pas)
+    ad = ex_for_key(key)
+    return _ex_tag(ad, ad.post(path, payload, key, sec, pas))
 
 
 def _okx_get_on(host, path, key, sec, pas):
-    return ex_for_key(key).get_on(host, path, key, sec, pas)
+    ad = ex_for_key(key)
+    return _ex_tag(ad, ad.get_on(host, path, key, sec, pas))
 
 
 def key_test(k, s, p, need_trade=False, ex=None):
@@ -25394,11 +25415,12 @@ def okx_errmsg(r, who=""):
     if r is None:
         return "تعذّر الاتصال بـOKX — أعد المحاولة بعد قليل"
     c = okx_code(r)
+    _xn = str(r.get("_ex") or "OKX") if isinstance(r, dict) else "OKX"     # 🔌 v3.36.83: اسم المنصة التي ردّت
     try:
         d = (r.get("data") or [{}])[0] if isinstance(r.get("data"), list) and r.get("data") else {}
-        m = f"OKX {c}: {d.get('sMsg') or r.get('msg') or 'رفض الطلب'}".strip()
+        m = f"{_xn} {c}: {d.get('sMsg') or r.get('msg') or 'رفض الطلب'}".strip()
     except Exception:
-        m = f"OKX {c}: رد غير مفهوم"
+        m = f"{_xn} {c}: رد غير مفهوم"
     h = _OKX_AUTH_HINT.get(c)
     if h:
         m = "🔑 " + (f"مفتاح «{who}» مرفوض — " if who else "المفتاح مرفوض — ") + m + " · " + h
@@ -26909,7 +26931,7 @@ def balances_once():
             _safe(_demo_bal, b, default=None)             # 🧪 v3.36.46: من محفظته الوهمية
             continue
         k, s, p = cfg.get("api_key", ""), cfg.get("secret_key", ""), cfg.get("passphrase", "")
-        if not (k and s and p):
+        if not ex_keys_ok(k, s, p):
             continue
         sym = b["symbol"]; base = sym.split("-")[0]
         _qc = (sym.split("-") + ["USDT"])[1] or "USDT"          # 💵 v3.21.8: عملة التسعير الحقيقية (USDT/USDC…)
@@ -44804,7 +44826,7 @@ def _step_left_orders(b):
     bid = str(cfg.get("bot_id") or "")
     if not bid:
         return 0                                          # ما اشتغل أبداً ⇒ ما عنده أوامر
-    if not (k and s and p):
+    if not ex_keys_ok(k, s, p):
         return None
     r = _okx_get(f"/api/v5/trade/orders-pending?instType=SPOT&instId={b['symbol']}", k, s, p)
     if not r or str(r.get("code")) != "0" or not isinstance(r.get("data"), list):
@@ -44837,7 +44859,7 @@ def delete_purge(b):
         k, s, p = cfg.get("api_key", ""), cfg.get("secret_key", ""), cfg.get("passphrase", "")
         bid = str(cfg.get("bot_id") or "")
         _gid = str((load_json(os.path.join(b["dir"], "grid", f"config_{sym}.json")) or {}).get("bot_id") or "") if _hgon else ""
-        if k and s and p and bid:
+        if ex_keys_ok(k, s, p) and bid:
             r = _okx_get(f"/api/v5/trade/orders-pending?instType=SPOT&instId={sym}", k, s, p)
             ords = [d for d in ((r or {}).get("data") or []) if str(d.get("clOrdId") or "").startswith(bid)
                     or (_gid and str(d.get("clOrdId") or "").startswith(_gid))]

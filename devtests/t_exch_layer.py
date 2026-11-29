@@ -10,6 +10,8 @@
 #   ⑤ Earn follows the wallet's exchange: an exchange that cannot read it says so (no request) and stays out of the auto-park · one that
 #      can: one row per exchange × coin · the rate and the crumbs' minimum from that exchange · 🧹 per exchange · the high-rate notice
 #      names the exchange · a wallet's need counts only the bots on its exchange
+#   ⑥ what assumed OKX: the keys complete per exchange · refusals named after the exchange · the accumulator's own minimum and step ·
+#      the guard asks only for what the exchange gives
 #   python3 devtests/t_exch_layer.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
 import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile, time
 
@@ -200,6 +202,27 @@ try:
        wo_who.get("USDT") == ["g_okx"] and wt_who.get("USDT") == ["g_tx"] and abs(no["USDT"] - nt["USDT"]) < 1e-9, (wo_who, wt_who))
     pv = m.park_view()
     ok("⑤ 🅿️ the auto-park rows carry their exchange", {x["ex"] for x in pv["rows"]} == {"okx", "testex"} and not pv["unsup"], {x["ex"] for x in pv["rows"]})
+
+    # ⑥ ما كان يفترض OKX
+    ok("⑥ the keys are complete per exchange: two keys on the test exchange · three on OKX",
+       m.ex_keys_ok("TX-KEY", "S2", "") and not m.ex_keys_ok("OKX-KEY", "S1", "") and m.ex_keys_ok("OKX-KEY", "S1", "P1"), "")
+    TestEx.get = lambda self, path, key, sec, pas: {"code": "50113", "msg": "Invalid sign", "data": []}
+    rr = m._okx_get("/api/v5/account/balance", "TX-KEY", "S2", "")
+    ok("⑥ a refusal from the test exchange is named after it (not «OKX»)", m.okx_errmsg(rr).startswith("🔑") and "تست إكس 50113" in m.okx_errmsg(rr)
+       and m.okx_errmsg({"code": "50113", "msg": "x"}).find("OKX 50113") >= 0, (m.okx_errmsg(rr), m.okx_errmsg({"code": "50113", "msg": "x"})))
+    ok("⑥ the 🪙 accumulator sizes with its own exchange's minimum and step (تست إكس: min 2 · step 0.01 · OKX: min 1)",
+       m._acc_spec("XRP-USDT", "testex") == {"lotSz": 0.01, "minSz": 2.0} and m._acc_fmt_qty("XRP-USDT", 3.456, "testex") == 3.45
+       and m._acc_spec("XRP-USDT")["minSz"] == 1.0, (m._acc_spec("XRP-USDT", "testex"), m._acc_fmt_qty("XRP-USDT", 3.456, "testex")))
+    GW = {"wid": m._gd_wid("TX-KEY"), "keys": ("TX-KEY", "S2", ""), "bots": [], "acc": False}
+    asked = []
+    m._gd_pages = lambda *a, **k: asked.append(a[0]) or ([], True)
+    TestEx.get = lambda self, path, key, sec, pas: {"code": "0", "data": [{"details": []}]}
+    sn = m._gd_gather(GW, {"wallets": {GW["wid"]: {"cursor": 5}}}, time.time())
+    ok("⑥ 🛡️ the guard asks the test exchange for no fills or account moves (it gives none; its open orders still read) — it says «balances only»",
+       not any("trade/fills" in x or "account/bills" in x for x in asked) and any("تست إكس" in e and "الأرصدة فقط" in e for e in sn.get("err") or []), (asked, sn.get("err")))
+    GO = {"wid": m._gd_wid("OKX-KEY"), "keys": ("OKX-KEY", "S1", "P1"), "bots": [], "acc": False}
+    m._gd_gather(GO, {"wallets": {GO["wid"]: {"cursor": 5}}}, time.time())
+    ok("⑥ 🛡️ on OKX the guard still reads the fills and the account moves", any("trade/fills" in x for x in asked) and any("account/bills" in x for x in asked), asked)
 finally:
     os.chdir(H)
     shutil.rmtree(R, ignore_errors=True)
