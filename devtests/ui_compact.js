@@ -83,9 +83,13 @@ const STATE = () => {
   // ② every card is one row
   const S1 = await pg.evaluate(STATE);
   const nb = S1.filter(c => !c.acc).length, na = S1.filter(c => c.acc).length, nd = S1.filter(c => c.demo).length;
-  const EXR = await pg.evaluate(() => [...document.querySelectorAll('#grid .card')].map(el => { const b = el.dataset.dir ? botOf(el.dataset.dir) : null, r = el._cmr;
-    return { demo: !!(b && b.demo), has: !!(r && r.querySelector('.exb')), t: r && r.querySelector('.exb') ? r.querySelector('.exb').textContent.trim() : '' } }));
-  ok('🔌 the compact rows show the exchange too (not on the 🧪 demo)', EXR.filter(c => !c.demo).every(c => c.has && c.t === 'OKX') && EXR.filter(c => c.demo).every(c => !c.has), EXR);
+  // 🔌 v3.36.84 (the owner: «بالمختصر فقط اكتب كتابة»): the row writes the exchange's name as plain text on its second line — no badge (it stretched across the row)
+  const EXR = await pg.evaluate(() => [...document.querySelectorAll('#grid .card')].map(el => { const b = el.dataset.dir ? botOf(el.dataset.dir) : null, r = el._cmr, x = r && r.querySelector('.cm-exn');
+    return { demo: !!(b && b.demo), has: !!x, t: x ? x.textContent.trim() : '', ln: !!(x && x.parentElement.classList.contains('cm-ln')), badge: !!(r && r.querySelector('.exb')),
+      w: x ? Math.round(x.getBoundingClientRect().width) : 0, bd: x ? getComputedStyle(x).borderTopWidth : '' } }));
+  ok(`🔌 the compact rows write the exchange as text only («OKX» on the type line · ${EXR.find(c => c.has) ? EXR.find(c => c.has).w : 0} px · no badge, no box) · none on the 🧪 demo`,
+     EXR.filter(c => !c.demo).length >= 10 && EXR.filter(c => !c.demo).every(c => c.has && c.t === 'OKX' && c.ln && !c.badge && c.w > 0 && c.w < 60 && c.bd === '0px')
+     && EXR.filter(c => c.demo).every(c => !c.has && !c.badge), EXR);
   ok(`② every card is one row (${nb} bots · ${nd} 🧪 demo · ${na} 🏦): the row first and shown · nothing else of the card shown`,
      nb >= 10 && na >= 1 && nd === 1 && S1.every(c => c.cmp && !c.o && c.rowFirst && c.rows === 1 && c.rowShown && c.others === 0), S1.filter(c => !(c.cmp && c.rowFirst && c.rowShown && c.others === 0)));
   const hs = S1.map(c => Math.round(c.h)), full = N0;
@@ -214,14 +218,17 @@ const STATE = () => {
       const els = [...document.querySelectorAll('#grid .card[data-dir],#grid .card[data-acc]')].filter(e => e.style.display !== 'none');
       const short = els.every(el => el.classList.contains('cmp') && el.firstElementChild === el._cmr && [...el.children].every(k => k === el._cmr || getComputedStyle(k).display === 'none'));
       const el = els[0]; el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+      const xb = [...el.querySelectorAll('.exb')].filter(x => x.getClientRects().length && x.getBoundingClientRect().width > 0).map(x => ({ t: x.textContent.trim(), h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width) }));
       const sl = el.querySelector(':scope>.skin');
       const vis = sl ? getComputedStyle(sl).display !== 'none' && sl.getBoundingClientRect().height > 100 : null;
       const full = [...el.children].filter(k => getComputedStyle(k).display !== 'none' && k.getClientRects().length).length, h = el.getBoundingClientRect().height;
       el._cmr.click(); await new Promise(r => setTimeout(r, 600));
-      return { short, n: els.length, vis, full, h, back: el.getBoundingClientRect().height, sk: uiSkin(), first: el.firstElementChild === el._cmr };
+      return { short, n: els.length, vis, full, h, back: el.getBoundingClientRect().height, sk: uiSkin(), first: el.firstElementChild === el._cmr, xb };
     }, sk);
     ok(`⑤ look «${nm}»: every card stays one row (${r.n}) · opened, the look draws the whole card (${sk === 'old' ? r.full + ' parts' : 'its layer shown'} · ${Math.round(r.h)} px) · closed again (${Math.round(r.back)} px)`,
        r.short && r.sk === sk && r.first && r.h > 300 && r.back < 130 && (sk === 'old' ? r.full > 3 : r.vis === true), r);
+    ok(`⑤ … 🔌 inside the opened card the exchange badge shows in this look too (one · «OKX» · small: ${r.xb.map(x => x.w + '×' + x.h).join(' ')} px)`,
+       r.xb.length === 1 && r.xb[0].t === 'OKX' && r.xb[0].h <= 20 && r.xb[0].w < 70, r.xb);
   }
   await pg.evaluate(() => setSkin('old')); await sleep(600);
   const fut = await pg.evaluate(async () => {

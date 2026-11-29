@@ -30694,6 +30694,8 @@ body.btopen{overflow:hidden}
 .cm-mid{min-width:0;display:flex;flex-direction:column;gap:2px}
 .cm-sym{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm-ln{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:11.5px;color:var(--mut)}
+.cm-exn{font-weight:700;letter-spacing:.3px;color:var(--mut2);flex:0 0 auto}
+.sk-top .t .exb{margin-inline-start:6px;vertical-align:2px}.sk-top .t .exb b,.ok-hd .t .exb b{display:inline;font-size:inherit;font-weight:700;color:inherit;white-space:nowrap}
 .cm-st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:5px;vertical-align:middle;background:var(--mut2)}
 .cm-st.on{color:var(--green)}.cm-st.on::before{background:var(--green);box-shadow:0 0 6px var(--green)}
 .cm-st.tp{color:var(--amber)}.cm-st.tp::before{background:var(--amber)}
@@ -32218,7 +32220,7 @@ function cmpApply(el,M,src){if(!el||!M)return;const on=uiCmp();el._cmM=M;el._cmS
   let row=el._cmr;
   if(!row){row=document.createElement('button');row.type='button';row.className='cmini';
     const im=el.querySelector('img.coin');
-    row.innerHTML=`<span class="cm-ic">${im?'':`<b>${gEsc(M.base.slice(0,1))}</b>`}</span><span class="cm-mid"><b class="cm-sym"></b>${src&&!src.demo?exBadge(src.ex,1):''}<span class="cm-ln"><span class="cm-typ"></span><span class="cm-st"></span></span></span>
+    row.innerHTML=`<span class="cm-ic">${im?'':`<b>${gEsc(M.base.slice(0,1))}</b>`}</span><span class="cm-mid"><b class="cm-sym"></b><span class="cm-ln">${src&&!src.demo?exText(src.ex):''}<span class="cm-typ"></span><span class="cm-st"></span></span></span>
       <span class="cm-end"><span class="cm-pf"><small></small> <b class="num" dir="ltr"></b></span><small class="cm-px"><span>السعر</span> <span class="num"></span></small></span><span class="cm-ch" aria-hidden="true">▾</span>`;
     if(im){const c=im.cloneNode(true);c.removeAttribute('id');row.querySelector('.cm-ic').appendChild(c)}
     row.onclick=ev=>{ev.stopPropagation();cmpToggle(el)};
@@ -39310,7 +39312,7 @@ function skAcc(a){                               // 🏦 الكلفة مقابل
 /* ── نموذج البطاقة: من البطاقة نفسها */
 function skModel(el,b,kd){
   SK_SEEN=new Set(['cp','profit','today','delta','apl','pill','apill','hb','ptrend']);   // 🃏 v3.36.33: ما يظهر بمكان ثاني بالشكل (الربح الكبير · اليوم · السعر)
-  const R=el._r||{},img=el.querySelector('img.coin'),M={kd,img:img?img.outerHTML:'',sym:b.symbol||b.name||'',kind:'',sub:'',st:'نشط',stc:'',big:'',unit:'',pill:'',pc:'',
+  const R=el._r||{},img=el.querySelector('img.coin'),M={kd,img:img?img.outerHTML:'',sym:b.symbol||b.name||'',ex:b.demo?'':(b.ex||'okx'),kind:'',sub:'',st:'نشط',stc:'',big:'',unit:'',pill:'',pc:'',
     lbl:'الربح الكلي',pl:['',''],px:0,dn:null,gfx:'',chips:'',m:[],main:null,ic:[],menu:[],note:'',after:null,hb:''};
   if(R.hb&&skShown(R.hb))M.hb=R.hb.textContent;
   const cp=+((window.JPX&&JPX[b.symbol])||b.cp||((b.rec||{}).cp)||0);M.px=cp;M.dn=el._lastcp!=null&&R.cp&&R.cp.classList?(R.cp.classList.contains('dn')?1:(R.cp.classList.contains('up')?0:null)):null;
@@ -39410,7 +39412,7 @@ function skModel(el,b,kd){
   try{M.m=M.m.concat(skRest(el,SK_SEEN||new Set()));skBtnRest(el,M)}catch(e){console.error('skin rest',e)}SK_SEEN=null;
   return M}
 /* ── القالبان */
-function skHead(el,M){return `<div class="sk-top">${M.img}<div class="t"><b>${SKE(M.sym)}</b><small>${SKE(M.kind)}${M.sub?' · '+SKN(M.sub):''}</small></div>
+function skHead(el,M){return `<div class="sk-top">${M.img}<div class="t"><b>${SKE(M.sym)}${M.ex?' '+exBadge(M.ex,1):''}</b><small>${SKE(M.kind)}${M.sub?' · '+SKN(M.sub):''}</small></div>
     ${M.hb?`<span class="sk-hb" data-sk="hb" title="صحة البوت">${SKE(M.hb)}</span>`:''}<span class="sk-st ${M.stc}"><i></i>${SKE(M.st)}</span><button type="button" class="lkbtn" data-sk="lock" style="display:none">🔒</button></div>`}
 function skMenuH(el,M){if(!el._skm)return '';return `<div class="sk-menu" role="menu">${M.menu.map(x=>(x.k==='full'?'<hr>':'')+`<button type="button" data-sk="${x.k}" ${x.dis?'disabled':''} class="${x.dz?'dz':''}">${SKE(x.k==='full'&&el.classList.contains('skfull')?'🃏 رجوع للشكل المختصر':x.t)}</button>`).join('')}</div>`}
 function skIcon(x){const m=String(x.t||'').match(/^\s*(\p{Extended_Pictographic}️?)/u);return m?m[1]:'•'}
@@ -39438,7 +39440,7 @@ function skB(el,M){
 /* 🃏 v3.36.13: شكل OKX — الزوج ونوع البوت · الربح كبير · شبكة 2×3 (عنوان رمادي فوق رقم أبيض) · زر أبيض رئيسي والباقي بإطار */
 function skO(el,M){
   const mn=M.main||{k:'',t:'—',dis:true},neg=/^[-−]/.test(String(M.big).trim());
-  return `<div class="ok-hd">${M.img}<div class="t"><b>${SKE(M.sym)}</b><span class="ok-tag">${SKE(M.kind)}</span></div>
+  return `<div class="ok-hd">${M.img}<div class="t"><b>${SKE(M.sym)}</b>${M.ex?exBadge(M.ex,1):''}<span class="ok-tag">${SKE(M.kind)}</span></div>
     ${M.hb?`<span class="sk-hb" data-sk="hb" title="صحة البوت">${SKE(M.hb)}</span>`:''}<span class="ok-st ${M.stc}"><i></i>${SKE(M.st)}</span><button type="button" class="lkbtn" data-sk="lock" style="display:none">🔒</button></div>
   ${M.sub?`<div class="ok-sub">${SKN(M.sub)}</div>`:''}
   <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}">${SKE(M.big)}</span></div>
@@ -39565,6 +39567,7 @@ function fxRow(c){const tot=(c.tot!=null?c.tot:c.bal), lk=+c.lock||0;
 /* 🔌 v3.36.83: المنصات — الاسم والأيقونة (من موقع المنصة وقت العرض · لا تُخزَّن) · اسمها المختصر دائماً بجانبها */
 let EXS={okx:{id:'okx',name:'OKX',short:'OKX',logo:'https://www.okx.com/favicon.ico',features:{}}};
 async function exLoad(){try{const r=await api('/api/exchanges',0,1);if(r&&r.ok)(r.exchanges||[]).forEach(e=>{EXS[e.id]=e})}catch(e){}}
+function exText(id){const e=EXS[id||'okx']||{};return `<span class="cm-exn" title="${gEsc(e.name||e.short||String(id||'').toUpperCase())}">${gEsc(e.short||e.name||String(id||'').toUpperCase())}</span>`}   // 🔌 v3.36.84: السطر المختصر — كتابة فقط
 function exBadge(id,sm){const e=EXS[id||'okx']||{id:id,short:String(id||'').toUpperCase(),name:String(id||'')};
   return `<span class="exb${sm?' sm':''}" title="${gEsc(e.name||e.short)}" data-ex="${gEsc(e.id||'')}">${e.logo?`<img src="${gEsc(e.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<b>${gEsc(e.short||e.name||'')}</b></span>`}
 setTimeout(()=>{try{exLoad()}catch(e){}},900);
