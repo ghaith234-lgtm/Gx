@@ -991,7 +991,7 @@ def bot_snapshot(b):
     except Exception:
         age_days = 0.0
     return {"dir": os.path.relpath(b["dir"], ROOT), "symbol": b["symbol"],
-            "demo": bool(b["cfg"].get("is_demo")), "grid_pct": float(b["cfg"].get("grid_percentage", 0)) * 100,
+            "demo": bool(b["cfg"].get("is_demo")), "ex": ex_id_of_bot(b), "grid_pct": float(b["cfg"].get("grid_percentage", 0)) * 100,
             "usd_value": b["cfg"].get("usd_value", 0), "min_price": b["cfg"].get("min_price", 0),
             "forced_base": b["cfg"].get("forced_base_price", 0),
             "guard": bool(b["cfg"].get("knife_guard")), "auto": bool(b["cfg"].get("auto_restart")),
@@ -2171,6 +2171,18 @@ def acc_wid(a):
         return _gd_wid(k) if k else ""
     except Exception:
         return ""
+
+
+def _acc_ex(a):
+    """🔌 v3.36.83: منصة المُراكِم = منصة محفظته"""
+    w = acc_wid(a)
+    try:
+        for x in app_cfg().get("wallets") or []:
+            if x.get("api") and _gd_wid(str(x.get("api")).strip()) == w:
+                return ex_id_of_wallet(x)
+    except Exception:
+        pass
+    return EX_DEFAULT
 
 
 def acc_wids():
@@ -6808,7 +6820,7 @@ def acc_snapshot():
         w = [b for b in buys if b.get("ts", 0) >= wk]
         m = [b for b in buys if b.get("ts", 0) >= mo]
         out.append({
-            "id": a["id"], "name": a.get("name") or sym, "start": a.get("start"), "symbol": sym,
+            "id": a["id"], "name": a.get("name") or sym, "start": a.get("start"), "symbol": sym, "ex": _acc_ex(a),
             "started": round(_safe(started_of, "acc:" + str(a["id"]), default=0.0) or 0.0, 1),     # ⏱️ v3.36.18
             "wid": acc_wid(a), "wlabel": (_AWL.get(acc_wid(a)) or {}).get("label") or acc_wid(a),
             "base": sym.split("-")[0], "pct": a.get("pct"),
@@ -32002,6 +32014,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
   <div class="panel"><h3>المحافظ المحفوظة</h3><div class="mbtns" style="margin-top:0;margin-bottom:10px"><button onclick="refreshBal()">🔄 تحديث الأرصدة الآن</button></div><div id="wlist"></div></div>
   <div class="panel"><h3>➕ إضافة محفظة OKX</h3>
     <div class="frm">
+      <div class="fld"><label>المنصة <span id="nw_exb"></span></label><select id="nw_ex" onchange="nwExCh()"><option value="okx">OKX</option></select></div>
       <div class="fld"><label>الاسم</label><input id="nw_name" placeholder="المحفظة الرئيسية"></div>
       <div class="fld"><label>API Key</label><input id="nw_api"></div>
       <div class="fld"><label>Secret</label><input id="nw_sec" type="password"></div>
@@ -32183,7 +32196,7 @@ function cmpApply(el,M,src){if(!el||!M)return;const on=uiCmp();el._cmM=M;el._cmS
   let row=el._cmr;
   if(!row){row=document.createElement('button');row.type='button';row.className='cmini';
     const im=el.querySelector('img.coin');
-    row.innerHTML=`<span class="cm-ic">${im?'':`<b>${gEsc(M.base.slice(0,1))}</b>`}</span><span class="cm-mid"><b class="cm-sym"></b><span class="cm-ln"><span class="cm-typ"></span><span class="cm-st"></span></span></span>
+    row.innerHTML=`<span class="cm-ic">${im?'':`<b>${gEsc(M.base.slice(0,1))}</b>`}</span><span class="cm-mid"><b class="cm-sym"></b>${src&&!src.demo?exBadge(src.ex,1):''}<span class="cm-ln"><span class="cm-typ"></span><span class="cm-st"></span></span></span>
       <span class="cm-end"><span class="cm-pf"><small></small> <b class="num" dir="ltr"></b></span><small class="cm-px"><span>السعر</span> <span class="num"></span></small></span><span class="cm-ch" aria-hidden="true">▾</span>`;
     if(im){const c=im.cloneNode(true);c.removeAttribute('id');row.querySelector('.cm-ic').appendChild(c)}
     row.onclick=ev=>{ev.stopPropagation();cmpToggle(el)};
@@ -32313,7 +32326,7 @@ function buildCard(b,i){
   const el=document.createElement('div');el.className='card';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
   const BASE=b.symbol.split('-')[0];
   el.innerHTML=`
-  <div class="chead"><span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>
+  <div class="chead"><span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>${b.demo?'':exBadge(b.ex,1)}
     <span class="gtb ctag" title="نوع الشبكة">${gtLabel(b)}</span><span class="pill off" data-k="pill">—</span><span class="hbadge" data-k="hb" style="display:none;cursor:pointer"></span></div>
   <div class="cmain">
     <div><div class="big"><span class="num" data-k="profit">0.0000</span><span class="u"> $</span></div>
@@ -33061,7 +33074,7 @@ function buildRecCard(b,i){
   const BASE=b.symbol.split('-')[0],sell=b.bot_type==='rec_sell';
   el.innerHTML=`
   <div class="dcahead">
-    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>
+    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>${b.demo?'':exBadge(b.ex,1)}
     <span class="dcatag rectag">${sell?'🔴 دوري بيعي':'🟢 دوري شرائي'}</span>
     <span class="pill off" data-k="pill">—</span><span class="hbadge" data-k="hb" style="display:none;cursor:pointer"></span>
     <span class="rcmode" data-k="mode">—</span></div>
@@ -33218,7 +33231,7 @@ function buildPairCard(b,i){
   const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase();
   el.innerHTML=`
   <div class="dcahead">
-    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${ol}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${ol}.png" onerror="cfb(this,'${O}')"> ${O}/${MN}</span>
+    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${ol}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${ol}.png" onerror="cfb(this,'${O}')"> ${O}/${MN}</span>${b.demo?'':exBadge(b.ex,1)}
     <span class="dcatag pairtag">🔀 شبكة عملتين</span>
     <span class="pill off" data-k="pill">—</span><span class="hbadge" data-k="hb" style="display:none;cursor:pointer"></span>
     <span class="rcmode" data-k="mode">—</span></div>
@@ -33552,7 +33565,7 @@ function buildVaCard(b,i){
   const BASE=b.symbol.split('-')[0];
   el.innerHTML=`
   <div class="dcahead">
-    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>
+    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>${b.demo?'':exBadge(b.ex,1)}
     <span class="dcatag rectag vatag" data-k="tag">💹 مسار القيمة</span>
     <span class="pill off" data-k="pill">—</span><span class="hbadge" data-k="hb" style="display:none;cursor:pointer"></span>
     <span class="rcmode" data-k="mode">—</span></div>
@@ -33829,7 +33842,7 @@ async function openDeployVa(){
     <div class="fld vd_hg" style="display:none"><label title="قيمة كل أمر للشبكة (مثل «دولار لكل أمر» ببوت الإنفنتي)">💵 دولار لكل أمر (الشبكة)</label><input id="vd_hgu" class="num" value="10" oninput="vaPreview()"></div>
     <div class="fld vd_hg" style="display:none"><label title="نسبة ربح كل بيعة تعود إلى الدرجة نفسها — الباقي ربح محرر (مثل بوت الإنفنتي)">💠 إعادة استثمار الشبكة (%)</label><div style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vd_hgr" onchange="vaPreview()" style="width:auto"><input id="vd_hgrp" class="num" value="100" oninput="vaPreview()" style="flex:1"></div></div>
     <label class="ck vd_hg" style="display:none;align-self:end" title="مثل بوت الإنفنتي: إذا نفدت عملة المسار تكمل الشبكة البيع من عملات محفظتك الحرة — ما تأخذه ينضم لحصّتها بسعر السوق لحظتها · يتغيّر من ⚙️ والبوت يعمل"><input type="checkbox" id="vd_hgw" onchange="vaPreview()">👛 الشبكة تبيع من عملات المحفظة أيضاً</label>
-    <div class="fld"><label>المحفظة</label><select id="vd_wallet" onchange="vaPreview()">${ws.map(w=>`<option>${gEsc(w.name)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('vd',false)}
+    <div class="fld"><label>المحفظة</label><select id="vd_wallet" onchange="vaPreview()">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('vd',false)}
   </div>
   <div id="vd_share"></div>
   <div class="cklist" style="margin-top:12px"><label class="ck"><input type="checkbox" id="vd_floor" checked onchange="vaPreview()">🔒 البيع فوق الكلفة فقط (لا يبيع الفائض بخسارة)</label>
@@ -34240,7 +34253,7 @@ async function openDeployRec(){
     <div class="fld" id="rd_ri_f"><label>⚖️ إعادة استثمار الربح % (للأمر القادم)</label><input id="rd_ri" class="num" value="0" oninput="recPreview()"></div>
     <div class="fld"><label>📉 الحد الأدنى للسعر (0 = بلا حد)</label><input id="rd_lo" class="num" value="0" oninput="recPreview()"></div>
     <div class="fld"><label>📈 الحد الأعلى للسعر (0 = بلا حد)</label><input id="rd_hi" class="num" value="0" oninput="recPreview()"></div>
-    <div class="fld"><label>المحفظة</label><select id="rd_wallet" onchange="recPreview()">${ws.map(w=>`<option>${gEsc(w.name)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('rd',false)}
+    <div class="fld"><label>المحفظة</label><select id="rd_wallet" onchange="recPreview()">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('rd',false)}
   </div>
   <div id="rd_share"></div>
   <div class="cklist" style="margin-top:12px"><label class="ck"><input type="checkbox" id="rd_now" checked onchange="recPreview()">⚡ أول أمر الآن</label>
@@ -34306,7 +34319,7 @@ function buildDcaCard(b,i){
   const BASE=b.symbol.split('-')[0];
   el.innerHTML=`
   <div class="dcahead">
-    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>
+    <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${BASE.toLowerCase()}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${BASE.toLowerCase()}.png" onerror="cfb(this,'${BASE}')"> ${b.symbol}</span>${b.demo?'':exBadge(b.ex,1)}
     <span class="dcatag">${b.bot_type==='dca_buy'?(b.dca&&b.dca.plus?'⚡ DCA+ شرائي':'📈 DCA شرائي'):(b.dca&&b.dca.plus?'⚡ DCA+ بيعي':'📉 DCA بيعي')}</span>
     <span class="pill off" data-k="pill">—</span><span class="hbadge" data-k="hb" style="display:none;cursor:pointer"></span></div>
   <div class="dcabody">
@@ -37194,16 +37207,17 @@ function pfDel(wid,id,name){askConfirm('🗑️ حذف «'+flE(name)+'»؟','ي�
 function pfAct(wid,act,t,d){askConfirm(t,d,async()=>{const r=await api('/api/pfbox',{act,wid});toast(r.msg||'تم',r.ok!==false);await loadFlow();pfOpen(wid)})}
 window.addEventListener('resize',()=>{clearTimeout(FL.rz);FL.rz=setTimeout(()=>{if($('#page_flow')&&$('#page_flow').classList.contains('on'))flDraw()},150)});
 async function openWallets(){openPage('wallets');
+  try{await exLoad();nwExFill()}catch(e){}
   try{const s=await api('/api/settings');$('#w_tok').value=s.tg_token||'';$('#w_chat').value=s.tg_chat_id||'';
     const q=n=>gEsc(JSON.stringify(String(n)));
-    $('#wlist').innerHTML=((s.wallets||[]).map(w=>`<div class="wline" style="flex-wrap:wrap">👛 <b>${gEsc(w.name)}</b>${w.acc?`<span class="chip" style="background:rgb(var(--amber2-rgb)/.15);color:var(--amber)" title="مُراكِمات على هذه المحفظة — تأخذ من ربح بوتاتها فقط وتشتري وتبيع بمفاتيحها">🪙 ${w.acc} مُراكِم</span>`:''}<span class="num" style="color:var(--mut)">${gEsc(w.api)}</span><span class="num" style="color:var(--green)">${w.eq!=null?'≈ $'+w.eq:''}</span>${w.err?('<span style="color:var(--red);font-size:10.5px;flex-basis:100%;word-break:break-word">'+gEsc(w.err)+'</span>'):''}
-      <span style="margin-inline-start:auto;display:flex;gap:5px"><button style="padding:5px 9px" title="فحص المفتاح في OKX (قراءة فقط)" onclick="testWallet(${q(w.name)})">🔑 فحص</button>
+    $('#wlist').innerHTML=((s.wallets||[]).map(w=>`<div class="wline" style="flex-wrap:wrap">👛 <b>${gEsc(w.name)}</b>${exBadge(w.ex,1)}${w.acc?`<span class="chip" style="background:rgb(var(--amber2-rgb)/.15);color:var(--amber)" title="مُراكِمات على هذه المحفظة — تأخذ من ربح بوتاتها فقط وتشتري وتبيع بمفاتيحها">🪙 ${w.acc} مُراكِم</span>`:''}<span class="num" style="color:var(--mut)">${gEsc(w.api)}</span><span class="num" style="color:var(--green)">${w.eq!=null?'≈ $'+w.eq:''}</span>${w.err?('<span style="color:var(--red);font-size:10.5px;flex-basis:100%;word-break:break-word">'+gEsc(w.err)+'</span>'):''}
+      <span style="margin-inline-start:auto;display:flex;gap:5px"><button style="padding:5px 9px" title="فحص المفتاح في منصته (قراءة فقط)" onclick="testWallet(${q(w.name)})">🔑 فحص</button>
       <button style="padding:5px 9px" title="حدّث مفاتيح هذه المحفظة في مكانها (الاسم والترتيب نفسهما)" onclick="updWallet(${q(w.name)})">✏️</button>
       <button class="danger" style="padding:5px 10px" onclick="delWallet(${q(w.name)})">❌</button></span></div>`).join('')||'<p style="color:var(--mut)">لا توجد محافظ بعد</p>')
       +(s.acc_bot?`<p style="font-size:11px;color:var(--amber);margin-top:6px">🪙 مُراكِمات على مفاتيح بوتات (غير محفوظة كمحفظة): ${gEsc(s.acc_bot)}</p>`:'')
       +(s.n_acc?'<p style="font-size:10.5px;color:var(--mut2);margin-top:6px">👛 كل مُراكِم على محفظته (تختارها بالنشر) — حسابه مستقل · ✏️ تحديث المفاتيح ينقل مُراكِماتها معها · الحذف يتركها بلا مفاتيح</p>':'')}catch(e){}}
 async function testWallet(n){
-  showDialog('<h2>🔑 فحص مفتاح '+gEsc(n)+'</h2><p style="color:var(--mut);font-size:12px">⏳ يسأل OKX (قراءة فقط — دون أي أمر)…</p>');
+  showDialog('<h2>🔑 فحص مفتاح '+gEsc(n)+'</h2><p style="color:var(--mut);font-size:12px">⏳ يسأل المنصة (قراءة فقط — دون أي أمر)…</p>');
   let r={};try{r=await api('/api/wallet_test',{name:n})}catch(e){}
   let h=`<h2>🔑 مفتاح ${gEsc(n)}${r.acc?' · 🪙 محفظة المُراكِم':''}</h2>`;
   h+=`<div style="background:var(--card2,#12161f);border:1px solid ${r.ok?'rgb(var(--green2-rgb)/.35)':'rgb(var(--red2-rgb)/.35)'};border-radius:10px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.9">`;
@@ -37224,7 +37238,7 @@ async function testWallet(n){
 }
 function updWallet(n){
   showDialog(`<h2>✏️ مفاتيح ${gEsc(n)}</h2>
-  <p style="color:var(--mut);font-size:12px;line-height:1.8">تتحدّث <b>بمكانها</b> — نفس الاسم والترتيب (المُراكِم يبقى عليها). ينفحص المفتاح بـOKX قبل الحفظ.<br>
+  <p style="color:var(--mut);font-size:12px;line-height:1.8">تتحدّث <b>بمكانها</b> — نفس الاسم والترتيب والمنصة (المُراكِم يبقى عليها). يُفحص المفتاح في منصتها قبل الحفظ.<br>
   💡 في OKX: فعّل «قراءة» + «تداول» فقط (بلا «سحب») · واربطه بـIP السيرفر كي لا يُمسح بعد 14 يوماً.</p>
   <div class="frm"><div class="fld"><label>API Key</label><input id="uw_api" autocomplete="off"></div>
   <div class="fld"><label>Secret</label><input id="uw_sec" type="password" autocomplete="off"></div>
@@ -37234,11 +37248,19 @@ function updWallet(n){
     const r=await api('/api/wallet',{op:'upd',name:n,api:$('#uw_api').value,sec:$('#uw_sec').value,pass:$('#uw_pass').value});
     toast(r.msg||'تم',r.ok!==false);if(r.ok){hideModal();openWallets()}};
 }
-async function refreshBal(){toast('🔄 أجلب الأرصدة من OKX…',true);const r=await api('/api/control',{action:'refresh_bal'});toast(r.msg,r.ok);openWallets();tick()}
+async function refreshBal(){toast('🔄 أجلب الأرصدة من المنصات…',true);const r=await api('/api/control',{action:'refresh_bal'});toast(r.msg,r.ok);openWallets();tick()}
 async function testTg(){toast('🧪 أرسل رسالة اختبار…',true);const r=await api('/api/control',{action:'tg_test'});
  if(r.ok)toast(r.msg,true);else showDialog(`<h2>📨 الإشعار لم يصل</h2><pre class="rep">${(r.msg||'').replace(/</g,'&lt;')}</pre><div class="mbtns"><button class="primary" onclick="hideModal();openWallets()">↩ رجوع للإعدادات</button></div>`)}
 async function saveTg(){const r=await api('/api/settings',{tg_token:$('#w_tok').value,tg_chat_id:$('#w_chat').value});toast(r.msg,r.ok)}
-async function addWallet(){const r=await api('/api/wallet',{op:'add',name:$('#nw_name').value,api:$('#nw_api').value,sec:$('#nw_sec').value,pass:$('#nw_pass').value});
+/* 🔌 v3.36.83: منصة المحفظة الجديدة — القائمة من طبقة المنصات · منصة بلا Passphrase تخفي حقلها */
+function nwExFill(){const s=$('#nw_ex');if(!s)return;const v=s.value||'okx';
+  s.innerHTML=Object.values(EXS).map(e=>`<option value="${gEsc(e.id)}">${gEsc(e.name)}</option>`).join('');s.value=EXS[v]?v:'okx';nwExCh()}
+function nwExCh(){const s=$('#nw_ex'),p=$('#nw_pass');if(!s||!p)return;const e=EXS[s.value]||{},f=e.features||{};
+  const need=f.passphrase!==false;const box=p.closest('.fld');if(box)box.style.display=need?'':'none';
+  const b=$('#nw_exb');if(b)b.innerHTML=exBadge(s.value)}
+function exOpt(w,ws){const n=new Set((ws||[]).map(x=>x.ex||'okx')).size;return n>1?` · ${gEsc((EXS[w.ex||'okx']||{}).short||w.ex||'')}`:''}
+async function addWallet(){const r=await api('/api/wallet',{op:'add',name:$('#nw_name').value,api:$('#nw_api').value,sec:$('#nw_sec').value,pass:$('#nw_pass').value,
+    exchange:($('#nw_ex')||{}).value||'okx'});
   toast(r.msg,r.ok);if(r.ok){['nw_name','nw_api','nw_sec','nw_pass'].forEach(i=>$('#'+i).value='');openWallets()}}
 function delWallet(n){askConfirm('حذف محفظة '+gEsc(n)+'؟','البوتات العاملة بمفاتيحها لا تتأثر — لكنها لا تظهر في قوائم النشر.<br>💡 لتغيير المفاتيح فقط استعمل ✏️ (تبقى في مكانها).',async()=>{
   const r=await api('/api/wallet',{op:'del',name:n});toast(r.msg,r.ok);openWallets()})}
@@ -37455,7 +37477,7 @@ function renderAccum(list){
         <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${B0}@2x.png"
           data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${B0}.png"
           onerror="cfb(this,'${(a.base||'').toUpperCase()}')"> <span data-k="anm">—</span></span>
-        <span class="ctag">مُراكِم</span>
+        ${exBadge(a.ex,1)}<span class="ctag">مُراكِم</span>
         <span class="pill" data-k="apill">—</span></div>
       <div class="cmain">
         <div><div class="big"><span class="num" data-k="acoinbig">0</span><span class="u" data-k="abase"> —</span></div>
@@ -37967,7 +37989,7 @@ async function openDeployDca(mode){
     <div class="fld"><label id="dn_tp_lbl">هدف الربح % (تحت المتوسط)</label><input id="dn_tp" class="num" value="0.5"></div>
     <div class="fld"><label>أوامر على المنصة (الباقي افتراضي)</label><input id="dn_ex" class="num" value="3"></div>
     <div class="fld"><label>⏳ مدة الانتظار بين الدورات (ثانية)</label><input id="dn_wait" class="num" value="30"><small style="color:var(--mut2);font-size:10px">بعد إغلاق كل دورة، ينتظر هذه المدة قبل بدء دورة جديدة (يمنع التداول المحموم)</small></div>
-    <div class="fld"><label>المحفظة</label><select id="dn_wallet" onchange="shareCheck('dn_share',$('#dn_sym').value,{wallet:this.value})">${ws.map(w=>`<option>${w.name}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('dn',false)}
+    <div class="fld"><label>المحفظة</label><select id="dn_wallet" onchange="shareCheck('dn_share',$('#dn_sym').value,{wallet:this.value})">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('dn',false)}
   </div>
   <div class="cklist" style="margin-top:12px"><label class="ck"><input type="checkbox" id="dn_auto" checked>🤖 يشمله الحارس</label>
     <label class="ck"><input type="checkbox" id="dn_trail" onchange="$('#dn_trail_box').style.display=this.checked?'':'none';dcaPreview()">🛡️ درع الحركة القوية</label></div>
@@ -38510,7 +38532,7 @@ async function openDeployStep(pre){pre=pre||{};
     <div class="fld"><label title="لا شراء تحت هذا السعر">🧱 سعر الأرضية</label><input id="st_floor" class="num" value="${v('min_price','')}" oninput="stPreview()"></div>
     <div class="fld"><label title="عدد المستويات فوق سعر البداية التي تبيع من عملاتك الحرة كأنها اشتُريت بسعر مستواها (0 = لا شيء · حتى 500)">⬆️ مستويات فوق السعر من عملاتك <small>(0–500)</small></label><input id="st_up" class="num" value="${v('up_groups',1)}" oninput="stPreview()"></div>
     <div class="fld"><label title="فارغ = سعر السوق لحظة النشر">🎯 سعر البداية (اختياري)</label><input id="st_p0" class="num" value="${+v('forced_base',0)||''}" oninput="stPreview()"></div>
-    <div class="fld"><label>المحفظة</label><select id="st_wallet">${ws.map(w=>`<option>${gEsc(w.name)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('st',!!pre.demo)}
+    <div class="fld"><label>المحفظة</label><select id="st_wallet">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('st',!!pre.demo)}
   </div>
   <div class="cklist" style="margin-top:10px"><label class="ck"><input type="checkbox" id="st_auto" checked>🤖 يشمله الحارس</label>
     <label class="ck" title="من أول بيعة: نسبة من ربح كل بيعة تعود إلى خانتها فيكبر شراؤها (تُغيَّر لاحقاً من البطاقة) — والاختبار على مسار تجريبي يعمل بها كذلك"><input type="checkbox" id="st_ri" ${pre.reinvest?'checked':''} onchange="stRiSync()">💠 إعادة الاستثمار من البداية</label></div>
@@ -38577,7 +38599,7 @@ async function openDeployPair(pre){pre=pre||{};      // 🔀 v3.36.79: «شبك�
     <div class="fld"><label title="كمية الثانية من محفظتك للبيعات فوق نسبة البداية — كل مستوى يبيع ما يساوي كمية شراء بنسبته · فارغ مع عدد المستويات = ما تحتاجه من الحر في محفظتك">⬆️ كمية الثانية للبيعات فوق (اختياري)</label><input id="pa_ao" class="num" value="${v('other_amount','')}" oninput="paPreview()"></div>
     <div class="fld"><label title="فارغ = النسبة لحظة النشر">🎯 نسبة البداية (اختياري)</label><input id="pa_r0" class="num" value="${+v('forced_ratio',0)||''}" oninput="paPreview()"></div>
     <div class="fld"><label title="الافتراضي: الربح كله يعود بالرئيسية">💎 الربح يذهب إلى</label><select id="pa_pt" onchange="paPreview()"><option value="main">العملة الرئيسية</option><option value="other">العملة الثانية</option><option value="half">نصفان</option></select></div>
-    <div class="fld"><label>المحفظة</label><select id="pa_wallet">${ws.map(w=>`<option>${gEsc(w.name)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>
+    <div class="fld"><label>المحفظة</label><select id="pa_wallet">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>
   </div>
   <div class="cklist" style="margin-top:10px"><label class="ck"><input type="checkbox" id="pa_auto" checked>🤖 يشمله الحارس</label>
     <label class="ck" title="المحرك الحقيقي نفسه على منصة وهمية برجلين بسعر OKX الحي — لا أوامر حقيقية ولا يدخل في أي مجموع"><input type="checkbox" id="pa_demo" ${pre.demo?'checked':''} onchange="paDemo()">🧪 ديمو</label></div>
@@ -38643,7 +38665,7 @@ async function openDeploy(pre){pre=pre||{};
     <div class="fld" id="f_lower"><label>🎚️ حد النطاق الأدنى (0=بلا أرضية)</label><input id="n_lower" class="num" value="${pre.lower_price??0}"><small style="color:var(--mut2);font-size:10px">لا شراء تحت هذا السعر — يُحجز حتى يعود داخل النطاق</small></div>
     <div class="fld" id="f_upper"><label>🎚️ حد النطاق الأعلى (0=بلا سقف)</label><input id="n_upper" class="num" value="${pre.upper_price??0}"><small style="color:var(--mut2);font-size:10px">لا بيع فوق هذا السعر — يحصر التداول داخل النطاق</small></div>
     <div class="fld" id="f_boff"><label>⚡ بُعد الشراء تحت بيعه %</label><input id="n_boff" class="num" value="${pre.buy_offset??0}" oninput="offHint()"><small id="n_boff_h" style="color:var(--mut2);font-size:10px">كل بيع يفتح شراءه على هذا البُعد تحته — يصبح ربح الدورة بهذه النسبة بدلاً من مسافة السلم</small></div>
-    <div class="fld"><label>المحفظة</label><select id="n_wallet" onchange="shareCheck('n_share',$('#n_sym').value,{wallet:this.value})">${ws.map(w=>`<option>${w.name}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('n',pre.demo)}
+    <div class="fld"><label>المحفظة</label><select id="n_wallet" onchange="shareCheck('n_share',$('#n_sym').value,{wallet:this.value})">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>${demoFld('n',pre.demo)}
   </div>
   <div class="cklist" style="margin-top:14px">
     <label class="ck"><input type="checkbox" id="n_guard" ${pre.guard?'checked':''}>⚔️ درع السكين</label>
@@ -39625,7 +39647,7 @@ async function openWalletView(){let s={wallets:[]};try{s=await api('/api/setting
  h+=`<p style="color:var(--mut2);font-size:11px;line-height:1.75;margin:-6px 0 12px">📉 <b>أثر السعر اليوم</b> = كمية كل عملة لديك الآن (الحرة + المحجوزة في أوامر) × (سعرها الآن − سعرها في أول اليوم${s.fx_day?' '+s.fx_day:''}).
   أي كم تغيّرت <b>قيمة عملاتك بالدولار</b> بسبب حركة السعر فقط — <b>ليس ربحاً ولا خسارة تداول</b>، ودولاراتك (USDT) لا تتأثر. يعود حين يعود السعر.</p>`;
  if(!ws.length&&!bf.length)h+='<p style="color:var(--mut)">لا توجد محافظ بعد — أضفها من 🔗 الارتباط</p>';
- ws.forEach(w=>{h+=`<div class="panel" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">👛 ${w.name}</b><span class="num" dir="ltr" title="كل المحفظة: التداول + Earn + التمويل" style="font-size:19px;background:linear-gradient(92deg,var(--cyan),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent">${(()=>{const p=wAll(w);return p.all!=null?'$'+vaD(p.all):'—'})()}</span>${w.fx&&w.fx.n?fxChip(w.fx.usd,true):''}${w.err?('<span style="color:var(--red);font-size:11px">'+w.err+'</span>'):''}</div>${wAllLine(wAll(w))}`;
+ ws.forEach(w=>{h+=`<div class="panel" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><b style="font-size:15px">👛 ${w.name}</b>${exBadge(w.ex)}<span class="num" dir="ltr" title="كل المحفظة: التداول + Earn + التمويل" style="font-size:19px;background:linear-gradient(92deg,var(--cyan),var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent">${(()=>{const p=wAll(w);return p.all!=null?'$'+vaD(p.all):'—'})()}</span>${w.fx&&w.fx.n?fxChip(w.fx.usd,true):''}${w.err?('<span style="color:var(--red);font-size:11px">'+w.err+'</span>'):''}</div>${wAllLine(wAll(w))}`;
   const cs=w.coins||[];
   if(cs.length){h+='<div style="display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow-y:auto">';
    cs.forEach(c=>{h+=fxRow(c)});

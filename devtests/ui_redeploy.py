@@ -156,6 +156,8 @@ try:
         n1, c1 = by.get(k, (None, {}))
         skip = SKIP | ({"forced_base_price"} if c0.get("bot_type") == "grid_step" else set())
         diff = {kk: (c0.get(kk), c1.get(kk)) for kk in (set(c0) | set(c1)) - skip if c0.get(kk) != c1.get(kk)}
+        if diff.get("exchange") == (None, "okx"):                 # 🔌 v3.36.83: البوت الجديد يحمل منصة محفظته — القديم بلا الحقل = OKX
+            diff.pop("exchange")
         extra = ""
         if c0.get("bot_type") == "grid_step":
             extra = f" · 🪜 start price: the market now {c1.get('forced_base_price')} (was {c0.get('forced_base_price')})"

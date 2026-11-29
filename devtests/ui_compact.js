@@ -63,6 +63,13 @@ const STATE = () => {
   // ① off by default
   const S0 = await pg.evaluate(STATE), N0 = await pg.evaluate(NAT);
   ok(`① off by default: every card as before (${S0.length} cards · none short · no row shown)`, S0.length >= 11 && S0.every(c => !c.cmp && !c.rowShown && c.others > 1), S0.filter(c => c.cmp || c.rowShown));
+  // 🔌 v3.36.83: the exchange on every card (its own icon from its site + its short name) · none on the 🧪 demo (a paper wallet)
+  const EXB = await pg.evaluate(() => [...document.querySelectorAll('#grid .card')].map(el => {
+    const b = el.dataset.dir ? botOf(el.dataset.dir) : null, x = el.querySelector('.chead .exb, .dcahead .exb');
+    return { acc: !!el.dataset.acc, demo: !!(b && b.demo), has: !!x, t: x ? x.textContent.trim() : '', img: x ? (x.querySelector('img') || {}).src || '' : '' } }));
+  const real = EXB.filter(c => !c.demo);
+  ok(`🔌 every bot and accumulator card shows its exchange («OKX» · its icon from okx.com) · the 🧪 demo shows none (${real.length} cards)`,
+     real.length >= 10 && real.every(c => c.has && c.t === 'OKX') && EXB.filter(c => c.demo).every(c => !c.has), EXB.filter(c => c.demo ? c.has : !(c.has && c.t === 'OKX')));
   await pg.evaluate(() => openSettings()); await sleep(600);
   const sw = await pg.evaluate(() => { const b = document.getElementById('bCmp'); return b ? { on: b.classList.contains('on'), aria: b.getAttribute('aria-checked'), t: b.textContent.replace(/\s+/g, ' ').trim(),
     grp: (() => { const k = document.querySelector('#modal [onclick*="setSkin"],#skinRow'); return !!k })() } : null });
@@ -76,6 +83,9 @@ const STATE = () => {
   // ② every card is one row
   const S1 = await pg.evaluate(STATE);
   const nb = S1.filter(c => !c.acc).length, na = S1.filter(c => c.acc).length, nd = S1.filter(c => c.demo).length;
+  const EXR = await pg.evaluate(() => [...document.querySelectorAll('#grid .card')].map(el => { const b = el.dataset.dir ? botOf(el.dataset.dir) : null, r = el._cmr;
+    return { demo: !!(b && b.demo), has: !!(r && r.querySelector('.exb')), t: r && r.querySelector('.exb') ? r.querySelector('.exb').textContent.trim() : '' } }));
+  ok('🔌 the compact rows show the exchange too (not on the 🧪 demo)', EXR.filter(c => !c.demo).every(c => c.has && c.t === 'OKX') && EXR.filter(c => c.demo).every(c => !c.has), EXR);
   ok(`② every card is one row (${nb} bots · ${nd} 🧪 demo · ${na} 🏦): the row first and shown · nothing else of the card shown`,
      nb >= 10 && na >= 1 && nd === 1 && S1.every(c => c.cmp && !c.o && c.rowFirst && c.rows === 1 && c.rowShown && c.others === 0), S1.filter(c => !(c.cmp && c.rowFirst && c.rowShown && c.others === 0)));
   const hs = S1.map(c => Math.round(c.h)), full = N0;
