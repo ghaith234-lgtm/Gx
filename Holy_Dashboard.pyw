@@ -25751,6 +25751,8 @@ def _eb_tick(name, out, now=None):
                 D = B["days"].setdefault(day, {"usd": 0.0, "c": {}})
                 D["usd"] = round(float(D.get("usd") or 0) + d * px, 6)
                 D.setdefault("c", {})[c] = round(float(D["c"].get(c) or 0) + d, 12)
+                Dw = D.setdefault("w", {})                   # 🏦 v3.36.84: ربح كل محفظة وحدها
+                Dw[name] = round(float(Dw.get(name) or 0) + d * px, 6)
             for k in [k for k in L if k.startswith(pre) and k not in seen]:
                 L.pop(k, None)
         if len(B["days"]) > EARN_KEEP_DAYS:
@@ -25759,12 +25761,20 @@ def _eb_tick(name, out, now=None):
         _eb_save()
 
 
-def _eb_sums(B, now=None):
+def _eb_sums(B, now=None, w=None):
+    """اليوم · أمس · الشهر — لكل المحافظ، أو لمحفظة واحدة (`w`: ما سُجّل لها منذ v3.36.84)"""
     day = _earn_day(now)
     yd = _earn_day((time.time() if now is None else now) - 86400)
     D = B.get("days") or {}
-    g = lambda k: round(float((D.get(k) or {}).get("usd") or 0), 4)
-    return {"today": g(day), "yesterday": g(yd), "month": round(sum(float((v or {}).get("usd") or 0) for k, v in D.items() if k[:7] == day[:7]), 4),
+
+    def u(k):
+        x = D.get(k) or {}
+        try:
+            return float(x.get("usd") or 0) if w is None else float((x.get("w") or {}).get(w) or 0)
+        except Exception:
+            return 0.0
+    g = lambda k: round(u(k), 4)
+    return {"today": g(day), "yesterday": g(yd), "month": round(sum(u(k) for k in D if k[:7] == day[:7]), 4),
             "series": [{"d": k, "v": g(k)} for k in sorted(D)[-30:]], "day": day}
 
 
@@ -25888,16 +25898,9 @@ def _earn_apr_check(held=None, now=None):
     return sent
 
 
-def earn_view(now=None):
-    """🏦 كرت Earn: كل عملات Earn من كل المحافظ في كرت واحد + ربح اليوم وأمس والشهر + الفتات (قراءة فقط)"""
-    now = time.time() if now is None else now
-    ws = [w for w in (app_cfg().get("wallets") or []) if w.get("api")]
+def _earn_coins(ws, base, apr):
+    """🏦 صفوف العملات (منصة × عملة) من هذه المحافظ + أخطاء القراءة + آخر قراءة + محافظ لا تقرأ منصتها Earn"""
     coins = {}
-    with _EB_LOCK:
-        B = _eb_load()
-        base = dict(B["crumb"])
-        apr = dict(B["apr"])
-        sums = _eb_sums(B, now)
     errs, t_last, unsup = [], 0.0, []
     for w in ws:
         n = w.get("name", "")
@@ -25953,9 +25956,66 @@ def earn_view(now=None):
                     "min_sz": mn, "apr": a.get("r"), "apr_t": a.get("t"), "apr_fixed": round(o["apr_fixed"], 3),
                     "wallets": [{k: (round(v, 10) if isinstance(v, float) else v) for k, v in wk.items()} for wk in o["w"].values()]})
     out.sort(key=lambda x: (not x["green"], -x["usd"]))
+    return out, errs, t_last, unsup
+
+
+def _earn_wkey(w, ws_all):
+    """🔑 أول أرقام مفتاح المحفظة (كما في الإعدادات) — فقط حين تتشارك محفظتان منصة واحدة"""
+    e = ex_id_of_wallet(w)
+    same = sum(1 for x in ws_all if ex_id_of_wallet(x) == e) > 1
+    k = str(w.get("api") or "").strip()
+    return (k[:6] + "…") if same and k else ""
+
+
+def _earn_tiles(ws_all, base, apr, B, now, pk):
+    """🏦 v3.36.84: خانة لكل محفظة — منصتها · اسمها · أول رقم مفتاحها حين تتشارك المنصة · ما في Earn · ربح اليوم · الفتات · الركن"""
+    rows, ops = (pk or {}).get("rows") or [], (pk or {}).get("ops") or []
+    one = len(ws_all) == 1
+    tiles = []
+    for w in ws_all:
+        n, e = w.get("name", ""), ex_id_of_wallet(w)
+        ad = ex_get(e)
+        out, errs, t_last, unsup = _earn_coins([w], base, apr)
+        S = _eb_sums(B, now, None if one else n)          # محفظة واحدة ⇒ ربحها = المجموع (حتى الأيام قبل v3.36.84)
+        R = [x for x in rows if x.get("w") == n]
+        tiles.append({"w": n, "ex": e, "ex_name": ad.name, "key": _earn_wkey(w, ws_all), "read": not unsup, "move": ad.can("earn_move"),
+                      "usd": round(sum(x["usd"] for x in out), 2), "earn_usd": round(sum(x["earn_usd"] for x in out), 2), "n": len(out),
+                      "green": sum(1 for x in out if x["green"]), "today": S["today"], "month": S["month"], "errs": len(errs), "t": t_last,
+                      "pk_on": sum(1 for x in R if x.get("st") == "on"), "pk_stop": sum(1 for x in R if x.get("st") in ("floor", "user")),
+                      "pk_ops": sum(1 for o in ops if o.get("w") == n)})
+    return tiles
+
+
+def earn_view(now=None, wallet=None):
+    """🏦 كرت Earn: كل عملات Earn من كل المحافظ + ربح اليوم وأمس والشهر + الفتات (قراءة فقط) ·
+    🏦 v3.36.84: خانة لكل محفظة (`wallets`) · `wallet` = اسم محفظة ⇒ صفحتها وحدها (عملاتها · ربحها · ركنها)"""
+    now = time.time() if now is None else now
+    ws_all = [w for w in (app_cfg().get("wallets") or []) if w.get("api")]
+    ws = ws_all
+    if wallet is not None:
+        ws = [w for w in ws_all if w.get("name", "") == str(wallet)]
+        if not ws:
+            return {"ok": False, "msg": "محفظة غير معروفة"}
+    one = wallet is None or len(ws_all) == 1
+    with _EB_LOCK:
+        B = _eb_load()
+        base = dict(B["crumb"])
+        apr = dict(B["apr"])
+        Bc = {"days": {k: dict(v) if isinstance(v, dict) else {} for k, v in B["days"].items()}}
+    sums = _eb_sums(Bc, now, None if one else ws[0].get("name", ""))
+    out, errs, t_last, unsup = _earn_coins(ws, base, apr)
+    pk = _safe(park_view, now, default=None)
+    tiles = _safe(_earn_tiles, ws_all, base, apr, Bc, now, pk, default=[]) if wallet is None else []
+    W = None
+    if wallet is not None:
+        w0 = ws[0]
+        n0, e0 = w0.get("name", ""), ex_id_of_wallet(w0)
+        W = {"w": n0, "ex": e0, "ex_name": ex_get(e0).name, "key": _earn_wkey(w0, ws_all), "move": ex_get(e0).can("earn_move")}
+        if pk:
+            pk = dict(pk, rows=[x for x in pk.get("rows") or [] if x.get("w") == n0], ops=[o for o in pk.get("ops") or [] if o.get("w") == n0],
+                      log=[g for g in pk.get("log") or [] if g.get("w") == n0], unsup=[u for u in pk.get("unsup") or [] if u.get("w") == n0])
     return {"ok": True, "coins": out, "sums": sums, "cfg": earn_cfg(), "errs": errs, "t": t_last, "n_wallets": len(ws),
-            "unsup": unsup, "exs": sorted({x["ex"] for x in out}),
-            "park": _safe(park_view, now, default=None),
+            "unsup": unsup, "exs": sorted({x["ex"] for x in out}), "park": pk, "wallets": tiles, "wallet": W,
             "total_usd": round(sum(x["usd"] for x in out), 2), "crumb_usd": EARN_CRUMB_USD, "crumb_min": EARN_CRUMB_MIN}
 
 
@@ -26907,12 +26967,15 @@ def earn_do(data):
         if not re.fullmatch(r"[A-Z0-9]{1,15}", ccy):
             return {"ok": False, "msg": "عملة غير صالحة"}
         _ex = str(data.get("ex") or "").strip().lower()
+        _w = str(data.get("w") or "").strip()
         n0 = 0
         with _EB_LOCK:
             B = _eb_load()
             for w in app_cfg().get("wallets") or []:
                 if _ex and ex_id_of_wallet(w) != _ex:
                     continue                              # 🔌 v3.36.83: 🧹 لمنصة الصف وحدها
+                if _w and w.get("name", "") != _w:
+                    continue                              # 🏦 v3.36.84: 🧹 من صفحة محفظة ⇒ هي وحدها
                 n = w.get("name", "")
                 e = sum(float(it.get("earn") or 0) for src in ("flex", "fixed") for it in ((WEARN.get(n) or {}).get(src) or [])
                         if str(it.get("ccy") or "").upper() == ccy)
@@ -29386,7 +29449,7 @@ class Handler(_AuthMixin, BaseHTTPRequestHandler):
         if u.path == "/api/exchanges":                    # 🔌 v3.36.83: المنصات المتاحة (الاسم · الأيقونة · ما تدعمه)
             return self._json({"ok": True, "exchanges": ex_list(), "default": EX_DEFAULT})
         if u.path == "/api/earn":                         # 🏦 v3.36.82: كرت Earn (قراءة فقط)
-            return self._json(_safe(earn_view, default={"ok": False, "msg": "تعذّر بناء كرت Earn"}))
+            return self._json(_safe(earn_view, None, (q.get("w") or [None])[0], default={"ok": False, "msg": "تعذّر بناء كرت Earn"}))
         if u.path.startswith("/note_img/"):
             p, ct = note_img_path(u.path[10:])
             if not p:
@@ -31838,6 +31901,14 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
 .ernt{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .ernt span{font-size:11px;color:var(--mut2)}.ernt b{font-size:16px}
 .ernr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.erws{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:4px}
+.erw{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;margin:0;text-align:start;font:inherit;font-weight:400;color:var(--tx);background:var(--card2);
+  border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer;min-width:0;white-space:normal}
+.erw:hover,.erw:focus-visible{border-color:var(--vio)}.erw.green{border-color:var(--green)}.erw.off{opacity:.78}
+.erw1{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}.erw1 b{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.erwgo{margin-inline-start:auto;color:var(--mut2);font-size:18px;line-height:1}.erwk{font-size:11px;color:var(--mut2)}
+.erw2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.erwv{font-size:19px;font-weight:700}.erw3{font-size:11.5px;color:var(--mut2);line-height:1.6}
+.erwhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.ernback{width:auto;margin:0;padding:5px 11px;font-size:12px;border-radius:9px}
 .ernr.green{border-color:var(--green);background:rgb(var(--green-rgb)/.10)}
 .ernr1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ernr1 .ernv{margin-inline-start:auto}
 .ernr2{font-size:11.5px;color:var(--mut2);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
@@ -31918,7 +31989,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
       <button onclick="openFlow()" title="خريطة الأرباح: من أين يأتي الربح وإلى أين يذهب — البوتات ⇐ المُراكِمات ⇐ الربح (لكل محفظة) · مباشر">🗺️ الخريطة</button>
       <button onclick="openWallets()" title="الارتباط: المحافظ (مفاتيح OKX) وتيليغرام">🔗 الارتباط</button>
       <button onclick="openWalletView()">💰 محفظتي</button>
-      <button id="bEarn" onclick="openEarn()" title="Earn: كل عملاتك في Earn من كل المحافظ في كرت واحد — ربح اليوم والشهر والفتات القابل للبيع">🏦 Earn</button>
+      <button id="bEarn" onclick="openEarn()" title="Earn: خانة لكل محفظة (منصتها) — ما في Earn وربح اليوم والشهر والفتات القابل للبيع">🏦 Earn</button>
       <button id="bGuard" onclick="openGuard()" title="الرقابة: مطابقة الأرصدة والأوامر مع المنصة وكشف البوت الميت">🛡️ الرقابة</button>
       <button id="bNotes" onclick="openNotes()" title="الملاحظات: كتابات وصور للتذكير — تُحفظ في جهازك فقط">📝 الملاحظات</button>
       <button id="bArch" onclick="openArchive()" title="الأرشيف: البوتات المحذوفة — إعداداتها ووقت تشغيلها وربحها">🗄️ الأرشيف</button>
@@ -39572,7 +39643,7 @@ function exBadge(id,sm){const e=EXS[id||'okx']||{id:id,short:String(id||'').toUp
   return `<span class="exb${sm?' sm':''}" title="${gEsc(e.name||e.short)}" data-ex="${gEsc(e.id||'')}">${e.logo?`<img src="${gEsc(e.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<b>${gEsc(e.short||e.name||'')}</b></span>`}
 setTimeout(()=>{try{exLoad()}catch(e){}},900);
 /* 🅿️ v3.36.82: الركن التلقائي في Earn المرن — داخل نافذة 🏦 Earn */
-function parkHtml(r){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P.log||[];
+function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P.log||[];   // 🏦 v3.36.84: part='cfg' الصفحة الرئيسية · 'rows' صفحة محفظة
   const stl={on:'🟢 يُركن',new:'⚪ لم يُركن بعد',floor:'⏸️ متوقف تحت الحد',user:'⏸️ أوقفته أنت'};
   const kd={park:'🅿️ ركن',pull:'↩️ سحب'};
   let h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
@@ -39587,7 +39658,12 @@ function parkHtml(r){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P
     <label>الركن عند +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
     <label>حد العملة<input id="pkFloor" type="number" min="${P.small||25}" step="5" value="${+C.floor}" class="ernin" dir="ltr">$</label>
     <button onclick="parkSet({keep:+$('#pkKeep').value,low:+$('#pkLow').value,high:+$('#pkHigh').value,floor:+$('#pkFloor').value})">💾 حفظ</button></div>`;
+  if(part==='rows')h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
+    <span class="pkst">${C.on?'✅ يعمل':'⛔ متوقف'}</span></div>
+   <p class="sthelp" style="margin:6px 0">يبقى في التداول حاجة البوتات + ${+C.keep}% · يعود الفرق من Earn عند +${+C.low}% · يُركن الزائد عند +${+C.high}% · حد العملة ${+C.floor}$ —
+    التشغيل والنطاق من صفحة 🏦 Earn الرئيسية (لكل المحافظ).</p>`;
   (P.unsup||[]).forEach(u=>{h+=`<p class="ernmut" style="font-size:11px;margin:6px 0 0">${exBadge(u.ex,1)} 👛 ${gEsc(u.w)}: الركن غير متاح لمنصة ${gEsc(u.ex_name)} بعد</p>`});
+  if(part==='cfg')return h+'</div>';
   if(O.length)h+=`<p style="font-size:11.5px;color:var(--amber);margin:8px 0 0">⏳ ${O.map(o=>`${kd[o.kind]||o.kind} ${gEsc(o.ccy)} ${o.amt} — ${o.unsure?'نتحقق من المنصة':'جارٍ'}`).join(' · ')}</p>`;
   const multi=new Set(R.map(x=>x.w)).size>1;
   if(R.length)h+=`<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${R.map(x=>`<div class="ernr pkr st-${x.st}">
@@ -39602,30 +39678,51 @@ function parkHtml(r){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[],G=P
     `<div class="ernr2">${g.ok?'✅':'⚠️'} ${kd[g.kind]||g.kind} ${gEsc(g.ccy)} <span class="num" dir="ltr">${g.amt}</span> (≈ $${vaD(g.usd)}) · ${noteWhen(g.t)} · ${gEsc(g.msg)}</div>`).join('')}</div></details>`;
   return h+'</div>'}
 async function parkSet(b){try{const r=await api('/api/park',Object.assign({act:'cfg'},b));toast(r.msg,r.ok)}catch(e){}openEarn()}
-async function parkAct(a,w,c){try{const r=await api('/api/park',{act:a,wid:w,ccy:c});toast(r.msg,r.ok)}catch(e){}setTimeout(openEarn,a==='pull_all'?1500:0)}
+async function parkAct(a,w,c){try{const r=await api('/api/park',{act:a,wid:w,ccy:c});toast(r.msg,r.ok)}catch(e){}setTimeout(earnRe,a==='pull_all'?1500:0)}
 /* 🏦 v3.36.82: كرت Earn — كل العملات من كل المحافظ في كرت واحد · ربح اليوم وأمس والشهر · الفتات الأخضر · العائد الحقيقي */
-let _EARN=null;
-async function openEarn(){let r=null;await exLoad();try{r=await api('/api/earn',0,1)}catch(e){}
-  if(!r||!r.ok){showModal(`<h2>🏦 Earn — كل العملات</h2><p style="color:var(--mut)">${gEsc((r&&r.msg)||'تعذّر الجلب — أعد المحاولة')}</p><div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`);return}
-  _EARN=r;const S=r.sums||{},C=r.cfg||{};
-  const tile=(t,v,c)=>`<div class="ernt"><span>${t}</span><b class="num" dir="ltr"${c?` style="color:${c}"`:''}>$${vaD(v)}</b></div>`;
-  let h=`<div class="ernts">${tile('📅 اليوم',S.today,'var(--green)')}${tile('🕘 أمس',S.yesterday)}${tile('🗓️ هذا الشهر',S.month)}${tile('🏦 في Earn الآن',r.total_usd)}</div>
-   <p style="color:var(--mut2);font-size:11px;line-height:1.75;margin:4px 0 10px">الربح يُحسب من نمو «الربح المتجمّع» الذي تعيده المنصة بين قراءة وأخرى (كل دقيقتين) — يبدأ من أول قراءة بعد التحديث،
+let _EARN=null,_EARNW=null;
+/* 🏦 v3.36.84: Earn خانات — خانة لكل محفظة (منصتها · أول رقم مفتاحها حين تتشارك المنصة) · الضغط يفتح صفحتها */
+const ernQ=n=>gEsc(JSON.stringify(String(n)));
+function earnRe(){return _EARNW!=null?openEarnW(_EARNW):openEarn()}
+function earnSums(S,tot){const tile=(t,v,c)=>`<div class="ernt"><span>${t}</span><b class="num" dir="ltr"${c?` style="color:${c}"`:''}>$${vaD(v)}</b></div>`;
+  return `<div class="ernts">${tile('📅 اليوم',S.today,'var(--green)')}${tile('🕘 أمس',S.yesterday)}${tile('🗓️ هذا الشهر',S.month)}${tile('🏦 في Earn الآن',tot)}</div>`}
+function earnBtns(){return `<div class="mbtns"><button onclick="(async()=>{toast('🔄 أجلب من المنصات…',true);await api('/api/control',{action:'refresh_bal'});setTimeout(earnRe,2500)})()">🔄 تحديث</button><button onclick="hideModal()">إغلاق</button></div>`}
+function earnTile(x,on){
+  const pk=!x.move?'🅿️ الركن غير متاح لمنصتها بعد':!on?'🅿️ الركن التلقائي متوقف':`🅿️ يُركن: ${x.pk_on}`+(x.pk_stop?` · ⏸️ متوقف: ${x.pk_stop}`:'')+(x.pk_ops?` · ⏳ حركة جارية`:'');
+  return `<button type="button" class="erw${x.green?' green':''}${x.read?'':' off'}" data-w="${gEsc(x.w)}" onclick="openEarnW(${ernQ(x.w)})" title="اضغط لترى عملات هذه المحفظة وربحها والركن فيها">
+   <span class="erw1">${exBadge(x.ex)}<b>👛 ${gEsc(x.w)}</b>${x.key?`<span class="num erwk" dir="ltr" title="أول أرقام مفتاح API — محفظتان على المنصة نفسها">🔑 ${gEsc(x.key)}</span>`:''}<span class="erwgo" aria-hidden="true">‹</span></span>
+   ${x.read?`<span class="erw2"><b class="num erwv" dir="ltr">$${vaD(x.usd)}</b><span class="ernmut">في Earn · العملات: ${x.n}</span></span>
+   <span class="erw3">📅 اليوم <b class="num" dir="ltr" style="color:var(--green)">+$${vaD(x.today)}</b>${x.green?` · <span class="erngo">🟢 فتات قابل للبيع: ${x.green}</span>`:''}${x.errs?` · <span style="color:var(--red)">⚠️ خطأ في القراءة</span>`:''}</span>`:
+   `<span class="erw3">قراءة Earn غير متاحة لمنصة ${gEsc(x.ex_name)} بعد</span>`}
+   <span class="erw3">${pk}</span></button>`}
+async function openEarn(){_EARNW=null;let r=null;await exLoad();try{r=await api('/api/earn',0,1)}catch(e){}
+  if(!r||!r.ok){showModal(`<h2>🏦 Earn — كل المحافظ</h2><p style="color:var(--mut)">${gEsc((r&&r.msg)||'تعذّر الجلب — أعد المحاولة')}</p><div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`);return}
+  _EARN=r;const S=r.sums||{},C=r.cfg||{},T=r.wallets||[],on=!!(((r.park||{}).cfg||{}).on);
+  let h=earnSums(S,r.total_usd)+`<p style="color:var(--mut2);font-size:11px;line-height:1.75;margin:4px 0 10px">الربح يُحسب من نمو «الربح المتجمّع» الذي تعيده المنصة بين قراءة وأخرى (كل دقيقتين) — يبدأ من أول قراءة بعد التحديث،
     والسحب أو انتهاء منتج لا يُحسب خسارة. ${C.day_note?'يصلك إشعار واحد بربح اليوم عند نهايته.':'إشعار نهاية اليوم مطفأ.'}</p>`;
-  const L=r.coins||[];
-  if(!L.length)h+=`<p style="color:var(--mut)">${r.n_wallets?'لا توجد عملات في Earn الآن'+(r.t?'':' — ⏳ جارٍ القراءة من OKX'):'لا توجد محافظ بمفاتيح — أضفها من 🔗 الارتباط'}</p>`;
-  else{h+=`<div class="panel earnc"><div style="display:flex;flex-direction:column;gap:6px">${L.map(earnRow).join('')}</div>
-   <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») أصبح قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
-    بعد أن تبيعها بنفسك اضغط «🧹» ليبدأ العد من جديد.</p></div>`}
-  (r.unsup||[]).forEach(u=>{h+=`<p class="ernmut" style="font-size:11px;margin:6px 0 0">${exBadge(u.ex,1)} 👛 ${gEsc(u.w)}: قراءة Earn غير متاحة لمنصة ${gEsc(u.ex_name)} بعد</p>`});
-  (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${gEsc(e.w)} · ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
+  if(!T.length)h+=`<p style="color:var(--mut)">لا توجد محافظ بمفاتيح — أضفها من 🔗 الارتباط</p>`;
+  else h+=`<div class="erws">${T.map(x=>earnTile(x,on)).join('')}</div>
+   <p class="ernmut" style="font-size:11px;margin:6px 0 0">اضغط خانة المحفظة لترى عملاتها والفتات والركن فيها${T.some(x=>x.key)?' · 🔑 أول أرقام مفتاح API يميّز محفظتين على المنصة نفسها':''}.</p>`;
   h+=`<div class="panel" style="margin-top:12px"><b style="font-size:13px">🔔 إشعارات Earn</b>
    <label class="ernck"><input type="checkbox" id="ernDay" ${C.day_note?'checked':''}> ربح اليوم عند نهايته (إشعار واحد في اليوم)</label>
    <label class="ernck"><input type="checkbox" id="ernApr" ${C.apr_on?'checked':''}> عائد مرتفع لعملة تملكها — مرة في اليوم لكل عملة، إذا وصل عائدها السنوي
      <input id="ernMin" type="number" min="0.5" max="500" step="0.5" value="${+C.apr_min||8}" class="ernin" dir="ltr"> %</label>
    <div class="mbtns" style="margin-top:8px"><button onclick="earnCfgSave()">💾 حفظ</button></div></div>`;
-  h+=(typeof parkHtml==='function'?parkHtml(r):'');
-  showModal(`<h2>🏦 Earn — كل العملات</h2>${h}<div class="mbtns"><button onclick="(async()=>{toast('🔄 أجلب من OKX…',true);await api('/api/control',{action:'refresh_bal'});setTimeout(openEarn,2500)})()">🔄 تحديث</button><button onclick="hideModal()">إغلاق</button></div>`)}
+  h+=(typeof parkHtml==='function'?parkHtml(r,'cfg'):'');
+  showModal(`<h2>🏦 Earn — كل المحافظ</h2>${h}${earnBtns()}`)}
+async function openEarnW(n){_EARNW=String(n);let r=null;await exLoad();try{r=await api('/api/earn?w='+encodeURIComponent(n),0,1)}catch(e){}
+  const back=`<button type="button" class="ernback" onclick="openEarn()" title="رجوع إلى خانات المحافظ">→ كل المحافظ</button>`;
+  if(!r||!r.ok){showModal(`<h2>🏦 Earn — 👛 ${gEsc(n)}</h2><div class="erwhd">${back}</div><p style="color:var(--mut)">${gEsc((r&&r.msg)||'تعذّر الجلب — أعد المحاولة')}</p>${earnBtns()}`);return}
+  _EARN=r;const S=r.sums||{},W=r.wallet||{},L=r.coins||[];
+  let h=`<div class="erwhd">${back}${exBadge(W.ex)}${W.key?`<span class="num erwk" dir="ltr" title="أول أرقام مفتاح API">🔑 ${gEsc(W.key)}</span>`:''}</div>`+earnSums(S,r.total_usd);
+  if((r.unsup||[]).length)h+=`<p class="ernmut" style="font-size:12px;margin:8px 0">${exBadge(W.ex,1)} قراءة Earn غير متاحة لمنصة ${gEsc(W.ex_name||'')} بعد</p>`;
+  else if(!L.length)h+=`<p style="color:var(--mut)">لا توجد عملات في Earn الآن${r.t?'':' — ⏳ جارٍ القراءة من المنصة'}</p>`;
+  else h+=`<div class="panel earnc"><div style="display:flex;flex-direction:column;gap:6px">${L.map(earnRow).join('')}</div>
+   <p style="color:var(--mut2);font-size:10.5px;line-height:1.7;margin:8px 0 0">🟢 <b>أخضر</b> = الفتات (ربح Earn منذ آخر «🧹») أصبح قابلاً للبيع: أكثر من ${vaD(r.crumb_usd)}$ و≥ ${r.crumb_min} × أقل كمية في المنصة — إشارة فقط، لا يُباع شيء.
+    بعد أن تبيعها بنفسك اضغط «🧹» ليبدأ العد من جديد.</p></div>`;
+  (r.errs||[]).forEach(e=>{h+=`<p style="color:var(--red);font-size:11px;margin:6px 0 0">⚠️ ${e.src==='flex'?'Earn المرن':e.src==='fixed'?'Earn الثابت':'التمويل'}: ${gEsc(e.msg)}</p>`});
+  h+=(typeof parkHtml==='function'?parkHtml(r,'rows'):'');
+  showModal(`<h2>🏦 Earn — 👛 ${gEsc(W.w||n)}</h2>${h}${earnBtns()}`)}
 function earnRow(c){const W=c.wallets||[],multi=(_EARN&&_EARN.n_wallets>1);
   const parts=[+c.flex>0?`🏦 مرن <span class="num" dir="ltr">${stN(c.flex)}</span>`:'',+c.fixed>0?`🔒 ثابت <span class="num" dir="ltr">${stN(c.fixed)}</span>`:'',
     +c.trade>0?`🔄 تداول <span class="num" dir="ltr">${stN(c.trade)}</span>`:''].filter(Boolean).join(' · ');
@@ -39636,7 +39733,7 @@ function earnRow(c){const W=c.wallets||[],multi=(_EARN&&_EARN.n_wallets>1);
    <div class="ernr2">${parts}${+c.earn>0?` · ربح المنصة المتجمّع <span class="num" dir="ltr" style="color:var(--green)">+${stN(c.earn)}</span>`:''}</div>
    ${cr?`<div class="ernr2">${cr}${+c.crumb>0?` <button class="ernbtn" onclick="earnCrumb('${gEsc(c.ccy)}','${gEsc(c.ex||'')}')" title="بعتها بنفسك؟ ابدأ العد من الآن">🧹</button>`:''}</div>`:''}
    ${multi?`<div class="ernr2 ernmut">${W.map(w=>`👛 ${gEsc(w.w)}: ${stN((+w.flex||0)+(+w.fixed||0))}${w.sell?' 🟢':''}`).join(' · ')}</div>`:''}</div>`}
-async function earnCrumb(c,x){try{const r=await api('/api/earn',{act:'crumb_reset',ccy:c,ex:x||''});toast(r.msg,r.ok)}catch(e){}openEarn()}
+async function earnCrumb(c,x){try{const r=await api('/api/earn',{act:'crumb_reset',ccy:c,ex:x||'',w:_EARNW||''});toast(r.msg,r.ok)}catch(e){}earnRe()}
 async function earnCfgSave(){try{const r=await api('/api/earn',{act:'cfg',day_note:!!($('#ernDay')||{}).checked,apr_on:!!($('#ernApr')||{}).checked,apr_min:+(($('#ernMin')||{}).value||8)});
   toast(r.msg,r.ok);if(r.ok)openEarn()}catch(e){}}
 function earnHtml(E){if(!E||!E.t)return '';

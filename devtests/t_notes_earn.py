@@ -95,7 +95,7 @@ try:
     ok("④ the page's settings carry it under the wallet (no key inside)", we.get("flex") and "FAKE-SECRET" not in json.dumps(sp), list(we))
     users = [n for n, f in inspect.getmembers(m, inspect.isfunction) if "WEARN" in (inspect.getsource(f) if f.__module__ == m.__name__ else "")]
     EARN_USERS = {"_wallet_earn", "balances_once", "settings_payload",                     # القراءة · التحديث · الإعدادات
-                  "_earn_held", "earn_view", "earn_do",                                     # 🏦 v3.36.82: كرت Earn (عرض · الفتات)
+                  "_earn_held", "earn_view", "earn_do", "_earn_coins",                      # 🏦 v3.36.82: كرت Earn (عرض · الفتات) · v3.36.84: صفوفه لمحفظة أو أكثر
                   "_park_cover", "_pk_flex", "_pk_fund", "_pk_wallet", "park_view", "park_do",   # 🅿️ الركن: يقرأ ما في Earn ليقرر نقله فقط
                   "_pk_done"}                                                               # (يطلب قراءة جديدة بعد حركة)
     ok("⑤ only the reading, the refresh, the settings, the Earn card and the auto-park touch it — no bot's free coins, no profit total",

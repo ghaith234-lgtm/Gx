@@ -2,7 +2,9 @@
 #   every coin of every wallet · the green crumbs and 🧹 · the notices settings) · the auto-park section (on/off · the band · the floor ·
 #   a wrong band refused · each coin with the bots' need) · 💰 محفظتي: the whole wallet in one figure with its parts · ⚙️ has the Earn row ·
 #   «⏰ ذكّرني» in the note editor · a phone width · no page error. A closed folder: no network, fake keys, OKX answers stubbed, no order.
-#   python3 devtests/notes/ui_earn.py [Holy_Dashboard.pyw] [-q] [--shots DIR]        (run with `unset TMPDIR`)
+#   🏦 v3.36.84 `--tiles` (ui_earn_tiles.js): three wallets — two on OKX (their tiles show their keys' first digits) and one on a test
+#   exchange that cannot read Earn · a tile per wallet ⇒ its own page (its coins · its day profit · its park rows · 🧹 for it alone) · back
+#   python3 devtests/notes/ui_earn.py [Holy_Dashboard.pyw] [-q] [--shots DIR] [--tiles]        (run with `unset TMPDIR`)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 Q = "-q" in sys.argv
@@ -23,6 +25,12 @@ ld = importlib.machinery.SourceFileLoader("hd_earn_ui", os.path.join(R, "Holy_Da
 m = importlib.util.module_from_spec(importlib.util.spec_from_loader("hd_earn_ui", ld))
 sys.argv = ["x"]
 ld.exec_module(m)
+TILES = os.environ.get("EARN_TILES") == "1"
+if TILES:                                          # 🏦 v3.36.84: منصة تجريبية لا تقرأ Earn (للخانة «غير متاحة»)
+    class _TX(m.ExchangeAdapter):
+        id, name, short, site = "testex", "تست إكس", "TX", "example.invalid"
+        features = {"trade": True, "passphrase": False}
+    m.ex_register(_TX())
 RATES = {"XRP": "0.031", "USDT": "0.045"}
 m._okx_pub = lambda p: ({"code": "0", "data": [{"ccy": "x", "lendingRate": RATES[p.split("ccy=")[1].split("&")[0]], "rate": "0.2"}]}
                         if "lending-rate-history" in p and p.split("ccy=")[1].split("&")[0] in RATES else
@@ -46,6 +54,9 @@ m.balances_once()
 B = m._eb_load()
 d = m._earn_day()
 B["days"] = {d: {"usd": 0.42, "c": {"XRP": 0.21}}, m._earn_day(time.time() - 86400): {"usd": 1.25, "c": {"XRP": 0.6, "USDT": 0.05}}}
+if TILES:
+    B["days"][d]["w"] = {"W1": 0.3, "W2": 0.12}
+    B["days"][m._earn_day(time.time() - 86400)]["w"] = {"W1": 1.0, "W2": 0.25}
 m._eb_save()
 print("dashboard up", flush=True)
 m.ThreadingHTTPServer(("127.0.0.1", PORT), m.Handler).serve_forever()
@@ -61,7 +72,13 @@ env = {k: v for k, v in os.environ.items() if k != "TMPDIR"}
 d, rc = None, 1
 try:
     shutil.copy(DASH, os.path.join(R, "Holy_Dashboard.pyw"))
-    json.dump({"wallets": [{"name": "W1", "api": "FAKE-KEY", "sec": "FAKE-SECRET", "pass": "FAKE-PASS"}]}, open(os.path.join(R, "monitor_config.json"), "w"))
+    TL = "--tiles" in sys.argv
+    W = [{"name": "W1", "api": "FAKE-KEY", "sec": "FAKE-SECRET", "pass": "FAKE-PASS"}]
+    if TL:
+        env["EARN_TILES"] = "1"
+        W += [{"name": "W2", "api": "FAKE2-KEY", "sec": "FAKE-SECRET2", "pass": "FAKE-PASS2"},
+              {"name": "W3", "api": "TX-KEY", "sec": "TX-SECRET", "pass": "", "exchange": "testex"}]
+    json.dump({"wallets": W}, open(os.path.join(R, "monitor_config.json"), "w"))
     open(os.path.join(R, "_l.py"), "w").write(LAUNCH)
     P1 = port()
     d = subprocess.Popen([sys.executable, os.path.join(R, "_l.py"), R, str(P1)], stdout=subprocess.PIPE, text=True, env=env)
@@ -72,7 +89,7 @@ try:
             break
         except OSError:
             time.sleep(0.3)
-    r = subprocess.run(["node", os.path.join(H, "ui_earn.js"), f"http://127.0.0.1:{P1}/", R, SHOTS or "-"] + (["-q"] if Q else []),
+    r = subprocess.run(["node", os.path.join(H, "ui_earn_tiles.js" if TL else "ui_earn.js"), f"http://127.0.0.1:{P1}/", R, SHOTS or "-"] + (["-q"] if Q else []),
                        capture_output=True, text=True, timeout=600, env=env)
     print(r.stdout.strip())
     if r.returncode and r.stderr.strip():

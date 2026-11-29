@@ -32,16 +32,26 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   ok('① the 🏦 Earn button sits right after 💰 محفظتي', iE > 0 && iE === iW + 1, order);
   await pg.click('#bEarn'); await sleep(1000);
   let t = await mtext(pg);
+  // 🏦 v3.36.84: the window opens on one tile per wallet — the coins are inside the wallet's page
+  const tl = await pg.evaluate(() => [...document.querySelectorAll('#modal .erw')].map(b => ({ w: b.dataset.w, t: b.innerText, ex: (b.querySelector('.exb') || {}).textContent || '' })));
+  ok('② the window: h2 · today $0.42 · yesterday $1.25 · this month · in Earn now · one tile for the one wallet (OKX · no key digits) · no coin rows here',
+     /🏦 Earn — كل المحافظ/.test(t) && /اليوم[\s\S]*\$0\.42/.test(t) && /أمس[\s\S]*\$1\.25/.test(t) && /هذا الشهر/.test(t) && /في Earn الآن/.test(t)
+     && tl.length === 1 && tl[0].w === 'W1' && tl[0].ex.trim() === 'OKX' && !/🔑/.test(tl[0].t) && /\$2750/.test(tl[0].t) && /\+\$0\.42/.test(tl[0].t)
+     && !(await pg.$('#modal .earnc .ernr')), { t: t.slice(0, 600), tl });
+  await pg.click('#modal .erw'); await sleep(1000);
+  t = await mtext(pg);
   const rows = await pg.evaluate(() => [...document.querySelectorAll('.earnc .ernr')].map(r => ({ t: r.innerText, g: r.classList.contains('green') })));
   const rx = rows.find(r => /XRP/.test(r.t)) || {}, ru = rows.find(r => /USDT/.test(r.t)) || {};
-  ok('② the window: h2 · today $0.42 · yesterday $1.25 · this month · in Earn now · one row per coin',
-     /🏦 Earn — كل العملات/.test(t) && /اليوم[\s\S]*\$0\.42/.test(t) && /أمس[\s\S]*\$1\.25/.test(t) && /هذا الشهر/.test(t) && /في Earn الآن/.test(t) && rows.length === 3, { t: t.slice(0, 600), rows });
+  ok('② a tap on the tile opens the wallet: «🏦 Earn — 👛 W1» · back to all wallets · its today $0.42 · one row per coin',
+     /🏦 Earn — 👛 W1/.test(t) && /كل المحافظ/.test(t) && /اليوم[\s\S]*\$0\.42/.test(t) && rows.length === 3, { t: t.slice(0, 600), rows });
   ok('② XRP: green «قابل للبيع» (12.5 earned ≈ $25) · its real rate 3.10% (not the 1% minimum) · USDT: not green (dollars)',
      rx.g && /قابل للبيع/.test(rx.t) && /3\.10%/.test(rx.t) && !/1\.00%/.test(rx.t) && !ru.g && /4\.50%/.test(ru.t), { rx, ru });
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'earn_card.png'), fullPage: false });
   await pg.click('.earnc .ernr.green .ernbtn'); await sleep(1200);
   const g2 = await pg.evaluate(() => [...document.querySelectorAll('.earnc .ernr')].filter(r => r.classList.contains('green')).length);
   ok('③ 🧹 ⇒ the count starts again (no green row)', g2 === 0, g2);
+  ok('③ … still on the wallet\'s page after 🧹', /🏦 Earn — 👛 W1/.test(await mtext(pg)), '');
+  await pg.click('.ernback'); await sleep(1000);
   await pg.fill('#ernMin', '12'); await pg.click('#ernDay'); await pg.click('button[onclick="earnCfgSave()"]'); await sleep(1200);
   const cf = JSON.parse(fs.readFileSync(path.join(DIR, 'monitor_config.json'), 'utf8')).earn || {};
   ok('④ the notices settings saved (end-of-day off · high rate 12%)', cf.apr_min === 12 && cf.day_note === false, cf);
@@ -59,6 +69,7 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await pg.fill('#pkFloor', '150'); await pg.click('.pkset button'); await sleep(1300);
   const pk3 = (JSON.parse(fs.readFileSync(path.join(DIR, 'monitor_config.json'), 'utf8')).park || {});
   t = await mtext(pg);
+  await pg.click('#modal .erw'); await sleep(1000);
   const prow = await pg.evaluate(() => [...document.querySelectorAll('.pkr')].map(r => r.innerText));
   ok('⑤ the floor saved ($150) · each coin with the bots\' need · free · in Earn · ⏸️ / ↩️ buttons',
      pk3.floor === 150 && prow.length >= 2 && prow.every(x => /حاجة البوتات/.test(x) && /في Earn/.test(x)) && prow.some(x => /أرجع ما في Earn/.test(x)), { pk3, prow });
@@ -74,7 +85,7 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   const hasRow = await pg.evaluate(() => [...document.querySelectorAll('.sitem')].some(b => /Earn والركن التلقائي/.test(b.innerText)));
   await pg.click('.sitem:has-text("Earn والركن التلقائي")'); await sleep(1000);
   t = await mtext(pg);
-  ok('⑦ ⚙️ has «🏦 Earn والركن التلقائي» and it opens the Earn window', hasRow && /🏦 Earn — كل العملات/.test(t), hasRow);
+  ok('⑦ ⚙️ has «🏦 Earn والركن التلقائي» and it opens the Earn window', hasRow && /🏦 Earn — كل المحافظ/.test(t), hasRow);
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => openNotes()); await sleep(700);
   await pg.click('text=➕ ملاحظة جديدة'); await sleep(400);
@@ -94,7 +105,7 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   ok('⑧ editing shows the same time · «✕ بلا تذكير» removes it', back === when && !st2.rem, { back, when, rem: st2.rem });
   // 🔌 v3.36.83: المنصة — شارة OKX بصفوف Earn وبمحفظتي · 🔗 الارتباط يختار منصة المحفظة الجديدة
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
-  await pg.evaluate(() => openEarn()); await sleep(1000);
+  await pg.evaluate(() => openEarnW('W1')); await sleep(1000);
   const eb = await pg.evaluate(() => [...document.querySelectorAll('.earnc .ernr')].map(r => (r.querySelector('.exb') || {}).textContent || ''));
   await pg.evaluate(() => openWalletView()); await sleep(900);
   const wb = await pg.evaluate(() => { const x = document.querySelector('#modal .panel .exb'); return x ? x.textContent.trim() : '' });
@@ -113,9 +124,11 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await open(ph);
   await ph.evaluate(() => openEarn()); await sleep(1200);
   const ov = await ph.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await ph.evaluate(() => openEarnW('W1')); await sleep(1000);
+  const ov1 = await ph.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await ph.evaluate(() => openWalletView()); await sleep(1000);
   const ov2 = await ph.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  ok('⑨ a phone width (390): the Earn window and 💰 محفظتي fit (no sideways scroll)', ov <= 1 && ov2 <= 1, { ov, ov2 });
+  ok('⑨ a phone width (390): the Earn window (tiles and a wallet\'s page) and 💰 محفظتي fit (no sideways scroll)', ov <= 1 && ov1 <= 1 && ov2 <= 1, { ov, ov1, ov2 });
   if (SHOTS) { await ph.evaluate(() => openEarn()); await sleep(1000); await ph.screenshot({ path: path.join(SHOTS, 'earn_390.png') }) }
   ok('no page error', errs.length === 0, errs.slice(0, 3));
   await br.close();

@@ -203,6 +203,40 @@ try:
     pv = m.park_view()
     ok("⑤ 🅿️ the auto-park rows carry their exchange", {x["ex"] for x in pv["rows"]} == {"okx", "testex"} and not pv["unsup"], {x["ex"] for x in pv["rows"]})
 
+    # ⑦ 🏦 v3.36.84 — Earn خانات (المالك: «earn خليه خانات وندخل عليها حسب المنصه او رقم api اذا نفس المنصه»)
+    T = {t["w"]: t for t in m.earn_view()["wallets"]}
+    ok("⑦ Earn tiles: one per wallet with its exchange · no key digits (each wallet on its own exchange) · what is in Earn there (OKX $2000 · تست إكس $600)",
+       set(T) == {"W-OKX", "W-TX"} and T["W-OKX"]["ex"] == "okx" and T["W-TX"]["ex"] == "testex" and not T["W-OKX"]["key"] and not T["W-TX"]["key"]
+       and abs(T["W-OKX"]["usd"] - 2000) < 0.01 and abs(T["W-TX"]["usd"] - 600) < 0.01 and T["W-OKX"]["read"] and T["W-TX"]["read"] and T["W-OKX"]["n"] == 1, T)
+    c = m.app_cfg()
+    c["wallets"].append({"name": "W-OKX2", "api": "OKX2-KEY", "sec": "S3", "pass": "P3"})
+    m.save_app_cfg(c); m._ex_keymap_reset()
+    m.WEARN_FORCE["v"] = True
+    m.balances_once()
+    T2 = {t["w"]: t for t in m.earn_view()["wallets"]}
+    ok("⑦ two wallets on one exchange: each OKX tile shows its key's first digits (as the settings show them) · the other exchange's tile none",
+       list(T2) == ["W-OKX", "W-TX", "W-OKX2"] and T2["W-OKX"]["key"] == "OKX-KE…" and T2["W-OKX2"]["key"] == "OKX2-K…" and not T2["W-TX"]["key"],
+       {k: t["key"] for k, t in T2.items()})
+    V1 = m.earn_view(None, "W-OKX2")
+    ok("⑦ a wallet's page: only its own coins (not the other OKX wallet's, not تست إكس's) · its exchange and key · its own park rows · no tiles",
+       V1["ok"] and [(x["ex"], x["ccy"], x["flex"]) for x in V1["coins"]] == [("okx", "XRP", 1000)] and V1["n_wallets"] == 1
+       and V1["wallet"] == {"w": "W-OKX2", "ex": "okx", "ex_name": "OKX", "key": "OKX2-K…", "move": True}
+       and (V1["park"] or {}).get("rows") and all(x["w"] == "W-OKX2" for x in V1["park"]["rows"]) and V1["wallets"] == [], (V1["coins"], V1["wallet"]))
+    ok("⑦ an unknown wallet's page ⇒ refused", m.earn_view(None, "nope").get("ok") is False, "")
+    for nm, a0, a1 in (("W-OKX", 1.0, 1.5), ("W-OKX2", 2.0, 2.25)):
+        m._eb_tick(nm, {"flex": [{"ccy": "XRP", "earn": a0, "px": 2.0}]})
+        m._eb_tick(nm, {"flex": [{"ccy": "XRP", "earn": a1, "px": 2.0}]})
+    T3 = {t["w"]: t for t in m.earn_view()["wallets"]}
+    S1, S2, SA = m.earn_view(None, "W-OKX")["sums"], m.earn_view(None, "W-OKX2")["sums"], m.earn_view()["sums"]
+    ok("⑦ each wallet's profit today is its own (W-OKX +$1 · W-OKX2 +$0.5) — on its tile and its page · all wallets = $1.5",
+       abs(T3["W-OKX"]["today"] - 1.0) < 1e-9 and abs(T3["W-OKX2"]["today"] - 0.5) < 1e-9 and abs(S1["today"] - 1.0) < 1e-9 and abs(S2["today"] - 0.5) < 1e-9
+       and abs(SA["today"] - 1.5) < 1e-9, ({k: t["today"] for k, t in T3.items()}, S1["today"], S2["today"], SA["today"]))
+    r = m.earn_do({"act": "crumb_reset", "ccy": "XRP", "ex": "okx", "w": "W-OKX2"})
+    c2 = m.earn_view(None, "W-OKX2")["coins"][0]["crumb"]
+    c1 = m.earn_view(None, "W-OKX")["coins"][0]["crumb"]
+    ok("⑦ 🧹 from a wallet's page resets that wallet only (the other OKX wallet keeps its 12)", r["ok"] and c2 == 0 and c1 == 12, (r, c1, c2))
+    c = m.app_cfg(); c["wallets"] = [w for w in c["wallets"] if w.get("name") != "W-OKX2"]; m.save_app_cfg(c); m._ex_keymap_reset()
+
     # ⑥ ما كان يفترض OKX
     ok("⑥ the keys are complete per exchange: two keys on the test exchange · three on OKX",
        m.ex_keys_ok("TX-KEY", "S2", "") and not m.ex_keys_ok("OKX-KEY", "S1", "") and m.ex_keys_ok("OKX-KEY", "S1", "P1"), "")
