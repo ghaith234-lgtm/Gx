@@ -23,8 +23,8 @@ function ok(name, cond, det) {
   await pg.waitForTimeout(2500);
   const nav = await pg.evaluate(() => [...document.querySelectorAll('#navAct .grp[aria-label="الصفحات"] button')].map(b => b.textContent.trim()));
   const ig = nav.findIndex(t => /🛡️/.test(t)), ia = nav.indexOf('🗄️ الأرشيف'), il = nav.indexOf('📉 الخسائر');
-  ok('the pages row: «🔗 الارتباط» (no «👛 المحافظ») · «🗄️ الأرشيف» between «🛡️ الرقابة» and «📉 الخسائر»',
-     nav.includes('🔗 الارتباط') && !nav.some(t => /المحافظ/.test(t)) && ig >= 0 && ia === ig + 1 && il === ia + 1, nav);
+  ok('the pages row: «🔗 الارتباط» (no «👛 المحافظ») · «🛡️ الرقابة» · «📝 الملاحظات» (v3.36.81) · «🗄️ الأرشيف» · «📉 الخسائر»',
+     nav.includes('🔗 الارتباط') && !nav.some(t => /المحافظ/.test(t)) && ig >= 0 && nav[ig + 1] === '📝 الملاحظات' && ia === ig + 2 && il === ia + 1, nav);
   await pg.click('#bArch');
   await pg.waitForFunction(() => document.querySelectorAll('#ar_body .arch').length > 0, null, { timeout: 15000 }).catch(() => null);
   const ar = await pg.evaluate(() => { const m = document.getElementById('modal'); return { h: (m.querySelector('h2') || {}).textContent, n: m.querySelectorAll('.arch').length, t: m.innerText } });
