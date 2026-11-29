@@ -92,6 +92,20 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await pg.click('button:has-text("✕ بلا تذكير")'); await pg.click('#noteSv'); await sleep(1100);
   const st2 = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')).notes[0] || {};
   ok('⑧ editing shows the same time · «✕ بلا تذكير» removes it', back === when && !st2.rem, { back, when, rem: st2.rem });
+  // 🔌 v3.36.83: المنصة — شارة OKX بصفوف Earn وبمحفظتي · 🔗 الارتباط يختار منصة المحفظة الجديدة
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
+  await pg.evaluate(() => openEarn()); await sleep(1000);
+  const eb = await pg.evaluate(() => [...document.querySelectorAll('.earnc .ernr')].map(r => (r.querySelector('.exb') || {}).textContent || ''));
+  await pg.evaluate(() => openWalletView()); await sleep(900);
+  const wb = await pg.evaluate(() => { const x = document.querySelector('#modal .panel .exb'); return x ? x.textContent.trim() : '' });
+  ok('🔌 every Earn row and the wallet show their exchange (OKX)', eb.length >= 2 && eb.every(t => t.trim() === 'OKX') && wb === 'OKX', { eb, wb });
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
+  await pg.evaluate(() => openWallets()); await sleep(1200);
+  const sel = await pg.evaluate(() => { const s = document.getElementById('nw_ex'); return s ? { v: s.value, o: [...s.options].map(o => o.value), pass: (document.getElementById('nw_pass').closest('.fld') || {}).style.display } : null });
+  const lst = await pg.evaluate(() => [...document.querySelectorAll('#wlist .wline')].map(l => (l.querySelector('.exb') || {}).textContent || ''));
+  ok('🔌 🔗 الارتباط: adding a wallet chooses its exchange (OKX listed · OKX keeps its passphrase field) · each saved wallet shows its exchange',
+     sel && sel.v === 'okx' && sel.o.includes('okx') && sel.pass !== 'none' && lst.length >= 1 && lst.every(t => t.trim() === 'OKX'), { sel, lst });
+  await pg.evaluate(() => { try { closePage && closePage() } catch (e) {} });
   const ph = await ctx.newPage(); ph.on('pageerror', e => errs.push(String(e)));
   await ph.setViewportSize({ width: 390, height: 840 });
   await ph.route('**/*', rt => (/^https?:\/\/127\.0\.0\.1[:/]/.test(rt.request().url()) ? rt.continue() : rt.abort()));
