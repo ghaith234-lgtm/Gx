@@ -447,7 +447,7 @@ try:
     m._PK["d"] = None                                     # إعادة تشغيل اللوحة
     n0 = len(X.posts); cycle(5)
     ok("⑩ after a restart the saved move continues from OKX's answer · no second transfer · trading has it — and, the market still falling, "
-       "this pull took the last 6 hours' 56 too (100 + 56 + 56 = 212: fewer pulls)",
+       "this pull took the last 24 hours' 56 too (100 + 56 + 56 = 212: fewer pulls)",
        not P()["ops"] and abs(X.trade["USDT"] - 212) < 1e-6 and "/api/v5/asset/transfer" not in posts_since(n0), (P()["ops"], X.trade, posts_since(n0)))
 
     # ── 🆕 بوت جديد

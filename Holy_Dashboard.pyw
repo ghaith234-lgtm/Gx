@@ -26405,7 +26405,7 @@ def _pk_wallet(wid, w, cf, now):
             hot = c in urg and now - float(S.get("t_pull") or 0) >= 600
             if fx > 0 and (band or hot):
                 gap = max(tgt - av, urg.get(c, 0.0) * 1.2, (25.0 / px) if (hot and not band) else 0.0)
-                gap += min(_pk_pulled(P, name, c, now), 2 * nd)         # 📉 p163: نزول مستمر ⇒ سحب أكبر (لا سحب كل ساعة)
+                gap += min(_pk_pulled(P, name, c, now, 24 * 3600), 2 * nd)   # 📉 p163/p166: ما احتاجته آخر 24 ساعة ⇒ سحبات أقل
                 amt = min(fx, max(gap, PARK_MIN_USD / px))
                 S["t_pull"] = now
                 if amt * px >= PARK_MIN_USD or (short and amt * px >= 0.5) or hot:
