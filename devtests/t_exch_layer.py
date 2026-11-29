@@ -1,0 +1,138 @@
+# 🔌 v3.36.83 — the exchange layer (the owner 29-11: «فقط جهز الطبقة الي راح تربط كل المنصات والearn خليه يعتمد على api المربوط
+#   بالمحفظة … وياخذ رمز المنصه الحقيقي مال okx يخليه على الكروت اضبط البرنامج كليا حتى على شكل وجبات»). A closed folder, fake keys,
+#   no network · a SECOND, made-up exchange («تست إكس») is registered by this test only, to prove the program really routes by exchange:
+#   ① OKX is the first translator and the default · the list the page reads · an unknown exchange refused
+#   ② every signed request goes to the exchange of its key (a wallet on the test exchange ⇒ its translator · OKX keys ⇒ OKX as before)
+#   ③ a wallet carries its exchange and every bot deployed on it inherits it · the key check asks the wallet's exchange · the messages
+#      name the exchange · a passphrase-less exchange needs two keys
+#   ④ the engines never change: a bot on an exchange without a runner does not start (reason given) · with a runner it starts through it
+#      (the same engine file behind it) · an OKX bot starts as before
+#   python3 devtests/t_exch_layer.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile, time
+
+H = os.path.dirname(os.path.abspath(__file__))
+Q = "-q" in sys.argv
+DASH = os.path.abspath(next((a for a in sys.argv[1:] if not a.startswith("-")), os.path.join(H, "..", "Holy_Dashboard.pyw")))
+res = []
+
+
+def ok(name, cond, det=""):
+    res.append(bool(cond))
+    if not Q or not cond:
+        print(("✅ " if cond else "❌ ") + name + ("" if cond else f" — {str(det)[:900]}"), flush=True)
+
+
+R = tempfile.mkdtemp(prefix="t_exch_")
+try:
+    shutil.copy(DASH, os.path.join(R, "Holy_Dashboard.pyw"))
+    json.dump({"wallets": [{"name": "W-OKX", "api": "OKX-KEY", "sec": "S1", "pass": "P1"}]}, open(os.path.join(R, "monitor_config.json"), "w"))
+    os.chdir(R)
+    ld = importlib.machinery.SourceFileLoader("hd_ex", os.path.join(R, "Holy_Dashboard.pyw"))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("hd_ex", ld))
+    _a = sys.argv; sys.argv = ["x"]; ld.exec_module(m); sys.argv = _a
+    m.tg_send = lambda *a, **k: True
+    m._okx_pub = lambda *a, **k: None
+    OKXC = []
+    m._okx_get_raw = lambda path, *k: OKXC.append(("get", path, k[0])) or {"code": "0", "data": [{"totalEq": "1", "details": []}]}
+    m._okx_post_raw = lambda path, body, *k: OKXC.append(("post", path, k[0])) or {"code": "0", "data": [{}]}
+    m._okx_key_test = lambda k, s, p, need_trade=False: {"ok": True, "code": "", "msg": "", "hosts": {}, "warn": []}
+    TXC = []
+
+    class TestEx(m.ExchangeAdapter):
+        id, name, short, site = "testex", "تست إكس", "TX", "example.invalid"
+        features = {"trade": True, "passphrase": False}
+        runner = None
+
+        def get(self, path, key, sec, pas):
+            TXC.append(("get", path, key))
+            return {"code": "0", "data": [{"totalEq": "2", "details": []}]}
+
+        def post(self, path, payload, key, sec, pas):
+            TXC.append(("post", path, key))
+            return {"code": "0", "data": [{}]}
+
+        def key_test(self, k, s, p, need_trade=False):
+            TXC.append(("key_test", k))
+            return {"ok": k != "BAD", "code": "50113" if k == "BAD" else "", "msg": "مفتاح مرفوض" if k == "BAD" else "", "warn": []}
+
+        def engine_runner(self, b):
+            return TestEx.runner
+
+    TX = m.ex_register(TestEx())
+
+    # ① القائمة والافتراضي
+    L = {e["id"]: e for e in m.ex_list()}
+    ok("① OKX is the first translator and the default · its icon comes from its own site · it supports trading and Earn",
+       m.EX_DEFAULT == "okx" and L["okx"]["name"] == "OKX" and L["okx"]["logo"].startswith("https://www.okx.com/") and L["okx"]["features"].get("earn_move")
+       and m.ex_get("nope").id == "okx" and not m.ex_valid("nope"), L.get("okx"))
+    ok("① the second exchange registered by one line shows in the list the page reads", "testex" in L and L["testex"]["short"] == "TX", list(L))
+
+    # ③ محفظة على المنصة الثانية
+    r = m.wallet_op({"op": "add", "name": "W-TX", "api": "TX-KEY", "sec": "S2", "pass": "", "exchange": "testex"})
+    ok("③ a wallet on the test exchange: two keys are enough (no passphrase there) · its key checked by ITS exchange · the message names it",
+       r.get("ok") and ("key_test", "TX-KEY") in TXC and "تست إكس" in r.get("msg", ""), r)
+    r2 = m.wallet_op({"op": "add", "name": "W-BAD", "api": "BAD", "sec": "S", "pass": "", "exchange": "testex"})
+    ok("③ a key the exchange refuses is not saved — the message names that exchange", not r2.get("ok") and "تست إكس" in r2.get("msg", ""), r2)
+    r3 = m.wallet_op({"op": "add", "name": "W-X", "api": "K", "sec": "S", "pass": "P", "exchange": "mars"})
+    ok("③ an unknown exchange is refused", not r3.get("ok") and "منصة" in r3.get("msg", ""), r3)
+    r4 = m.wallet_op({"op": "add", "name": "W-O2", "api": "OKX2", "sec": "S", "pass": "", "exchange": "okx"})
+    ok("③ OKX still needs the passphrase", not r4.get("ok"), r4)
+    ws = {w["name"]: w for w in m.app_cfg()["wallets"]}
+    ok("③ saved with its exchange · the old wallet (no field) is OKX", ws["W-TX"].get("exchange") == "testex" and m.ex_id_of_wallet(ws["W-OKX"]) == "okx", ws)
+    ok("③ a bot deployed on a wallet inherits its exchange (`wallet_keys`)", m.wallet_keys("W-TX").get("exchange") == "testex"
+       and m.wallet_keys("W-OKX").get("exchange") == "okx", m.wallet_keys("W-TX"))
+    sp = m.settings_payload()
+    ok("③ the page's settings show each wallet's exchange", {w["name"]: w.get("ex") for w in sp["wallets"]} == {"W-OKX": "okx", "W-TX": "testex"}, sp["wallets"])
+
+    # ② التوجيه بالمفتاح
+    OKXC.clear(); TXC.clear()
+    m._okx_get("/api/v5/account/balance", "TX-KEY", "S2", "")
+    m._okx_get("/api/v5/account/balance", "OKX-KEY", "S1", "P1")
+    m._okx_post("/api/v5/trade/order", {"x": 1}, "TX-KEY", "S2", "")
+    m._okx_get("/api/v5/account/balance", "NEVER-SEEN", "s", "p")
+    ok("② each signed request goes to the exchange of its key (test exchange ⇐ its key · OKX ⇐ OKX keys and unknown keys)",
+       TXC == [("get", "/api/v5/account/balance", "TX-KEY"), ("post", "/api/v5/trade/order", "TX-KEY")]
+       and OKXC == [("get", "/api/v5/account/balance", "OKX-KEY"), ("get", "/api/v5/account/balance", "NEVER-SEEN")], (TXC, OKXC))
+    OKXC.clear(); TXC.clear()
+    m.balances_once()
+    ok("② the wallets' balance round asks each wallet's own exchange", any(c[2] == "TX-KEY" for c in TXC) and any(c[2] == "OKX-KEY" for c in OKXC), (TXC, OKXC))
+    unsup = m.ExchangeAdapter().get("/api/v5/account/balance", "k", "s", "p")
+    ok("② an exchange that cannot do something answers so (OKX-shaped refusal, never a crash)", unsup.get("code") == "ex-unsupported", unsup)
+
+    # ④ التشغيل
+    def mkbot(name, ex, keys):
+        d = os.path.join(R, name)
+        os.makedirs(d, exist_ok=True)
+        cfg = {"symbol": "XRP-USDT", "bot_type": "rec_buy", "amount": 10, "every": 1, "unit": "d", "api_key": keys, "secret_key": "s", "passphrase": "",
+               "exchange": ex}
+        json.dump(cfg, open(os.path.join(d, "config_XRP-USDT.json"), "w"))
+        open(os.path.join(d, "rec.py"), "w").write("import time\nprint('ENGINE-RAN', flush=True)\ntime.sleep(6)\n")
+        return {"dir": d, "cfg_path": os.path.join(d, "config_XRP-USDT.json"), "cfg": cfg, "symbol": "XRP-USDT"}
+    m.engine_for = lambda c: ("import time\nprint('ENGINE-RAN', flush=True)\ntime.sleep(6)\n", "rec.py", "1")
+    b1 = mkbot("bot_tx", "testex", "TX-KEY")
+    okk, msg = m._launch_do(b1)
+    ok("④ a bot on an exchange without a runner does not start — the reason names the exchange", not okk and "تست إكس" in msg, msg)
+    TestEx.runner = {"file": "holy_ex.py", "src": "import sys, runpy\nprint('RUNNER', sys.argv[1:], flush=True)\nsys.argv = sys.argv[1:]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n"}
+    okk, msg = m._launch_do(b1)
+    time.sleep(1.0)
+    log = open(os.path.join(b1["dir"], "log_main.txt"), encoding="utf-8", errors="ignore").read()
+    ok("④ with a runner it starts THROUGH it (the runner file written · the same engine file behind it)", okk and os.path.exists(os.path.join(b1["dir"], "holy_ex.py"))
+       and "RUNNER ['rec.py', 'rec.py']" in log and "ENGINE-RAN" in log, (okk, msg, log[-300:]))
+    b2 = mkbot("bot_okx", "okx", "OKX-KEY")
+    okk2, msg2 = m._launch_do(b2)
+    time.sleep(1.0)
+    log2 = open(os.path.join(b2["dir"], "log_main.txt"), encoding="utf-8", errors="ignore").read()
+    ok("④ an OKX bot starts as before (no runner in between)", okk2 and "ENGINE-RAN" in log2 and "RUNNER" not in log2
+       and not os.path.exists(os.path.join(b2["dir"], "holy_ex.py")), (okk2, msg2, log2[-200:]))
+    for b in (b1, b2):
+        try:
+            m.PROCS[b["dir"]].kill()
+        except Exception:
+            pass
+finally:
+    os.chdir(H)
+    shutil.rmtree(R, ignore_errors=True)
+
+n_ok = sum(res)
+print(f"{'✅' if n_ok == len(res) else '❌'} t_exch_layer: {n_ok}/{len(res)}")
+sys.exit(0 if n_ok == len(res) else 1)
