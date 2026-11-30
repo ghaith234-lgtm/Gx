@@ -75,9 +75,22 @@ for f in ("_signals/candles.json", "Holy_Pro.json", "Holy_Forecast.json"):
         shutil.copy(os.path.join(R1, f), os.path.join(R2, f))
 m2 = load(OLD, R2, "hd_old")
 dt2, ch2, st2 = build(m2, "OLD")
-P(f"⏱ the record's build: new {dt1:.0f}s · old {dt2:.0f}s · inside the 1500 s wait: {dt1 < 1500}")
-diff = sorted(k for k in set(ch1) | set(ch2) if (ch1.get(k) or (0,))[0] != (ch2.get(k) or (0,))[0])
-P(f"groups whose champions changed with the fixes: {len(diff)} — " + " · ".join(f"{k} {(ch2.get(k) or (0,))[0]}→{(ch1.get(k) or (0,))[0]}" for k in diff[:20]))
+# ②b the new version again on the same candles (no download this time) — the build alone, like the old one
+os.chdir(R1)
+try:
+    os.remove(m1.GP_FILE)
+except Exception:
+    pass
+m1._GP.update(v=None, mt=None)
+st = m1._sg_st()
+for k in [k for k in st if k.startswith("t_") or k == "gp_try"]:
+    st.pop(k, None)
+m1._sg_save(st)
+dt1b, ch1b, _ = build(m1, "NEW-again")
+P(f"⏱ the first run of the new version = history download + scan + record: {dt1:.0f}s · the record alone on the same candles: new {dt1b:.0f}s · "
+  f"old {dt2:.0f}s · inside sg_tick's 1500 s wait for its worker: {dt1b < 1500}")
+diff = sorted(k for k in set(ch1b) | set(ch2) if (ch1b.get(k) or (0,))[0] != (ch2.get(k) or (0,))[0])
+P(f"groups whose champions changed with the fixes: {len(diff)} — " + " · ".join(f"{k} {(ch2.get(k) or (0,))[0]}→{(ch1b.get(k) or (0,))[0]}" for k in diff[:20]))
 # ③ real candles: look-ahead and start-shift with the NEW code
 os.chdir(R1)
 cdb = m1.load_json(m1.SG_CFILE) or {}
