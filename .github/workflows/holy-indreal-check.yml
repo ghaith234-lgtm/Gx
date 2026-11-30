@@ -1,0 +1,26 @@
+# 🧭 the indicators audit on REAL OKX prices: the dashboard's own code end to end — the 🧩 group record built by its worker (new vs v3.36.87 on
+#    the same candles · it must finish inside sg_tick's 25-minute wait) · look-ahead and start-shift on real candles.
+#    Public market data only — no keys, no orders, nothing sent. Results: lines HOLYIND.
+name: Holy indicators audit on real prices
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/ind_real_check.py', 'ci/RUN_INDREAL', '.github/workflows/holy-indreal-check.yml']
+permissions:
+  contents: read
+jobs:
+  real-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 40
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: the group record and the signals on real OKX prices, new vs v3.36.87 (public data · no keys · no orders · nothing sent)
+        run: |
+          pip install -q requests
+          git show fa4e707:Holy_Dashboard.pyw > /tmp/old_dash.pyw
+          python3 ci/ind_real_check.py Holy_Dashboard.pyw /tmp/old_dash.pyw
