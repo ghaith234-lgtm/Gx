@@ -1,0 +1,29 @@
+# 🗞️ the sources for «important news only»: which answer a program, how fresh, which language, how many stories pass «two trusted sources
+#    or one official» · ETF flows · prediction markets · exchanges' listing notices · XRP's public ledger. Public data only — no keys,
+#    nothing personal, nothing sent. Results: lines HOLYNEWS + the holynews artifact.
+name: Holy news sources check
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/news_check.py', 'ci/RUN_NEWS', '.github/workflows/holy-news-check.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: the news, ETF, prediction-market, listing and XRP-ledger sources (public · no keys · nothing sent)
+        run: |
+          pip install -q requests
+          python3 ci/news_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holynews
+          path: /tmp/holynews.json
+          if-no-files-found: ignore
