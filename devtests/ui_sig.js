@@ -189,6 +189,25 @@ const LAT = /[A-Za-z]{2,}/;
   await pg.evaluate(() => openTicker());
   await sleep(1200);
   ok('⑦ the ticker\'s settings: «🔔 تنبيهات السوق» with its buttons', await pg.evaluate(() => ((document.getElementById('tk_pxa') || {}).textContent || '').includes('🔔 تنبيهات السوق')), '');
+  // 📈 v3.36.87: اتجاه حركة الشريطين
+  const dOpt = await pg.evaluate(() => { const s = document.getElementById('tk_dir'); return s ? { v: s.value, o: [...s.options].map(o => o.text) } : null });
+  ok(`⑦ the ticker's settings: «↔️ اتجاه الحركة» ${JSON.stringify(dOpt && dOpt.o)} — toward the left by default`,
+     dOpt && dOpt.v === 'left' && dOpt.o.join('|') === '⬅️ نحو اليسار|➡️ نحو اليمين', dOpt);
+  const drift = async () => pg.evaluate(async () => {
+    const one = async T => { if (!T) return null; const h = T.half() || 1, c0 = T.cur(); await new Promise(r => setTimeout(r, 900)); let d = T.cur() - c0;
+      if (d < -h / 2) d += h; if (d > h / 2) d -= h; return { d: +d.toFixed(1), dir: T.dir } };
+    return { p: await one(TAPES.p), i: await one(TAPES.i), srv: ((DATA || {}).ticker || {}).dir } });
+  await pg.evaluate(() => { document.getElementById('tk_dir').value = 'right' }); await pg.evaluate(() => tkSave()); await sleep(2500);
+  const dR = await drift();
+  ok(`⑦ «➡️ نحو اليمين» saved (the server says «${dR.srv}») ⇒ both strips move to the right (prices ${JSON.stringify(dR.p)} · indicators ${JSON.stringify(dR.i)})`,
+     dR.srv === 'right' && dR.p && dR.p.dir === -1 && dR.p.d > 0 && (!dR.i || (dR.i.dir === -1 && dR.i.d > 0)), dR);
+  await pg.evaluate(() => openTicker()); await sleep(1000);
+  const back = await pg.evaluate(() => (document.getElementById('tk_dir') || {}).value);
+  await pg.evaluate(() => { document.getElementById('tk_dir').value = 'left' }); await pg.evaluate(() => tkSave()); await sleep(2500);
+  const dL = await drift();
+  ok(`⑦ the settings open on «${back}» · «⬅️ نحو اليسار» again ⇒ both move to the left as before (prices ${JSON.stringify(dL.p)} · indicators ${JSON.stringify(dL.i)})`,
+     back === 'right' && dL.srv === 'left' && dL.p && dL.p.dir === 1 && dL.p.d < 0 && (!dL.i || (dL.i.dir === 1 && dL.i.d < 0)), dL);
+  await pg.evaluate(() => openTicker()); await sleep(800);
   await pg.evaluate(() => { hideModal(); HGO = 'sig'; holyGoNow() });
   await sleep(600);
   ok('⑦ a notification tap («sig») opens 📈 the market on your coins', (await H2()) === '📈 السوق — الآن والمتوقع' && await pg.evaluate(() => SGTAB === 'coins'), '');

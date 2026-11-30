@@ -123,7 +123,8 @@ while time.time() - t0 < 30 and not any("طاح" in t for t in said("XRP-USDT"))
     time.sleep(0.3)
 time.sleep(1.0)
 ok(f"③ the watchdog relaunched both (at start and after a fall) · the real one told ({len(said('XRP-USDT'))}) · the demo silent ({len(said('SOL-USDT'))})",
-   any("عند الإقلاع" in t for t in said("XRP-USDT")) and any("طاح" in t for t in said("XRP-USDT")) and not said("SOL-USDT"), SENT[:6])
+   any("البوتات بعد التشغيل" in t and "أعاد الحارس إطلاق" in t for t in said("XRP-USDT")) and any("طاح" in t for t in said("XRP-USDT"))
+   and not said("SOL-USDT"), SENT[:6])           # 🖥️ v3.36.87: عند الإقلاع إشعار واحد بالبوتات (بلا الديمو)
 ok("… «🏁 آخر دورة انتهت»: the real DCA told · the demo DCA silent (both stopped all the same)",
    any("آخر دورة" in t for t in said("DOT-USDT")) and not said("ADA-USDT")
    and not bot("demo_ada_cccccc")["cfg"].get("auto_restart") and not bot("dot_dddddd")["cfg"].get("auto_restart"), SENT)

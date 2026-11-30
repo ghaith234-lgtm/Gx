@@ -7104,7 +7104,7 @@ def _feed_number(reg):
         for it, k in reg:
             v = K.get(k)
             if v is None:
-                if R["init"]:
+                if R["init"] and (not boot_quiet() or k.startswith("dash|")):   # 🖥️ v3.36.87: أسطر البوتات أول دقائق التشغيل = نقطة البداية (إشعارات اللوحة نفسها تبقى جديدة)
                     R["seq"] += 1
                     v = [R["seq"], now]
                 else:
@@ -8430,17 +8430,39 @@ def _dca_finish_scan():
         log_event(f"🏁 [{b['symbol']}] انتهت آخر دورة — توقف البوت · الإجمالي {tot} {_u} · {cyc} دورة")
 
 
-def watchdog_loop():
-    time.sleep(3)
-    # عند الإقلاع: شغّل كل بوت معلَّم auto_restart (إقلاع مع ويندوز = اللوحة تقلع والبوتات وراها)
+def _wd_boot_pass(pause=0.6):
+    """🤖 عند الإقلاع: شغّل كل بوت معلَّم auto_restart (إقلاع مع ويندوز = اللوحة تقلع والبوتات وراها) ·
+    🖥️ v3.36.87: ثم إشعار **واحد** بالبوتات العاملة (بدل إشعار لكل بوت) · ثم دقيقتان من صمت إشعارات التداول"""
+    re_ = []
     for b in bot_dirs().values():
         if b["cfg"].get("auto_restart") and WATCHDOG["on"]:
             sp, _, _ = paths_of(b)
             if not is_alive(b["dir"], sp)[0]:
                 ok, _ = launch(b)
-                if ok:
-                    _tg_b(b, f"🤖 *الحارس* — أعاد إطلاق `{b['symbol']}` عند الإقلاع")
-            time.sleep(0.6)
+                if ok and not b["cfg"].get("is_demo"):
+                    re_.append(b["dir"])
+            time.sleep(pause)
+    real = [b for b in bot_dirs().values() if not b["cfg"].get("is_demo")]
+    run, off = [], []
+    for b in real:
+        try:
+            on = b["dir"] in re_ or bool(is_alive(b["dir"], paths_of(b)[0])[0])     # أُطلق الآن بنجاح ⇒ يعمل
+        except Exception:
+            on = b["dir"] in re_
+        lb = f"{(_BOT_KINDS.get(str(b['cfg'].get('bot_type') or 'grid')) or {}).get('ico', '🤖')} {b['symbol']}"
+        (run if on else off).append(lb)
+    if real:
+        tg_send(f"🤖 *البوتات بعد التشغيل* — تعمل `{len(run)}` من `{len(real)}`\n"
+                + (" · ".join(run[:40]) + (f" · و{len(run) - 40} غيرها" if len(run) > 40 else "") if run else "لا بوت يعمل")
+                + (f"\n🔄 أعاد الحارس إطلاق `{len(re_)}` منها" if re_ else "")
+                + (f"\n⏸️ متوقفة: " + " · ".join(off[:20]) + (f" · و{len(off) - 20} غيرها" if len(off) > 20 else "") if off else ""))
+    _BOOT["quiet"] = min(_BOOT["quiet"], time.time() + BOOT_QUIET_S)
+    return run, off, re_
+
+
+def watchdog_loop():
+    time.sleep(3)
+    _safe(_wd_boot_pass, default=None)
     while True:
         try:
             _safe(_dca_finish_scan, default=None)       # 🏁 v3.22.1 (ح٤): «آخر دورة» خلصت ⇒ إيقاف + تبليغ
@@ -15637,7 +15659,8 @@ def ticker_cfg():
         if v not in coins:
             coins.append(v)
     return {"on": bool(c.get("ticker_on", True)), "coins": coins[:20],
-            "speed": max(20, min(180, int(c.get("ticker_speed") or 45)))}
+            "speed": max(20, min(180, int(c.get("ticker_speed") or 45))),
+            "dir": "right" if c.get("ticker_dir") == "right" else "left"}      # 📈 v3.36.87: اتجاه الحركة
 
 
 def ticker_fetch():
@@ -15674,7 +15697,7 @@ def ticker_fetch():
 
 def ticker_view():
     c = ticker_cfg()
-    return {"on": c["on"], "coins": c["coins"], "speed": c["speed"], "rows": TICKER["rows"],
+    return {"on": c["on"], "coins": c["coins"], "speed": c["speed"], "dir": c["dir"], "rows": TICKER["rows"],
             "err": TICKER["err"], "age": round(time.time() - (TICKER["ts"] or 0), 1)}
 
 
@@ -23076,8 +23099,17 @@ def health_alert_tick():
 HEARTBEAT = os.path.join(ROOT, "Holy_Heartbeat.json")
 _HB = {"last": 0.0}
 
+_BOOT = {"t0": time.time(), "quiet": time.time() + 600.0}   # 🖥️ v3.36.87: صمت إشعارات التداول حتى دقيقتين بعد جولة الحارس الأولى (حد أقصى 10 دقائق)
+BOOT_QUIET_S = 120.0
+
+
+def boot_quiet():
+    """🖥️ v3.36.87: أول دقائق التشغيل — إشعارات التداول (ما تلحقه البوتات بعد الإقلاع) تُعلَّم مقروءة بلا إرسال"""
+    return time.time() < _BOOT["quiet"]
+
+
 def _hb_write():
-    try: save_json_atomic(HEARTBEAT, {"t": time.time(), "pid": os.getpid()})
+    try: save_json_atomic(HEARTBEAT, {"t": time.time(), "pid": os.getpid(), "v": APP_VERSION})
     except Exception: pass
 
 def boot_notice():
@@ -23089,21 +23121,26 @@ def boot_notice():
 
 
 def _boot_notice_inner():
+    """🖥️ v3.36.87: إشعار واحد عند كل تشغيل للوحة — رقم إصدارها (وما تحدّثت منه) ومدة التوقف إن طالت"""
     prev = load_json(HEARTBEAT) or {}
     last = float(prev.get("t") or 0)
+    pv = str(prev.get("v") or "")
     _hb_write()
+    L = [f"🖥️ *اللوحة تعمل* — الإصدار `v{APP_VERSION}`"]
     if last <= 0:
-        tg_send("🚀 *[اللوحة تعمل]*\nبدأت لأول مرة على هذا الجهاز.")
-        return
-    gap = time.time() - last
-    if gap < 180:
-        return                       # إعادة تشغيل عادية — لا داعي للإزعاج
-    mins = gap / 60.0
-    dur = (f"{mins:.0f} دقيقة" if mins < 90 else
-           f"{mins/60:.1f} ساعة" if mins < 1440 else f"{mins/1440:.1f} يوم")
-    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(last))
-    tg_send(f"⚡ *[عادت اللوحة]*\nكانت متوقفة `{dur}`\n"
-            f"آخر نبضة: `{when}`\nسيعيد الحارس إطلاق البوتات تلقائياً.")
+        L.append("أول تشغيل على هذا الجهاز")
+    elif pv and pv != APP_VERSION:
+        L.append(f"🆕 تحدّثت من `v{pv}`")
+    elif pv:
+        L.append("إعادة تشغيل بالإصدار نفسه")
+    gap = time.time() - last if last > 0 else 0
+    if gap >= 180:
+        mins = gap / 60.0
+        dur = (f"{mins:.0f} دقيقة" if mins < 90 else
+               f"{mins/60:.1f} ساعة" if mins < 1440 else f"{mins/1440:.1f} يوم")
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(last))
+        L.append(f"⏸️ كانت متوقفة `{dur}` (آخر نبضة `{when}`)")
+    tg_send("\n".join(L))
 
 def _graceful_bye(signum=None, frame=None):
     """🔌 عند إطفاء السيرفر/اللوحة: تنبيه قبل الخروج"""
@@ -23111,8 +23148,8 @@ def _graceful_bye(signum=None, frame=None):
     _HB["bye"] = True
     try:
         alive = sum(1 for b in bot_dirs().values() if is_alive(b["dir"], paths_of(b)[0])[0])
-        tg_send(f"🔌 *[اللوحة تنطفئ]*\nكان يعمل `{alive}` بوت.\n"
-                f"سبب الإشارة: `{signum}`\nراح أنبّهك لما ترجع.")
+        tg_send(f"🔌 *اللوحة تتوقف* — كان يعمل `{alive}` بوت · الإشارة `{signum}`\n"
+                "حين تعود تصلك رسالة برقم إصدارها ثم رسالة بالبوتات العاملة")          # 🖥️ v3.36.87: بالفصحى
     except Exception:
         pass
     try: _hb_write()
@@ -27563,6 +27600,7 @@ _TG_CTX = _tls_ctx()                     # 🔒 v3.36.55: يتحقّق من ال
 
 TG_DIAG = {"last": "لم يُرسل شيء بعد"}
 _TG_DEMO = threading.local()
+_TG_QUIET = threading.local()          # 🖥️ v3.36.87: حلقة الإشعارات أول دقائق التشغيل ⇒ تُعلَّم مقروءة بلا إرسال
 
 
 class _demo_quiet:
@@ -27591,6 +27629,8 @@ def _tg_b(b, text, **k):
 
 def tg_send(text, force=False, plain=False, nolog=False):
     if getattr(_TG_DEMO, "on", False):                 # 🧪 v3.36.59: فعل يخص بوت ديمو ⇒ ولا إشعار (ولا حتى «إجباري»)
+        return False
+    if getattr(_TG_QUIET, "on", False):                # 🖥️ v3.36.87: تداولات ما بعد الإقلاع — مقروءة بلا إرسال
         return False
     if TG_MUTED["v"] and not force:
         TG_DIAG["last"] = "🔕 الإشعارات مكتومة (زر 🔔)"
@@ -28639,6 +28679,7 @@ def _dash_event(sym, text):
 
 def notifier_loop():
     while True:
+        _TG_QUIET.on = boot_quiet()                       # 🖥️ v3.36.87: أول دقيقتين بعد الإقلاع — آخر التداولات لا تُرسل
         try:
             _FATE_USD.clear()
             _safe(_tg_fate_events, default=None)            # 🔓 مصير الأوامر المعلّقة بعد إيقاف إعادة الاستثمار
@@ -29313,6 +29354,12 @@ def notes_do(data):
             cur["pin"] = not cur.get("pin")
             save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
             return {"ok": True, "msg": "📌 ثُبّتت في الأعلى" if cur["pin"] else "أُلغي التثبيت"}
+        if act == "px_off":                               # 🔕 v3.36.87: إيقاف تكرار تذكير السعر
+            if not cur.get("px"):
+                return {"ok": False, "msg": "لا تذكير سعر في هذه الملاحظة"}
+            cur["px_off"] = round(time.time(), 3)
+            save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
+            return {"ok": True, "msg": "🔕 أُوقف تذكير السعر لهذه الملاحظة"}
         if act == "del":
             L = [n for n in L if n.get("id") != nid]
             save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
@@ -29360,7 +29407,8 @@ def notes_do(data):
             cur.pop("px_done", None)
         else:
             if (_px0.get("sym"), float(_px0.get("p") or 0), _px0.get("dir")) != (px["sym"], px["p"], px["dir"]):
-                cur.pop("px_done", None)                      # 💲 سعر جديد ⇒ يذكّر من جديد
+                for _k in ("px_done", "px_last", "px_off"):
+                    cur.pop(_k, None)                         # 💲 سعر جديد ⇒ يذكّر من جديد
                 cur["px"] = px
             else:
                 px = cur["px"]
@@ -29430,6 +29478,7 @@ def notes_remind_tick(now=None):
 
 _NOTE_PX_RX = re.compile(r"^[A-Z0-9]{1,15}-(?:USDT|USDC)$")
 NOTE_PX_MAX = 30                       # 💲 عملات بالجولة على الأكثر
+NOTE_PX_REPEAT = 3600.0                # 💲 v3.36.87: بعد الوصول يتكرر كل ساعة حتى «🔕 أوقف تذكير السعر»
 
 
 def _note_px_parse(data):
@@ -29461,7 +29510,8 @@ def notes_px_tick(now=None):
     السعر: أسعار اللوحة أولاً ثم الرابط العام (بلا مفاتيح) · السجل: سطر عام بلا عنوان ولا نص"""
     now = time.time() if now is None else now
     with _NOTES_LOCK:
-        want = sorted({str((n.get("px") or {}).get("sym") or "") for n in notes_load() if n.get("px") and not n.get("px_done")} - {""})[:NOTE_PX_MAX]
+        want = sorted({str((n.get("px") or {}).get("sym") or "") for n in notes_load() if n.get("px") and not n.get("px_off")
+                       and (not n.get("px_done") or now - float(n.get("px_last") or n.get("px_done") or 0) >= NOTE_PX_REPEAT)} - {""})[:NOTE_PX_MAX]
     if not want:
         return 0
     px = {}
@@ -29476,7 +29526,15 @@ def notes_px_tick(now=None):
         for n in L:
             P = n.get("px") or {}
             s = P.get("sym")
-            if not P or n.get("px_done") or s not in px:
+            if not P or n.get("px_off"):
+                continue
+            if n.get("px_done"):                               # 🔁 وصل قبل ⇒ تكرار كل ساعة حتى «🔕 أوقف»
+                if now - float(n.get("px_last") or n.get("px_done") or 0) >= NOTE_PX_REPEAT:
+                    n["px_last"] = round(now, 3)
+                    ch = True
+                    hit.append((str(n.get("title") or "").strip(), s, px.get(s), P.get("op") or ">=", float(P.get("p") or 0), True))
+                continue
+            if s not in px:
                 continue
             cur, tgt = px[s], float(P.get("p") or 0)
             if not P.get("op"):                                # الاتجاه من أول سعر معروف
@@ -29484,14 +29542,18 @@ def notes_px_tick(now=None):
                 ch = True
                 continue
             if (P["op"] == ">=" and cur >= tgt) or (P["op"] == "<=" and cur <= tgt):
-                n["px_done"] = round(now, 3)
+                n["px_done"] = n["px_last"] = round(now, 3)
                 ch = True
-                hit.append((str(n.get("title") or "").strip(), s, cur, P["op"], tgt))
+                hit.append((str(n.get("title") or "").strip(), s, cur, P["op"], tgt, False))
         if ch:
             save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
-    for ti, s, cur, op, tgt in hit:
-        msg = (f"💲 تذكير بالسعر: {ti[:80] or 'ملاحظة بلا عنوان'}\n{s} وصل {_okx_num(cur)} ({'≥' if op == '>=' else '≤'} {_okx_num(tgt)})"
-               "\nافتحها من 📝 الملاحظات")
+    for ti, s, cur, op, tgt, again in hit:
+        if again:
+            msg = (f"💲 تذكير بالسعر (يتكرر كل ساعة): {ti[:80] or 'ملاحظة بلا عنوان'}\n{s} وصل {'≥' if op == '>=' else '≤'} {_okx_num(tgt)}"
+                   + (f" · الآن {_okx_num(cur)}" if cur else "") + "\n🔕 أوقفه من 📝 الملاحظات")
+        else:
+            msg = (f"💲 تذكير بالسعر: {ti[:80] or 'ملاحظة بلا عنوان'}\n{s} وصل {_okx_num(cur)} ({'≥' if op == '>=' else '≤'} {_okx_num(tgt)})"
+                   "\n🔁 يتكرر كل ساعة حتى توقفه من 📝 الملاحظات")
         DASH_EVENTS.insert(0, {"sym": s, "base": s.split("-")[0], "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "msg": msg})
         del DASH_EVENTS[40:]
         try:
@@ -30243,6 +30305,7 @@ class Handler(_AuthMixin, BaseHTTPRequestHandler):
                 _c["ticker_on"] = bool(v.get("on", True))
                 _c["ticker_coins"] = [str(x).upper().strip() for x in (v.get("value_coins") or v.get("coins") or [])][:20]
                 _c["ticker_speed"] = max(20, min(180, int(v.get("speed") or 45)))
+                _c["ticker_dir"] = "right" if v.get("dir") == "right" else "left"      # 📈 v3.36.87
                 if v.get("indic") is not None:
                     _c["indic_on"] = bool(v.get("indic"))
                 save_app_cfg(_c)
@@ -35405,7 +35468,7 @@ function tapeSync(d){
     Object.entries(LIVE.last).forEach(([k,v])=>{if(Date.now()-v.ts<20000)livePx(k,v.px,v.chg)});
   }
   if(!TAPES.p)TAPES.p=new Tape($('#tape .tapewrap')||el,inn);     // 🔮 v3.29.0: الزر بأول الشريط ⇒ السحب على الأسعار بس
-  TAPES.p.setLoop(Math.max(20,+T.speed||45));
+  TAPES.p.setLoop(Math.max(20,+T.speed||45));TAPES.p.setDir(T.dir==='right'?-1:1);
   liveWS(wsCoins(coins));                           // ⚡ لحظي من المنصة مباشرة (الشريط + البوتات)
   for(const r of rows){
     const _lv=LIVE.last[r.sym]; if(_lv&&Date.now()-_lv.ts<20000)continue;   // اللحظي أحدث من السيرفر
@@ -35863,6 +35926,9 @@ function openTicker(){
     <div style="margin-top:12px;font-size:12px;display:flex;align-items:center;gap:8px">
       🏃 سرعة الحركة: <input id="tk_sp" type="range" min="20" max="120" step="5" value="${+T.speed||45}"
         oninput="$('#tk_spv').textContent=this.value+'s'" style="flex:1"> <b id="tk_spv">${+T.speed||45}s</b></div>
+    <div style="margin-top:10px;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">↔️ اتجاه الحركة (الشريطان):
+      <select id="tk_dir" style="font:inherit"><option value="left"${T.dir!=='right'?' selected':''}>⬅️ نحو اليسار</option>
+      <option value="right"${T.dir==='right'?' selected':''}>➡️ نحو اليمين</option></select></div>
     <div id="tk_pxa"></div>
     ${T.err?`<div style="color:var(--amber);font-size:11.5px;margin-top:8px">⚠️ ${gEsc(T.err)}</div>`:''}
     <p style="color:var(--mut2);font-size:11px;margin-top:10px;line-height:1.7">العملة بلا زوج تُكمَّل تلقائياً بـUSDT · الحد 20 عملة · الأسعار قراءة عامة من المنصة بلا مفاتيح.</p>
@@ -35881,7 +35947,7 @@ function tkDel(i){TKC.splice(i,1);tkChips()}
 function tkToggle(){const b=$('#tk_on'); const off=b.dataset.off==='1';
   b.dataset.off=off?'0':'1'; b.className=off?'on':''; b.textContent=off?'✅ يعمل':'⏸️ متوقف'}
 async function tkSave(){const b=$('#tk_on');
-  const v={on:b.dataset.off!=='1',coins:TKC,speed:+(($('#tk_sp')||{}).value||45),
+  const v={on:b.dataset.off!=='1',coins:TKC,speed:+(($('#tk_sp')||{}).value||45),dir:(($('#tk_dir')||{}).value||'left'),
     indic:((($('#tk_ind')||{}).dataset)||{}).off!=='1'};
   try{const r=await api('/api/control',{action:'ticker_set',value:v});toast(r&&r.msg?r.msg:'تم',!!(r&&r.ok))}
   catch(e){toast('تعذر الاتصال',false)}
@@ -35918,7 +35984,7 @@ function indicSync(d){
   }
   if(!TAPES.i)TAPES.i=new Tape($('#tape2 .tapewrap')||el,inn);
   indBtnSync(d);
-  TAPES.i.setLoop(Math.max(30,(+((DATA||{}).ticker||{}).speed||45)*1.4));
+  TAPES.i.setLoop(Math.max(30,(+((DATA||{}).ticker||{}).speed||45)*1.4));TAPES.i.setDir((((DATA||{}).ticker||{}).dir)==='right'?-1:1);
   const CS=I.cs||{},TR={up:['📈 صاعد','var(--green)'],down:['📉 هابط','var(--red)'],flat:['➖ عرضي','var(--mut)']};   // 🎞️ v3.36.27
   for(const r of rows){
     const sel=(window.CSS&&CSS.escape)?CSS.escape(r.sym):r.sym,c=CS[r.sym];
@@ -35972,15 +36038,18 @@ class Tape{
     if(window.ResizeObserver){this.ro=new ResizeObserver(()=>this.measure());this.ro.observe(inner)}else setInterval(()=>this.measure(),2000);
     this.kick();
   }
-  target(){return (this.hover||this.covered||document.documentElement.classList.contains('lite'))?0:-this.auto}
+  target(){return (this.hover||this.covered||document.documentElement.classList.contains('lite'))?0:-this.auto*(this.dir||1)}
+  setDir(d){d=d<0?-1:1;if(this.dir===d)return;this.dir=d;if(this.anim)this.halt();this.kick()}   // 📈 v3.36.87: 1 نحو اليسار · −1 نحو اليمين
   gpu(){return typeof this.i.animate==='function'&&(FPSCAP||(FPSCAP=uiFps()))>=120}
-  kick(){ if(this.anim){ if(this.gpu()&&this.target()===-this.as&&this.ah===this.hw)return; this.halt() }
+  kick(){ if(this.anim){ if(this.gpu()&&this.target()===-this.as*(this.dir||1)&&this.ah===this.hw)return; this.halt() }
     if(!this.raf){this.last=performance.now();this.raf=requestAnimationFrame(this.loop)} }
-  cur(){const a=this.anim; if(!a)return this.x; return -((((a.currentTime||0)/1000)*this.as)%(this.ah||1))}
-  halt(){ if(!this.anim)return; this.x=this.cur(); this.wrapX(); this.v=-this.as; this.anim.cancel(); this.anim=null; this._t=null; this.apply() }
-  glide(){ const h=this.hw; if(h<=0||!this.auto)return; this.as=this.auto; this.ah=h;
-    this.anim=this.i.animate([{transform:'translate3d(0px,0,0)'},{transform:`translate3d(${(-h).toFixed(1)}px,0,0)`}],{duration:h/this.as*1000,iterations:Infinity,easing:'linear'});
-    this.anim.currentTime=(-this.x/this.as)*1000 }
+  cur(){const a=this.anim; if(!a)return this.x; const p=(((a.currentTime||0)/1000)*this.as)%(this.ah||1);
+    return (this.dir||1)<0?-(this.ah||1)+p:-p}
+  halt(){ if(!this.anim)return; this.x=this.cur(); this.wrapX(); this.v=-this.as*(this.dir||1); this.anim.cancel(); this.anim=null; this._t=null; this.apply() }
+  glide(){ const h=this.hw; if(h<=0||!this.auto)return; this.as=this.auto; this.ah=h; const r=(this.dir||1)<0;
+    const a0=r?`translate3d(${(-h).toFixed(1)}px,0,0)`:'translate3d(0px,0,0)',a1=r?'translate3d(0px,0,0)':`translate3d(${(-h).toFixed(1)}px,0,0)`;
+    this.anim=this.i.animate([{transform:a0},{transform:a1}],{duration:h/this.as*1000,iterations:Infinity,easing:'linear'});
+    this.anim.currentTime=(r?(this.x+h):-this.x)/this.as*1000 }
   cover(c){ if(this.covered===c)return; this.covered=c;
     if(this.anim){ c?this.anim.pause():this.anim.play() } else this.kick() }
   measure(){const hw=(this.i.scrollWidth||0)/2; if(hw===this.hw)return; this.hw=hw; if(this.sec&&this.hw>0)this.auto=this.hw/this.sec; if(this.anim)this.kick()}
@@ -36112,7 +36181,8 @@ function noteCard(n){const im=n.imgs||[];
   return `<div class="note${n.pin?' pinned':''}" data-id="${n.id}">
    <div class="noteh"><b class="notet">${n.pin?'📌 ':''}${gEsc(n.title||'بلا عنوان')}</b><span class="notew">${noteWhen(n.t_edit||n.t)}</span></div>
    ${+n.rem>0?`<div class="noterem${n.rem_done?' done':''}">${n.rem_done?'✅ ذُكّرت':'⏰ تذكير'} ${noteWhen(n.rem)}</div>`:''}
-   ${n.px?`<div class="noterem${n.px_done?' done':''}">${n.px_done?'✅ ذُكّرت بالسعر':'💲 تذكير بالسعر'} <span dir="ltr">${gEsc(n.px.sym)} ${n.px.op==='<='?'≤':n.px.op==='>='?'≥':'='} ${stN(n.px.p)}</span></div>`:''}
+   ${n.px?`<div class="noterem${n.px_off?' done':''}">${n.px_off?'🔕 أُوقف تذكير السعر':n.px_done?'🔁 وصل السعر — يذكّرك كل ساعة':'💲 تذكير بالسعر'} <span dir="ltr">${gEsc(n.px.sym)} ${n.px.op==='<='?'≤':n.px.op==='>='?'≥':'='} ${stN(n.px.p)}</span>
+     ${n.px_done&&!n.px_off?`<button class="ernbtn" onclick="notePxOff('${n.id}')">🔕 أوقف تذكير السعر</button>`:''}</div>`:''}
    ${n.text?`<div class="notex">${gEsc(n.text)}</div>`:''}
    ${im.length?`<div class="noteims">${im.map(x=>`<img src="/note_img/${x}" loading="lazy" alt="" onclick="noteImg('${x}')">`).join('')}</div>`:''}
    <div class="notebt"><button onclick="noteEdit('${n.id}')">✏️ تعديل</button><button onclick="notePin('${n.id}')">${n.pin?'إلغاء التثبيت':'📌 تثبيت'}</button>
@@ -36141,12 +36211,13 @@ function noteEdit(id){const n=id?_NOTES.find(x=>x.id===id):null;
     <button type="button" onclick="const i=$('#noteRem');if(i)i.value=''">✕ بلا تذكير</button></div>
     <span class="sthelp" style="margin:4px 0 0">في الموعد: إشعار بعنوان الملاحظة فقط — مرة واحدة</span></div>
    <div class="fld" style="grid-column:1/-1"><label>💲 ذكّرني عند سعر (اختياري)</label><div class="notetop" style="margin:0;flex-wrap:wrap">
-    <input id="notePxS" class="noteq" dir="ltr" placeholder="XRP" maxlength="24" style="max-width:130px" value="${gEsc(n&&n.px&&!n.px_done?String(n.px.sym).replace(/-USDT$/,''):'')}">
-    <select id="notePxD" style="font:inherit"><option value="auto">حين يصل إليه</option><option value="up"${n&&n.px&&!n.px_done&&n.px.dir==='up'?' selected':''}>إذا صعد إليه أو أعلى</option>
-     <option value="down"${n&&n.px&&!n.px_done&&n.px.dir==='down'?' selected':''}>إذا نزل إليه أو أقل</option></select>
-    <input id="notePxP" class="noteq" dir="ltr" type="number" step="any" min="0" placeholder="السعر" style="max-width:150px" value="${n&&n.px&&!n.px_done?stN(n.px.p):''}">
+    <input id="notePxS" class="noteq" dir="ltr" placeholder="XRP" maxlength="24" style="max-width:130px" value="${gEsc(n&&n.px&&!n.px_off?String(n.px.sym).replace(/-USDT$/,''):'')}">
+    <select id="notePxD" style="font:inherit"><option value="auto">حين يصل إليه</option><option value="up"${n&&n.px&&!n.px_off&&n.px.dir==='up'?' selected':''}>إذا صعد إليه أو أعلى</option>
+     <option value="down"${n&&n.px&&!n.px_off&&n.px.dir==='down'?' selected':''}>إذا نزل إليه أو أقل</option></select>
+    <input id="notePxP" class="noteq" dir="ltr" type="number" step="any" min="0" placeholder="السعر" style="max-width:150px" value="${n&&n.px&&!n.px_off?stN(n.px.p):''}">
     <button type="button" onclick="['notePxS','notePxP'].forEach(k=>{const i=$('#'+k);if(i)i.value=''})">✕ بلا تذكير سعر</button></div>
-    <span class="sthelp" style="margin:4px 0 0">حين يصل سعر العملة إليه: إشعار بعنوان الملاحظة وسعر العملة فقط — مرة واحدة · «حين يصل إليه» يعرف الاتجاه من السعر الآن</span></div></div>
+    <span class="sthelp" style="margin:4px 0 0">حين يصل سعر العملة إليه: إشعار بعنوان الملاحظة وسعر العملة فقط — ثم يتكرر كل ساعة حتى تضغط «🔕 أوقف تذكير السعر» على الملاحظة ·
+     «حين يصل إليه» يعرف الاتجاه من السعر الآن</span></div></div>
    <div class="noteims" id="noteIms"></div>
    <div class="notetop"><button type="button" onclick="notePick()">🖼 أضف صوراً</button><span class="sthelp" style="margin:0">تُصغَّر الصورة قبل الحفظ · حتى 20 صورة</span></div>
    <input type="file" id="noteIn" accept="image/*" multiple hidden onchange="noteAdd(this)">
@@ -36171,6 +36242,7 @@ async function noteSave(){if(!_NED)return;const b=$('#noteSv');if(b)b.disabled=t
      rem:(()=>{const v=($('#noteRem')||{}).value;const t=v?new Date(v).getTime():0;return isFinite(t)?t:0})(),
      px_sym:(($('#notePxS')||{}).value||'').trim(),px_p:(($('#notePxP')||{}).value||'').trim(),px_dir:($('#notePxD')||{}).value||'auto'});
    toast(r.msg,r.ok);if(r.ok){_NED=null;openNotes()}}catch(e){toast('تعذّر الحفظ',false)}finally{const g=$('#noteSv');if(g)g.disabled=false}}
+async function notePxOff(id){try{const r=await api('/api/notes',{act:'px_off',id});toast(r.msg,r.ok)}catch(e){}openNotes()}
 async function notePin(id){try{const r=await api('/api/notes',{act:'pin',id});toast(r.msg,r.ok)}catch(e){}openNotes()}
 function noteDelAsk(id){const n=_NOTES.find(x=>x.id===id);if(!n)return;
   showModal(`<h2>🗑 حذف الملاحظة</h2><p>«${gEsc(n.title||'بلا عنوان')}» — تُحذف مع صورها نهائياً.</p>

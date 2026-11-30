@@ -113,6 +113,17 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   ok(`⑧ «💲 ذكّرني عند سعر» in the editor (coin · «حين يصل إليه» / up / down · price) · saved (XRP 2.5 while XRP is 2 ⇒ up to it) · the card shows «${chip2}»`,
      pxF.s && pxF.p && pxF.d.length === 3 && pxF.d[0] === 'حين يصل إليه' && st3.px && st3.px.sym === 'XRP-USDT' && st3.px.op === '>=' && st3.px.p === 2.5
      && /💲 تذكير بالسعر/.test(chip2) && /XRP-USDT ≥ 2\.5/.test(chip2), { pxF, chip2, px: st3.px });
+  // 🔁 v3.36.87: وصل السعر ⇒ يذكّر كل ساعة حتى «🔕 أوقف تذكير السعر»
+  { const J = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')); J.notes[0].px_done = J.notes[0].px_last = Date.now() / 1000;
+    fs.writeFileSync(path.join(DIR, 'Holy_Notes.json'), JSON.stringify(J)) }
+  await pg.evaluate(() => openNotes()); await sleep(1100);
+  const chip3 = await pg.evaluate(() => [...document.querySelectorAll('#noteList .note .noterem')].map(x => x.innerText).join(' | '));
+  await pg.click('#noteList .note button:has-text("🔕 أوقف تذكير السعر")'); await sleep(1100);
+  const chip4 = await pg.evaluate(() => [...document.querySelectorAll('#noteList .note .noterem')].map(x => x.innerText).join(' | '));
+  const st4 = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')).notes[0] || {};
+  ok(`⑧ 🔁 reached ⇒ the card says «${chip3}» with «🔕 أوقف تذكير السعر» · pressing it stops it (saved) ⇒ «${chip4}» · no button`,
+     /🔁 وصل السعر — يذكّرك كل ساعة/.test(chip3) && /🔕 أوقف تذكير السعر/.test(chip3) && st4.px_off > 0 && /🔕 أُوقف تذكير السعر/.test(chip4)
+     && !(await pg.$('#noteList .note button:has-text("🔕 أوقف تذكير السعر")')), { chip3, chip4, off: st4.px_off });
   // 🗺️ v3.36.85: Earn كأنه بوت في الخريطة
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => ctModal()); await sleep(1500);
