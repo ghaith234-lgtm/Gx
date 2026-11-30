@@ -73,6 +73,12 @@ try:
     m.tg_send = lambda *a, **k: True
     m.app_feed_push = lambda *a, **k: True
     json.dump({"ticker_coins": ["XRP", "SOL"], "sg_thr": 55, "indic_on": True}, open(m.APP_CFG, "w"))
+    _n = time.time()                                    # 🗞️ v3.36.88: أخبار مهمة جاهزة (مصدران لكل قصة) — بلا شبكة
+    m.save_json_atomic(m.NEWS_FILE, {"init": True, "ts": _n, "src": {}, "items": {
+        "a1": {"s": "coindesk", "l": "en", "k": "crypto", "ti": "Strategy buys 1,195 Bitcoin ahead of MSCI index removal <img src=x onerror=alert(1)>", "ln": "https://www.coindesk.com/a1", "t": _n - 7200},
+        "a2": {"s": "decrypt", "l": "en", "k": "crypto", "ti": "Strategy Buys $71.5M in Bitcoin as It Faces Removal From MSCI index", "ln": "https://decrypt.co/b1", "t": _n - 6000},
+        "b1": {"s": "bbc_ar", "l": "ar", "k": "general", "ti": "الفيدرالي الأمريكي يبقي أسعار الفائدة دون تغيير", "ln": "https://www.bbc.com/arabic/x1", "t": _n - 8000},
+        "b2": {"s": "skynews_ar", "l": "ar", "k": "general", "ti": "الفيدرالي يبقي أسعار الفائدة دون تغيير للمرة الثالثة", "ln": "https://www.skynewsarabia.com/y1", "t": _n - 7000}}})
     rnd = random.Random(5)
     NOW = int(time.time())
     T1E, T4E, TDE = NOW // 3600 * 3600 - 3600, NOW // 14400 * 14400 - 14400, NOW // 86400 * 86400 - 86400

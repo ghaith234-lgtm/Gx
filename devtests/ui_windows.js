@@ -24,7 +24,7 @@ async function open(br, vw, vh, anim, errs, extra) {
 const FULL = [   // [name, opener] — every kind of big window
   ['⚙️ الإعدادات', 'openSettings()'], ['🗄️ الأرشيف', 'openArchive()'], ['📉 الخسائر', 'openLosses()'], ['🛡️ الرقابة', 'openGuard()'],
   ['📱 أندرويد', 'openAppPanel()'], ['💻 ويندوز', 'openWinPanel()'], ['📊 المؤشرات', 'openInd()'], ['🔮 التوقعات', 'openFc()'],
-  ['📈 الشريط', 'openTicker()'], ['🧾 سجل اليوم', 'openDayLog()'], ['📖 الدليل', 'openGuide()'], ['🧰 المكتبات', 'openLibs()'],
+  ['📈 الشريط', 'openTicker()'], ['🗞️ الأخبار', 'openNews()'], ['🧾 سجل اليوم', 'openDayLog()'], ['📖 الدليل', 'openGuide()'], ['🧰 المكتبات', 'openLibs()'],
   ['📄 التقرير التشخيصي', 'openExport()'], ['🐧 الإقلاع', 'openBoot()'], ['🔐 الحماية', 'openSecurity()'], ['➕ نشر جرد', 'openDeploy()'],
   ['📊 نشر DCA', 'openDeployDca()'], ['🪜 نشر متدرج', 'openDeployStep()'], ['🔁 نشر دوري', 'openDeployRec()'], ['💹 نشر مسار', 'openDeployVa()'],
   ['⚙ تفاصيل ♾️', "gridDetails(DATA.bots.find(b=>b.bot_type==='grid'))"], ['⚙ تفاصيل DCA', "dcaDetails(DATA.bots.find(b=>b.bot_type==='dca'))"],

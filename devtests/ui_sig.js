@@ -208,8 +208,9 @@ const LAT = /[A-Za-z]{2,}/;
   ok(`⑦ the settings open on «${back}» · «⬅️ نحو اليسار» again ⇒ both move to the left as before (prices ${JSON.stringify(dL.p)} · indicators ${JSON.stringify(dL.i)})`,
      back === 'right' && dL.srv === 'left' && dL.p && dL.p.dir === 1 && dL.p.d < 0 && (!dL.i || (dL.i.dir === 1 && dL.i.d < 0)), dL);
   // 📰 v3.36.88: شريط السوق والأحداث — جمل واضحة بدل قراءات كل عملة · الضغط يفتح · السحب لا يفتح
+  await pg.evaluate(() => { window.__isync = indicSync; indicSync = () => {} });   // (the page's refresh must not redraw the strip under the mouse)
   const TPD = () => pg.evaluate(() => { const now = Date.now() / 1000;
-    indicSync(Object.assign({}, DATA, { indic: { on: true, rows: [{ sym: 'XRP-USDT', base: 'XRP', px: 2.4, trend: 'up' }], fng: { v: 30, txt: 'خوف' }, cs: {}, items: [
+    window.__isync(Object.assign({}, DATA, { indic: { on: true, rows: [{ sym: 'XRP-USDT', base: 'XRP', px: 2.4, trend: 'up' }], fng: { v: 30, txt: 'خوف' }, cs: {}, items: [
       { k: 'e:1', g: 'e', ico: '📣', t: 'XRP: 📈 خرج فوق مداه المتوقع للساعات الأربع (2.41)', ts: Math.round(now - 7200), go: 'log', sub: 'المدى كان 2.20 – 2.38' },
       { k: 'c:1', g: 'c', ico: '⏰', t: 'بعد 3 س 20 د: التضخم الأمريكي — الحركة حوله عادةً أكبر من المعتاد', go: 'mkt' },
       { k: 'm:st', g: 'm', ico: '💵', t: 'السيولة الداخلة (العملات المستقرة): سيولة داخلة', v: '$251.3B', s: 1, go: 'mkt' }] } })) });
@@ -222,9 +223,12 @@ const LAT = /[A-Za-z]{2,}/;
   ok(`📰 the strip under the prices = clear sentences (${tp.txt.join(' | ')}) — no per-coin readings · twice for the endless loop · the number in its direction's colour`,
      tp.shown === 'flex' && tp.n === 6 && !tp.coin && /^📣 منذ 2 س · XRP: 📈 خرج فوق مداه/.test(tp.txt[0]) && /^⏰ بعد 3 س 20 د: التضخم الأمريكي/.test(tp.txt[1])
      && /^💵 السيولة الداخلة .*: سيولة داخلة \$251\.3B$/.test(tp.txt[2]) && /var\(--green\)/.test(tp.col) && tp.tip === 'المدى كان 2.20 – 2.38', tp);
-  const box0 = await pg.evaluate(() => { const e = document.querySelector('#tape2in .ik'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
-  await pg.mouse.move(box0.x, box0.y); await sleep(300);
-  const box = await pg.evaluate(() => { const e = document.querySelector('#tape2in .ik'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
+  const vis = () => pg.evaluate(() => { for (const e of document.querySelectorAll('#tape2in .ik[data-go="log"]')) {   // an event whose middle is not under the strip's buttons
+      const r = e.getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 60), y = r.y + r.height / 2, t = document.elementFromPoint(x, y);
+      if (t && t.closest && t.closest('.ik') === e) return { x, y } } return null });
+  const box0 = await vis();
+  if (box0) { await pg.mouse.move(box0.x, box0.y); await sleep(300) }
+  const box = (await vis()) || box0 || { x: 0, y: 0 };
   await pg.mouse.click(box.x, box.y); await sleep(1200);
   const tapH = await H2(), tapTab = await pg.evaluate(() => SGTAB);
   ok(`📰 a tap on an event opens 📈 on the notices' record («${tapH}» · ${tapTab})`, tapH === '📈 السوق — الآن والمتوقع' && tapTab === 'log', { tapH, tapTab });
@@ -234,10 +238,29 @@ const LAT = /[A-Za-z]{2,}/;
   await pg.mouse.move(b2.x, b2.y); await pg.mouse.down(); await pg.mouse.move(b2.x - 40, b2.y, { steps: 5 }); await pg.mouse.move(b2.x - 90, b2.y, { steps: 5 }); await pg.mouse.up(); await sleep(900);
   const dragOpen = await pg.evaluate(() => !!document.querySelector('.modal.show,#modal.show,.mwrap.show') && (document.querySelector('h2') || {}).innerText);
   ok('📰 dragging the strip does not open anything', !dragOpen, dragOpen);
+  await pg.evaluate(() => { indicSync = window.__isync });
   await pg.mouse.move(5, 5);
   await pg.evaluate(() => openTicker()); await sleep(800);
   const tkDesc = await pg.evaluate(() => (document.querySelector('#tk_ind') || {}).parentElement ? document.querySelector('#tk_ind').parentElement.innerText : '');
   ok('📰 the strip\'s settings row says what it shows now (السوق كله وما حدث فيه)', /شريط السوق والأحداث/.test(tkDesc) && !/لكل عملة: الاتجاه/.test(tkDesc), tkDesc.slice(0, 200));
+  // 🗞️ v3.36.88: الأخبار المهمة
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(400);
+  await pg.evaluate(() => document.getElementById('newsBtn').click()); await sleep(1400);
+  const nw = await pg.evaluate(() => { const b = document.getElementById('nw_body'); const its = [...b.querySelectorAll('.nw-it')];
+    const a = b.querySelector('a.nw-t');
+    return { h: (document.querySelector('#modal h2') || {}).textContent, n: its.length, t: its.map(e => e.innerText.replace(/\s+/g, ' ').trim()),
+             img: !!b.querySelector('.nw-it img'), tgt: a && a.target, rel: a && a.rel, href: a && a.getAttribute('href'),
+             src: b.querySelectorAll('.nw-src').length, on: (document.getElementById('nw_on') || {}).textContent } });
+  ok(`🗞️ «🗞️ الأخبار» on the strip opens «${nw.h}»: ${nw.n} stories (each told by two sources) — ${nw.t.map(x => x.slice(0, 70)).join(' | ')}`,
+     nw.h === '🗞️ الأخبار المهمة' && nw.n === 2 && nw.t.some(x => /🏛️ الفائدة والتضخم/.test(x) && /الفيدرالي الأمريكي يبقي/.test(x) && /BBC عربي · سكاي نيوز عربية/.test(x))
+     && nw.t.some(x => /🏢 شركات كبرى/.test(x) && /✅ من نوع الأخبار الإيجابية عادةً/.test(x) && /CoinDesk · Decrypt/.test(x)), nw);
+  ok('🗞️ a headline is text only (an <img> in a title is not drawn) · links open outside safely (new tab · noopener) · the sources listed',
+     !nw.img && nw.tgt === '_blank' && /noopener/.test(nw.rel) && /noreferrer/.test(nw.rel) && /^https:\/\//.test(nw.href) && nw.src === 11 && nw.on === '✅ تعمل', nw);
+  await pg.evaluate(() => document.getElementById('nw_on').click()); await sleep(1400);
+  const nw2 = await pg.evaluate(async () => ({ on: (document.getElementById('nw_on') || {}).textContent, cfg: (await (await fetch('/api/news', { headers: H() })).json()).cfg }));
+  ok(`🗞️ the notices switch saves («${nw2.on}» · the server: on=${nw2.cfg && nw2.cfg.on})`, nw2.on === '⏸️ متوقفة' && nw2.cfg && nw2.cfg.on === false, nw2);
+  await pg.evaluate(() => document.getElementById('nw_on').click()); await sleep(1200);
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(400);
   await pg.evaluate(() => { hideModal(); HGO = 'sig'; holyGoNow() });
   await sleep(600);
   ok('⑦ a notification tap («sig») opens 📈 the market on your coins', (await H2()) === '📈 السوق — الآن والمتوقع' && await pg.evaluate(() => SGTAB === 'coins'), '');
