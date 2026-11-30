@@ -2,7 +2,7 @@
 #   (الانقلاب) … من يجيني اشعار له قيمه … الشريط المتحرك ملخص لكل عملة معدل المؤشرات … الصادق خليه بالبداية … مفهوم كلغة»
 #   a closed folder · fake keys · no network (synthetic candles fed to the dashboard's own functions):
 #   ① 🔮 every horizon carries what FOLLOWED its lean on the real prices (FC_REAL — the CI tables): day «strongly down» ⇒ ↗️ 52.1 vs
-#      47.8 · month ⇒ «not proven» · this coin's own count of the same lean (the backtest counts per lean · FC_VER 5)
+#      47.8 · month ⇒ «not proven» · this coin's own count of the same lean (the backtest counts per lean · FC_VER 6 — v3.36.88)
 #   ② 🟢 the bottom score = ci/sig_check3.py's weighting B to the point (an independent copy of its formula on every day of a synthetic
 #      history) · its levels · its parts in words · its own record (episodes 10 days apart · 14 days later) · Bitcoin above/below 200 days
 #   ③ 🔔 the old indicator alerts are gone since v3.36.68 (🎯 the signals send them — t_sigs · t_alerts)
@@ -73,8 +73,8 @@ G = m.FC_REAL["d"]["b"].get(E["d"]["vk"])
 exp_k = "up" if G - 47.8 >= 2 else "dn" if G - 47.8 <= -2 else "eq"
 bkd = (db.get("bt") or {}).get("ETH-USDT", {}).get("d", {}).get("bk") or {}
 ok(f"① 🔮 each horizon carries what followed its lean on the real prices: ETH day lean «{E['d']['vk']}» ⇒ {d.get('t')} ({d.get('p')}% vs {d.get('base')}%) · "
-   f"month ⇒ {mo.get('t')} · the coin's own count of the same lean ({d.get('own_n')} times) · FC_VER 5",
-   m.FC_VER == 5 and d.get("p") == G and d.get("base") == 47.8 and d.get("k") == exp_k and mo.get("k") == "na" and "غير مؤكد" in (mo.get("t") or "")
+   f"month ⇒ {mo.get('t')} · the coin's own count of the same lean ({d.get('own_n')} times) · FC_VER 6",
+   m.FC_VER == 6 and d.get("p") == G and d.get("base") == 47.8 and d.get("k") == exp_k and mo.get("k") == "na" and "غير مؤكد" in (mo.get("t") or "")
    and sum(v[0] for v in bkd.values()) > 50 and d.get("own_n") == (bkd.get(E["d"]["vk"]) or [0])[0]
    and all((FCR[s]["h"][k].get("real") or {}).get("t") for s in FCR for k in ("d", "w", "m", "q") if not FCR[s]["h"][k].get("short")), (d, mo, list(bkd.items())[:3]))
 ok("… the real table is the CI's: day strongly down 52.1 · up 45.1 · strongly up 44.9 · normal 47.8 · week strongly down 48.4 · normal 46.3 · month and 3 months «not proven»",

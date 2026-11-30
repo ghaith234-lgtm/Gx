@@ -84,15 +84,14 @@ def hist(sym, bar, maxn):
 
 # ───────────────────────── indicators (oldest → newest · None until enough candles) ─────────────────────────
 def sma(x, n):
-    out, s, q = [None] * len(x), 0.0, 0
+    """the window's own sum every candle (a running sum drifts by computer rounding: equal windows would not be equal)"""
+    out, q = [None] * len(x), 0
     for i, v in enumerate(x):
         if v is None:
-            s, q = 0.0, 0; continue
-        s += v; q += 1
-        if q > n:
-            s -= x[i - n]; q = n
-        if q == n:
-            out[i] = s / n
+            q = 0; continue
+        q += 1
+        if q >= n:
+            out[i] = sum(x[i - n + 1:i + 1]) / n
     return out
 
 
@@ -293,10 +292,30 @@ def fractals(H, L, k=2):
 
 
 def pivots_prev(D, blk):
-    """classic pivot of the previous «day» (block of blk candles): P · R1 · S1 — known from the block's first candle"""
+    """classic pivot of the previous «day» (block of blk candles): P · R1 · S1 — known from the block's first candle ·
+    with the candles' times the blocks follow the clock (UTC), not where the history begins (the same candle = the same level always)"""
     H, L, C = D["H"], D["L"], D["C"]
     n = len(C)
     P, R1, S1 = [None] * n, [None] * n, [None] * n
+    T = D.get("T")
+    if T and n > 2:
+        dx = min((b - a for a, b in zip(T[:60], T[1:61]) if b > a), default=0)
+        if dx > 0:
+            bid = [int(t) // (dx * blk) for t in T]
+            agg = {}
+            for i in range(n):
+                g = agg.get(bid[i])
+                if g is None:
+                    agg[bid[i]] = [H[i], L[i], C[i], 1]
+                else:
+                    g[0] = max(g[0], H[i]); g[1] = min(g[1], L[i]); g[2] = C[i]; g[3] += 1
+            for i in range(n):
+                g = agg.get(bid[i] - 1)
+                if g is None or g[3] != blk:
+                    continue
+                p = (g[0] + g[1] + g[2]) / 3
+                P[i], R1[i], S1[i] = p, 2 * p - g[1], 2 * p - g[0]
+            return P, R1, S1
     for i in range(blk * 2, n):
         b0 = (i // blk) * blk
         a = b0 - blk
@@ -313,12 +332,15 @@ def rising(x, i, k=1):
 
 
 def xup(a, b, i):
-    """a crosses above b at i (b may be a number)"""
+    """a crosses above b at i (b may be a number) · a tie, or a difference of computer rounding, is not a crossing"""
     if i < 1:
         return False
     a0, a1 = a[i - 1], a[i]
     b0, b1 = (b, b) if isinstance(b, (int, float)) else (b[i - 1], b[i])
-    return None not in (a0, a1, b0, b1) and a0 <= b0 and a1 > b1
+    if None in (a0, a1, b0, b1):
+        return False
+    e = 1e-9 * max(abs(a0), abs(a1), abs(b0), abs(b1)) + 1e-12
+    return a0 <= b0 + e and a1 > b1 + e
 
 
 def ok(*v):
@@ -672,7 +694,7 @@ def s43(D, S):
 def mirror(D):
     """1/price: every rise is a fall and back — the same system on it = its SELL"""
     return {"O": [1 / x for x in D["O"]], "H": [1 / x for x in D["L"]], "L": [1 / x for x in D["H"]], "C": [1 / x for x in D["C"]],
-            "V": D["V"], "n": D["n"], "blk": D["blk"]}
+            "V": D["V"], "n": D["n"], "blk": D["blk"], "T": D.get("T")}
 
 
 def fwd(C, i, h, side):
