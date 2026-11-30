@@ -248,7 +248,8 @@ ok(f"⑥ 📋 المؤشرات = the groups (🧩 v3.36.77): «{' · '.join(ind_
 ok(f"⑥ the coin keeps «📊 اتجاه المؤشرات الآن» — the ten's average as one line, «ليس توقعاً» ({(U.get('inda') or '')[:90]}…)",
    "اتجاه المؤشرات الآن" in (U.get("inda") or "") and "ليس توقعاً" in (U.get("inda") or ""), U.get("inda"))
 tp = " | ".join(U.get("tape") or [])
-ok(f"⑥ 🎞️ the strip in words: «{tp[:160]}»", "صاعدة بقوة" in tp and "هابطة بقوة" in tp and "/4" in tp and "قاع قوي" in tp and "RSI" not in tp, U.get("tape"))
+ok(f"⑥ 📰 the strip in words (v3.36.88 «شريط السوق والأحداث» — the owner: «شيله خلي شي توضيحي»): «{tp[:160]}» — sentences, no per-coin readings",
+   "لا أحداث خاصة في السوق خلال آخر 24 ساعة" in tp and "صاعدة بقوة" not in tp and "/4" not in tp and "RSI" not in tp, U.get("tape"))
 ok("… no page error", not U.get("errs") and not U.get("err"), (U.get("errs"), U.get("err")))
 shutil.rmtree(R, ignore_errors=True)
 shutil.rmtree(R2, ignore_errors=True)
