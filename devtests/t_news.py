@@ -47,7 +47,7 @@ try:
     ld = importlib.machinery.SourceFileLoader("hd_news", os.path.join(R, "Holy_Dashboard.pyw"))
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("hd_news", ld))
     _a = sys.argv; sys.argv = ["x"]; ld.exec_module(m); sys.argv = _a
-    now = time.time()
+    now = time.mktime(time.localtime()[:3] + (11, 0, 0, 0, 0, -1))   # 11:00 local today — the ticks below (≈ +1.5 h) never cross into another day
     F = {k: [] for k, *_ in m.NEWS_FEEDS}
     F["coindesk"] = [("Strategy buys 1,195 Bitcoin ahead of MSCI index removal", "https://www.coindesk.com/a1", now - 7200),
                      ("Solana developers ship a faster validator client", "https://www.coindesk.com/a2", now - 5000),
