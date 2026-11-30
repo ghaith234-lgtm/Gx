@@ -30,6 +30,8 @@ def load(R, tag):
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader(tag, ld))
     _a = sys.argv; sys.argv = ["x"]; ld.exec_module(m); sys.argv = _a
     m.tg_send = lambda *a, **k: True
+    if hasattr(m, "_BOOT"):
+        m._BOOT["quiet"] = 0          # 🖥️ v3.36.87: بعد دقائق التشغيل الأولى (فيها أسطر البوتات نقطة البداية — t_boot_notice)
     return m
 
 
