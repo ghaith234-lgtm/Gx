@@ -207,7 +207,37 @@ const LAT = /[A-Za-z]{2,}/;
   const dL = await drift();
   ok(`⑦ the settings open on «${back}» · «⬅️ نحو اليسار» again ⇒ both move to the left as before (prices ${JSON.stringify(dL.p)} · indicators ${JSON.stringify(dL.i)})`,
      back === 'right' && dL.srv === 'left' && dL.p && dL.p.dir === 1 && dL.p.d < 0 && (!dL.i || (dL.i.dir === 1 && dL.i.d < 0)), dL);
+  // 📰 v3.36.88: شريط السوق والأحداث — جمل واضحة بدل قراءات كل عملة · الضغط يفتح · السحب لا يفتح
+  const TPD = () => pg.evaluate(() => { const now = Date.now() / 1000;
+    indicSync(Object.assign({}, DATA, { indic: { on: true, rows: [{ sym: 'XRP-USDT', base: 'XRP', px: 2.4, trend: 'up' }], fng: { v: 30, txt: 'خوف' }, cs: {}, items: [
+      { k: 'e:1', g: 'e', ico: '📣', t: 'XRP: 📈 خرج فوق مداه المتوقع للساعات الأربع (2.41)', ts: Math.round(now - 7200), go: 'log', sub: 'المدى كان 2.20 – 2.38' },
+      { k: 'c:1', g: 'c', ico: '⏰', t: 'بعد 3 س 20 د: التضخم الأمريكي — الحركة حوله عادةً أكبر من المعتاد', go: 'mkt' },
+      { k: 'm:st', g: 'm', ico: '💵', t: 'السيولة الداخلة (العملات المستقرة): سيولة داخلة', v: '$251.3B', s: 1, go: 'mkt' }] } })) });
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(400);
+  await TPD();
+  const tp = await pg.evaluate(() => { const el = document.getElementById('tape2'), inn = document.getElementById('tape2in'), its = [...inn.querySelectorAll('.ik')];
+    const b = its[2] && its[2].querySelector('.iv b');
+    return { shown: el.style.display, n: its.length, txt: its.slice(0, 3).map(e => e.innerText.replace(/\s+/g, ' ').trim()), coin: !!inn.querySelector('.isum,[data-s]'),
+             col: b ? b.getAttribute('style') : '', tip: its[0] ? its[0].title : '' } });
+  ok(`📰 the strip under the prices = clear sentences (${tp.txt.join(' | ')}) — no per-coin readings · twice for the endless loop · the number in its direction's colour`,
+     tp.shown === 'flex' && tp.n === 6 && !tp.coin && /^📣 منذ 2 س · XRP: 📈 خرج فوق مداه/.test(tp.txt[0]) && /^⏰ بعد 3 س 20 د: التضخم الأمريكي/.test(tp.txt[1])
+     && /^💵 السيولة الداخلة .*: سيولة داخلة \$251\.3B$/.test(tp.txt[2]) && /var\(--green\)/.test(tp.col) && tp.tip === 'المدى كان 2.20 – 2.38', tp);
+  const box0 = await pg.evaluate(() => { const e = document.querySelector('#tape2in .ik'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
+  await pg.mouse.move(box0.x, box0.y); await sleep(300);
+  const box = await pg.evaluate(() => { const e = document.querySelector('#tape2in .ik'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
+  await pg.mouse.click(box.x, box.y); await sleep(1200);
+  const tapH = await H2(), tapTab = await pg.evaluate(() => SGTAB);
+  ok(`📰 a tap on an event opens 📈 on the notices' record («${tapH}» · ${tapTab})`, tapH === '📈 السوق — الآن والمتوقع' && tapTab === 'log', { tapH, tapTab });
+  await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(500);
+  await TPD();
+  const b2 = await pg.evaluate(() => { const e = document.querySelectorAll('#tape2in .ik')[2]; const r = e.getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2 } });
+  await pg.mouse.move(b2.x, b2.y); await pg.mouse.down(); await pg.mouse.move(b2.x - 40, b2.y, { steps: 5 }); await pg.mouse.move(b2.x - 90, b2.y, { steps: 5 }); await pg.mouse.up(); await sleep(900);
+  const dragOpen = await pg.evaluate(() => !!document.querySelector('.modal.show,#modal.show,.mwrap.show') && (document.querySelector('h2') || {}).innerText);
+  ok('📰 dragging the strip does not open anything', !dragOpen, dragOpen);
+  await pg.mouse.move(5, 5);
   await pg.evaluate(() => openTicker()); await sleep(800);
+  const tkDesc = await pg.evaluate(() => (document.querySelector('#tk_ind') || {}).parentElement ? document.querySelector('#tk_ind').parentElement.innerText : '');
+  ok('📰 the strip\'s settings row says what it shows now (السوق كله وما حدث فيه)', /شريط السوق والأحداث/.test(tkDesc) && !/لكل عملة: الاتجاه/.test(tkDesc), tkDesc.slice(0, 200));
   await pg.evaluate(() => { hideModal(); HGO = 'sig'; holyGoNow() });
   await sleep(600);
   ok('⑦ a notification tap («sig») opens 📈 the market on your coins', (await H2()) === '📈 السوق — الآن والمتوقع' && await pg.evaluate(() => SGTAB === 'coins'), '');

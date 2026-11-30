@@ -15826,12 +15826,57 @@ def _fng_ar(v):
     return "طمع شديد"
 
 
+_TAPE_IT = {"t": 0.0, "v": []}
+
+
+def tape_items(now=None):
+    """📰 v3.36.88: شريط السوق والأحداث — جمل واضحة مثل الإشعارات (المالك: «خلي فيه ٣ و ٥ واشعارات التوقعات … شيله خلي شي توضيحي»):
+    ما حدث آخر 24 ساعة (تنبيهات السوق نفسها · الأحدث أولاً) + موعد الخبر الأمريكي القادم خلال 24 ساعة + السوق كله دائماً — عرض فقط"""
+    now = now or time.time()
+    if now - _TAPE_IT["t"] < 30 and _TAPE_IT["v"]:
+        return _TAPE_IT["v"]
+    ev, seen = [], set()
+    for x in _sg_st().get("log") or []:
+        try:
+            ts = float(x.get("ts") or 0)
+        except Exception:
+            continue
+        t = str(x.get("t") or "").strip()
+        if now - ts > 86400 or not t or t in seen:
+            continue
+        seen.add(t)
+        ev.append({"k": f"e:{int(ts)}:{t[:40]}", "g": "e", "ico": "🌐" if str(x.get("sym")) == "السوق" else "📣", "t": t,
+                   "sub": str(x.get("b") or "")[:300], "ts": int(ts), "go": "log"})
+        if len(ev) >= 10:
+            break
+    if not ev:
+        ev.append({"k": "e:none", "g": "e", "ico": "✅", "t": "لا أحداث خاصة في السوق خلال آخر 24 ساعة", "go": "log"})
+    out = ev
+    try:
+        cal = sorted(((_pro_db().get("cal") or {}).get("ev") or []), key=lambda x: float(x.get("t") or 0))
+        nx = next((x for x in cal if x.get("im") == "h" and 0 < float(x.get("t") or 0) - now <= 86400), None)
+    except Exception:
+        nx = None
+    if nx:
+        dt = float(nx["t"]) - now
+        nm = _cal_ar(nx.get("ti"))
+        out.append({"k": f"c:{int(nx['t'])}", "g": "c", "ico": "⏰", "t": f"بعد {int(dt // 3600)} س {int(dt % 3600 // 60)} د: {nm} — الحركة حوله عادةً أكبر من المعتاد",
+                    "go": "mkt"})
+    for r in (_safe(mkt_view, default=None) or {}).get("rows") or []:
+        if r.get("k") in ("st", "btcd", "usdtd", "cb", "mc") and "يسجّل" not in str(r.get("txt") or ""):
+            out.append({"k": "m:" + r["k"], "g": "m", "ico": r.get("ico") or "🌐", "t": f"{r.get('name')}: {r.get('txt')}", "v": r.get("val"),
+                        "s": r.get("s") or 0, "sub": str(r.get("sub") or ""), "go": "mkt"})
+    _TAPE_IT.update(t=now, v=out)
+    return out
+
+
 def indic_view():
     c = indic_cfg()
     return {"on": c["on"], "rows": INDIC["rows"], "fng": INDIC["fng"], "err": INDIC["err"],
             "age": round(time.time() - (INDIC["ts"] or 0), 1), "every": _IND_EVERY,
             "sum": (globals().get("IND2") or {}).get("summary") or {},          # 📊 v3.26.6: ⬆️/⬇️ على زر المؤشرات
-            "cs": _safe(_tape_sum, default={})}                                  # 🎞️ v3.36.27: ملخص كل عملة للشريط
+            "cs": _safe(_tape_sum, default={}),                                  # 🎞️ v3.36.27: ملخص كل عملة (نافذة 📊)
+            "items": _safe(tape_items, default=[])}                              # 📰 v3.36.88: الشريط — السوق كله وما حدث فيه
 
 
 def _tape_sum():
@@ -17288,6 +17333,13 @@ _CAL_AR = [   # 📅 أسماء الأحداث الأمريكية الكبرى �
     (r"Consumer Confidence|Consumer Sentiment", "ثقة المستهلك"),
     (r"FOMC Meeting Minutes", "محضر اجتماع الفيدرالي"),
 ]
+
+
+def _cal_ar(ti):
+    """📅 v3.36.88: اسم الخبر بالعربية بلا حروف لاتينية — «الوظائف الأمريكية (NFP)» ⇐ «الوظائف الأمريكية» (قبل: أي اسم فيه اختصار لاتيني
+    كان يصير «خبر اقتصادي أمريكي عالي التأثير») · اسم بلا ترجمة ⇐ «خبر اقتصادي أمريكي عالي التأثير»"""
+    nm = re.sub(r"\s*\([A-Za-z0-9 .&/+-]+\)", "", _cal_name(ti) or "").strip()
+    return nm if re.search(r"[\u0600-\u06FF]", nm) and not re.search(r"[A-Za-z]", nm) else "خبر اقتصادي أمريكي عالي التأثير"
 
 
 _AR_WD = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
@@ -21219,9 +21271,7 @@ def _cal_facts(pdb, st, now, lv):
         if key in sent:
             continue
         sent[key] = round(now)
-        nm = _cal_name(x.get("ti"))
-        if re.search(r"[A-Za-z]", nm or ""):
-            nm = "خبر اقتصادي أمريكي عالي التأثير"
+        nm = _cal_ar(x.get("ti"))
         g = time.gmtime(t)
         ln = f"🗓️ بعد {max(1, round((t - now) / 60))} دقيقة: {nm} ({g.tm_hour:02d}:{g.tm_min:02d} بتوقيت غرينتش)\nالحركة حول هذه الأخبار عادة أكبر من المعتاد — احتمالات لا ضمانات"
         out.append({"sym": "السوق", "ty": "cal", "lv": L_, "urg": False, "ln": ln, "t": "السوق: " + ln.split("\n")[0], "b": ln.split("\n")[1]})
@@ -32540,7 +32590,7 @@ html.abg header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb
   </div>
 </header>
 <div id="tape" class="tape tape1" style="display:none" title="أسعار حية — من الإعدادات ⚙️ ← 📈 شريط الأسعار"><button id="fcBtn" class="indbtn fcbtn" style="display:none" onclick="openFc()" title="🔮 التوقعات: يوم · أسبوع · شهر · 3 أشهر — نفس مؤشرات 📊 على شموع أطول + كم مرة صدقت (بلا إشعارات)">🔮 التوقعات</button><div class="tapewrap"><div id="tapein" class="tapein"></div></div></div>
-<div id="tape2" class="tape tape2" style="display:none" title="مؤشرات العملات المختارة — من ⚙️ الإعدادات ← 📈 شريط الأسعار"><button id="indBtn" class="indbtn" onclick="openInd()" title="📊 المؤشرات: هل ستصعد العملة أم تهبط؟ — كل عملة في الشريط بعشر مؤشرات ومعدلها · الخوف والطمع · 🔔 إشعارات الأسعار">📊 المؤشرات</button><div class="tapewrap"><div id="tape2in" class="tapein"></div></div></div>
+<div id="tape2" class="tape tape2" style="display:none" title="السوق كله وما حدث فيه آخر 24 ساعة — اضغط أي عنصر لتفتح تفاصيله · من ⚙️ الإعدادات ← 📈 شريط الأسعار"><button id="indBtn" class="indbtn" onclick="openInd()" title="📊 المؤشرات: هل ستصعد العملة أم تهبط؟ — كل عملة في الشريط بعشر مؤشرات ومعدلها · الخوف والطمع · 🔔 إشعارات الأسعار">📊 المؤشرات</button><div class="tapewrap"><div id="tape2in" class="tapein"></div></div></div>
 <div id="mbar" onclick="goTop()" title="ارجع للأعلى"><div class="mb1"><span id="mPulse" class="pulse off"></span><span title="ربح التداول اليوم">🔄 <b id="mTrade" class="num">0.00</b></span><span title="إجمالي الربح المحرر">💵 <b id="mTotal" class="num">0.00</b></span><span title="الربح المحرر اليوم">📅 <b id="mToday" class="num">0.00</b></span><span id="mGuard"></span></div><div class="mb2" id="mStat"></div><div class="mbw" id="mbW"><button id="mwCls" class="wcls" title="إغلاق النافذة" onclick="event.stopPropagation();winCmd('close')">✕</button><button id="mwMax" title="تكبير" onclick="event.stopPropagation();winCmd('max')">☐</button><button id="mwMin" title="تصغير" onclick="event.stopPropagation();winCmd('min')">—</button></div></div>
 <div class="toolbar">
   <div class="srch">
@@ -35953,8 +36003,9 @@ function openTicker(){
       <button id="tk_on" data-off="${T.on?'0':'1'}" class="${T.on?'on':''}" onclick="tkToggle()">${T.on?'✅ يعمل':'⏸️ متوقف'}</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px;
       border-top:1px solid var(--line);padding-top:9px">
-      <div style="font-size:12px;color:var(--mut2);max-width:60%">📊 <b>شريط المؤشرات</b> تحته — لكل عملة: الاتجاه · القوة النسبية ·
-        تذبذب الساعة · موقع السعر بمدى 7 أيام. ببدايته زر «📊 المؤشرات» (فيه الخوف والطمع). (نفس العملات المختارة)</div>
+      <div style="font-size:12px;color:var(--mut2);max-width:60%">📰 <b>شريط السوق والأحداث</b> تحته — السوق كله (السيولة · حصة البيتكوين ·
+        علاوة كوينبيس …) وما حدث فيه آخر 24 ساعة (تنبيهات السوق والتوقعات · موعد الخبر الأمريكي القادم) بجمل واضحة · اضغط أي عنصر لتفتح
+        تفاصيله. ببدايته زر «📊 المؤشرات» (فيه الخوف والطمع).</div>
       <button id="tk_ind" data-off="${I.on?'0':'1'}" class="${I.on?'on':''}" onclick="tkToggle2()">${I.on?'✅ يعمل':'⏸️ متوقف'}</button></div>
     <div id="tk_chips" class="tkchips"></div>
     <div style="display:flex;gap:6px;margin-top:10px">
@@ -35996,7 +36047,8 @@ function indicSync(d){
   const I=d.indic||{}, el=$('#tape2'), inn=$('#tape2in'), fg=$('#fng');
   if(!el||!inn)return;
   const rows=I.rows||[], f=I.fng||{};
-  if(!I.on||(!rows.length&&f.v==null)){el.style.display='none';fcShow(false);indBtnSync(d);return}
+  const its=I.items||[];
+  if(!I.on||(!its.length&&f.v==null)){el.style.display='none';fcShow(false);indBtnSync(d);return}
   el.style.display='flex';fcShow(true);
   if(fg){
     if(f.v!=null){
@@ -36014,32 +36066,29 @@ function indicSync(d){
       requestAnimationFrame(()=>requestAnimationFrame(()=>{a.style.strokeDashoffset=(78.54*(1-v/100)).toFixed(2)}));
     } else fg.innerHTML='<span style="color:var(--mut2)">الخوف والطمع —</span>';
   }
-  const sig=rows.map(r=>r.sym).join(',');
+  // 📰 v3.36.88: شريط السوق والأحداث — ما حدث (الأحدث أولاً) · موعد الخبر القادم · السوق كله — جمل واضحة · الضغط يفتح التفاصيل
+  const sig=its.map(x=>x.k+'|'+x.t+'|'+(x.v||'')).join('§');
   if(inn.dataset.sig!==sig){
-    const one=rows.map(r=>`<span class="ik" data-s="${gEsc(r.sym)}"><b class="ikb">${gEsc(r.base)}</b>
-      <i class="iv isum">—</i><i class="iv inx"></i><i class="iv ibot"></i></span>`).join('');
+    const C=s=>s>0?'var(--green)':s<0?'var(--red)':'var(--tx)';
+    const one=its.map(x=>`<span class="ik ik-${gEsc(x.g||'e')}" data-go="${gEsc(x.go||'mkt')}"${x.ts?` data-ts="${+x.ts}"`:''} title="${gEsc(x.sub||'')}">`
+      +`<b class="ikb">${gEsc(x.ico||'•')}</b><i class="iv">${x.ts?'<small class="ika"></small> ':''}${gEsc(x.t)}`
+      +`${x.v?` <b style="color:${C(+x.s||0)}">${gEsc(x.v)}</b>`:''}</i></span>`).join('');
     inn.innerHTML=one+one; inn.dataset.sig=sig;
   }
+  inn.querySelectorAll('.ik[data-ts]').forEach(e=>{const a=e.querySelector('.ika');if(a)a.textContent=tkAgo(+e.dataset.ts)});
   if(!TAPES.i)TAPES.i=new Tape($('#tape2 .tapewrap')||el,inn);
+  tapeTap(el);
   indBtnSync(d);
   TAPES.i.setLoop(Math.max(30,(+((DATA||{}).ticker||{}).speed||45)*1.4));TAPES.i.setDir((((DATA||{}).ticker||{}).dir)==='right'?-1:1);
-  const CS=I.cs||{},TR={up:['📈 صاعد','var(--green)'],down:['📉 هابط','var(--red)'],flat:['➖ عرضي','var(--mut)']};   // 🎞️ v3.36.27
-  for(const r of rows){
-    const sel=(window.CSS&&CSS.escape)?CSS.escape(r.sym):r.sym,c=CS[r.sym];
-    inn.querySelectorAll(`.ik[data-s="${sel}"]`).forEach(e=>{
-      const su=e.querySelector('.isum'),nx=e.querySelector('.inx'),bo=e.querySelector('.ibot');
-      if(c&&c.n){const s=+c.sc||0,w=s>=45?['⬆️ صاعدة بقوة','var(--green)',c.up]:s>=15?['↗️ تميل للصعود','var(--green)',c.up]:s>-15?['↔️ محايدة','var(--mut)',null]:s>-45?['↘️ تميل للهبوط','var(--red)',c.dn]:['⬇️ هابطة بقوة','var(--red)',c.dn];
-        su.textContent=w[0]+(w[2]!=null?` ${w[2]}/${c.n}`:'');su.style.color=w[1];
-        su.title=`معدل المؤشرات الآن (للساعات القادمة): ${s>0?'+':''}${s} من 100 — ${c.up} صاعدة · ${c.dn} هابطة · ${c.n-c.up-c.dn} محايدة`;
-        const q=c.nx;nx.textContent=q?(q.k==='up'?'· غداً ↗️':'· غداً ↘️'):'';nx.style.color=q?(q.k==='up'?'var(--green)':'var(--red)'):'';
-        nx.title=q?`على الأسعار الحقيقية (28 عملة): بعد مثل هذا الميل كان السعر أعلى بعد يوم في ${Math.round(q.p)}% من المرات (العادي ${Math.round(q.b)}%)`:'';
-        const bt=c.bot;bo.textContent=bt?`· ${bt.t} ${bt.s}`:'';bo.style.color=bt?(bt.lv==='strong'?'var(--green)':bt.lv==='zone'?'var(--amber)':'var(--mut)'):'';
-        bo.title=bt?'مؤشر القاع (شموع يومية · لأيام إلى أسبوعين) — التفاصيل في 🔮 التوقعات':''}
-      else{const t=TR[r.trend]||TR.flat;su.textContent=t[0];su.style.color=t[1];su.title='الاتجاه — معدل المؤشرات يظهر بعد أول حساب';nx.textContent='';bo.textContent=''}
-      e.title=`${r.base} · ${fmtPx(r.px)}`;
-    });
-  }
 }
+function tkAgo(ts){const s=Math.max(0,Date.now()/1000-(+ts||0));
+  return s<3600?`منذ ${Math.max(1,Math.round(s/60))} د ·`:`منذ ${Math.round(s/3600)} س ·`}
+/* 📰 ضغطة (لا سحب) على عنصر بالشريط ⇒ نافذته */
+function tapeTap(el){if(!el||el.dataset.tap)return;el.dataset.tap='1';const w=$('#tape2 .tapewrap')||el;let x0=0,y0=0;
+  w.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY},true);
+  w.addEventListener('click',e=>{if(Math.abs(e.clientX-x0)>6||Math.abs(e.clientY-y0)>6)return;
+    const t=document.elementFromPoint(e.clientX,e.clientY),it=t&&t.closest?t.closest('.ik[data-go]'):null;
+    if(it){try{openInd(it.dataset.go)}catch(_){}}})}
 function tkToggle2(){const b=$('#tk_ind'); const off=b.dataset.off==='1';
   b.dataset.off=off?'0':'1'; b.className=off?'on':''; b.textContent=off?'✅ يعمل':'⏸️ متوقف'}
 
