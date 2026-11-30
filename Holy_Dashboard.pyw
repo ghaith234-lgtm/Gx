@@ -15863,7 +15863,7 @@ def tape_items(now=None):
         out.append({"k": f"c:{int(nx['t'])}", "g": "c", "ico": "⏰", "t": f"بعد {int(dt // 3600)} س {int(dt % 3600 // 60)} د: {nm} — الحركة حوله عادةً أكبر من المعتاد",
                     "go": "mkt"})
     for r in (_safe(mkt_view, default=None) or {}).get("rows") or []:
-        if r.get("k") in ("st", "btcd", "usdtd", "cb", "mc") and "يسجّل" not in str(r.get("txt") or ""):
+        if r.get("k") in ("st", "btcd", "usdtd", "cb", "mc", "etf_btc", "etf_eth", "etf_sol") and "يسجّل" not in str(r.get("txt") or ""):
             out.append({"k": "m:" + r["k"], "g": "m", "ico": r.get("ico") or "🌐", "t": f"{r.get('name')}: {r.get('txt')}", "v": r.get("val"),
                         "s": r.get("s") or 0, "sub": str(r.get("sub") or ""), "go": "mkt"})
     _TAPE_IT.update(t=now, v=out)
@@ -16447,7 +16447,58 @@ def ind2_api():
 #   🔕 ولا إشعار · ولا أمر · ولا مفتاح — مثل 📊 و🔮.
 MKT_FILE = os.path.join(ROOT, "Holy_Market.json")
 MKT = {"view": None, "rel": {}, "lock": threading.Lock()}
-MKT_EVERY = {"st": 6 * 3600, "cg": 15 * 60, "cb": 5 * 60, "cbd": 12 * 3600}   # كل مصدر بوقته (حدود المواقع المجانية)
+MKT_EVERY = {"st": 6 * 3600, "cg": 15 * 60, "cb": 5 * 60, "cbd": 12 * 3600, "etf": 3 * 3600}   # كل مصدر بوقته (حدود المواقع المجانية)
+ETF_A = (("btc", "البيتكوين", "https://farside.co.uk/btc/"), ("eth", "الإيثيريوم", "https://farside.co.uk/eth/"),
+         ("sol", "سولانا", "https://farside.co.uk/sol/"))        # 🏦 v3.36.88: صناديق ETF الأمريكية — جداول Farside العامة (XRP بلا صفحة بعد)
+_ETF_MON = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
+
+
+def _etf_parse(b):
+    """🏦 جدول Farside ⇒ {بداية اليوم UTC: صافي التدفق بملايين الدولارات} — «(569.7)» خروج · صفوف الإجمالي والمعدل تُترك"""
+    out = {}
+    try:
+        t = (b or b"").decode("utf-8", "replace")
+    except Exception:
+        return out
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S):
+        cells = [re.sub(r"<[^>]+>", "", c).replace("&nbsp;", " ").strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
+        if len(cells) < 2:
+            continue
+        m_ = re.match(r"^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$", cells[0])
+        if not m_ or m_.group(2) not in _ETF_MON:
+            continue
+        v = cells[-1].replace(",", "").strip()
+        neg = v.startswith("(") and v.endswith(")")
+        try:
+            x = float(v.strip("()"))
+            import calendar as _cal
+            day = int(_cal.timegm((int(m_.group(3)), _ETF_MON[m_.group(2)], int(m_.group(1)), 0, 0, 0)))     # بداية اليوم UTC (أي توقيت للجهاز)
+        except Exception:
+            continue
+        if math.isfinite(x):
+            out[str(day)] = round(-x if neg else x, 1)
+    return out
+
+
+def _mkt_etf(db, now):
+    """🏦 صافي تدفق صناديق ETF الأمريكية يوماً بيوم (Farside — عام بلا مفتاح) — كل 3 ساعات"""
+    e = db.setdefault("etf", {})
+    if now - float(e.get("ts") or 0) < MKT_EVERY["etf"] and any(e.get(a) for a, _n, _u in ETF_A):
+        return False
+    e["ts"] = now
+    ch = False
+    for a, _nm, u in ETF_A:
+        d = _etf_parse(_pro_bytes(u, timeout=25))
+        if len(d) < 3:
+            continue
+        ks = sorted(d, key=int)
+        if d[ks[-1]] == 0.0:
+            d.pop(ks[-1])                                    # آخر يوم لم يُنشر بعد (الجدول يكتبه صفراً)
+        old = dict(e.get(a) or {})
+        old.update(d)
+        e[a] = {k: old[k] for k in sorted(old, key=int)[-800:]}
+        ch = True
+    return ch
 MKT_H = 7                        # 🎯 السيولة والعلاوة تنحكم بسعر البيتكوين بعد 7 أيام
 XC_W, XC_H = 20, 14              # 🧲 نافذة التجميع/التصريف (يوم) · الحكم بعد كم يوم (التجميع يبين بالأسابيع)
 XC_FLOW = 0.12                   # 🧲 أقل صافي سيولة (من الحجم) حتى تنحسب قراءة
@@ -16605,10 +16656,27 @@ def _mkt_build(db, now=None):
                      "txt": ("⏳ يسجّل" if du is None else "تزيد — الأموال تهرب إلى الدولار" if s < 0 else "تقل — الأموال تخرج إلى العملات" if s > 0 else "ثابتة"),
                      "sub": (f"أسبوع {du:+.2f}" if du is not None else "يظهر الاتجاه بعد 7 أيام من التسجيل"),
                      "what": "حصة USDT من السوق — تزيد ⇒ الناس باعت وبقيت بالدولار (خوف) · تقل ⇒ عادت للشراء", "acc": None})
+    ef = db.get("etf") or {}
+    for a, nm, _u in ETF_A:                                   # 🏦 v3.36.88: معلومة لا توقّع — خارج الجو العام وبلا نسبة صدق (لم يُقس بعد)
+        d = ef.get(a) or {}
+        ks = sorted(d, key=int)
+        if not ks or now - int(ks[-1]) > 6 * 86400:
+            continue
+        last, s5 = float(d[ks[-1]]), sum(float(d[k]) for k in ks[-5:])
+
+        def _mm(x):
+            return f"{abs(x) / 1000:,.2f} مليار $" if abs(x) >= 1000 else f"{abs(x):,.0f} مليون $"
+        g = time.gmtime(int(ks[-1]))
+        rows.append({"k": "etf_" + a, "ico": "🏦", "name": f"صناديق {nm} الأمريكية (ETF)", "s": 1 if last > 0 else -1 if last < 0 else 0,
+                     "val": ("+" if last > 0 else "−" if last < 0 else "") + _mm(last),
+                     "txt": "دخول" if last > 0 else "خروج" if last < 0 else "بلا حركة",
+                     "sub": f"آخر يوم منشور {g.tm_mday}-{g.tm_mon} · آخر 5 أيام: " + ("دخول " if s5 > 0 else "خروج " if s5 < 0 else "") + _mm(s5),
+                     "what": f"صافي ما دخل صناديق {nm} الأمريكية المتداولة أو خرج منها في يوم (Farside) — الدخول شراء مؤسسي، والخروج بيع مؤسسي · "
+                             "معلومة لم تُقس على التاريخ بعد", "acc": None})
     up, dn = sum(1 for s in sc if s > 0), sum(1 for s in sc if s < 0)
     mood = ("p", "🟢 الجو العام إيجابي") if up - dn >= 2 else ("n", "🔴 الجو العام سلبي") if dn - up >= 2 else ("z", "↔️ الجو العام مختلط")
     return {"rows": rows, "up": up, "dn": dn, "n": len(sc), "mood": mood[0], "mood_t": mood[1],
-            "ts": max([float((db.get(k) or {}).get("ts") or 0) for k in ("st", "cb", "cg")] or [0]) or None}
+            "ts": max([float((db.get(k) or {}).get("ts") or 0) for k in ("st", "cb", "cg", "etf")] or [0]) or None}
 
 
 def mkt_tick(now=None):
@@ -16617,7 +16685,7 @@ def mkt_tick(now=None):
     with MKT["lock"]:
         db = _mkt_db()
         ch = False
-        for f in (_mkt_stable, _mkt_cb, _mkt_cg):
+        for f in (_mkt_stable, _mkt_cb, _mkt_cg, _mkt_etf):
             ch = bool(_safe(f, db, now, default=False)) or ch
         if ch:
             try:
@@ -18204,6 +18272,13 @@ _GUIDE = {
               "calc": "من CoinGecko، والاتجاه من الفرق الأسبوعي (±0.15 نقطة).",
               "read": "تزيد: سلبي للسوق · تقل: إيجابي.", "meas": "وصفي؛ يدخل في الجو العام ولم يُقس منفرداً.",
            "limit": "ترتفع آلياً حين تهبط الأسعار حتى دون بيع فعلي."},
+    **{"etf_" + _a: {"sec": "mkt", "ico": "🏦", "name": f"صناديق {_n} الأمريكية (ETF)", "lead": "l",       # 🏦 v3.36.88
+                     "idea": f"صافي ما دخل صناديق {_n} الأمريكية المتداولة في البورصة أو خرج منها في يوم واحد. الدخول يعني أن مؤسسات "
+                             "ومستثمرين اشتروا عبر هذه الصناديق، والخروج يعني أنهم باعوا.",
+                     "calc": "من جداول Farside العامة (مجموع كل الصناديق بملايين الدولارات) كل ثلاث ساعات: آخر يوم منشور ومجموع آخر خمسة أيام.",
+                     "read": "دخول: شراء مؤسسي · خروج: بيع مؤسسي.", "meas": "وصفي؛ لم يُقس كتوقع بعد.",
+                     "limit": "يُنشر بعد إغلاق السوق الأمريكية فيتأخر يوماً، ولا يُنشر في العطل؛ يصف ما حدث ولا يتنبأ وحده."}
+       for _a, _n in (("btc", "البيتكوين"), ("eth", "الإيثيريوم"), ("sol", "سولانا"))},
     # ── ➕ العملة ──
     "ad": {"sec": "coin", "ico": "🧲", "name": "التجميع والتصريف", "lead": "s",
            "idea": "على طريقة وايكوف: حين تدخل السيولة إلى العملة والسعر لا يتحرك، فهناك من يشتري بهدوء (تجميع)؛ وحين تخرج والسعر لا يهبط، فهناك من يبيع بهدوء (تصريف).",
@@ -18301,7 +18376,7 @@ _GUIDE = {
 
 
 _GUIDE_NEED = ("vp avwap of pa trend st macd rsi adx cmf lc nw fng fund sq range lv fngm st$ cb mc btcd usdtd ad rs "
-               "ls tk dv pc mv cal vix dxy us10 epu gpr tone move").split()
+               "ls tk dv pc mv cal vix dxy us10 epu gpr tone move etf_btc etf_eth etf_sol").split()
 
 
 def guide_audit():
