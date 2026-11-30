@@ -14626,7 +14626,8 @@ def _flow_earn_node(wid, name, today):
     E = WEARN.get(name) or {}
     usd = sum(float(it.get("usd") or 0) for src in ("flex", "fixed") for it in (E.get(src) or []))
     return {"id": "e:" + wid, "w": name, "today": {c: round(float(q), 10) for c, q in tq.items() if float(q or 0) > 0},
-            "today_usd": round(tu, 6), "tot": {c: round(q, 10) for c, q in tot.items() if q > 0}, "usd": round(usd, 2)}
+            "today_usd": round(tu, 6), "tot": {c: round(q, 10) for c, q in tot.items() if q > 0}, "usd": round(usd, 2),
+            "tot_usd": round(sum(q * (_earn_px(c) or 0) for c, q in tot.items() if q > 0), 6)}     # 🏦 v3.36.86: بالدولار (بسعر اليوم)
 
 
 def flow_view():
@@ -29326,6 +29327,9 @@ def notes_do(data):
         rem, why = _note_rem_parse(data.get("rem"))        # ⏰ v3.36.82: «ذكّرني» اختياري
         if why:
             return {"ok": False, "msg": "⏰ " + why}
+        px, why = _note_px_parse(data)                      # 💲 v3.36.86: «ذكّرني عند سعر» اختياري
+        if why:
+            return {"ok": False, "msg": "💲 " + why}
         own = list((cur or {}).get("imgs") or [])
         keep = [x for x in (data.get("imgs") or []) if isinstance(x, str) and x in own]
         new = [x for x in (data.get("new_imgs") or []) if isinstance(x, str)]
@@ -29350,10 +29354,21 @@ def notes_do(data):
         if float(cur.get("rem") or 0) != rem:
             cur.pop("rem_done", None)                         # ⏰ موعد جديد ⇒ يذكّر من جديد
         cur["rem"] = rem
+        _px0 = cur.get("px") or {}
+        if px is None:
+            cur.pop("px", None)
+            cur.pop("px_done", None)
+        else:
+            if (_px0.get("sym"), float(_px0.get("p") or 0), _px0.get("dir")) != (px["sym"], px["p"], px["dir"]):
+                cur.pop("px_done", None)                      # 💲 سعر جديد ⇒ يذكّر من جديد
+                cur["px"] = px
+            else:
+                px = cur["px"]
         cur.update(title=title, text=text, imgs=keep + made, t_edit=now)
         save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
         _note_img_drop(gone)
-        return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة" + (" · ⏰ يصلك التذكير في موعده" if rem else "")}
+        return {"ok": True, "id": cur["id"], "msg": "📝 حُفظت الملاحظة" + (" · ⏰ يصلك التذكير في موعده" if rem else "")
+                + (f" · 💲 يصلك التذكير حين يصل {px['sym']} إلى {_okx_num(px['p'])}" if px else "")}
 
 
 NOTE_REM_MAX = 5 * 366 * 86400        # ⏰ الموعد حتى 5 سنوات للأمام
@@ -29413,10 +29428,91 @@ def notes_remind_tick(now=None):
     return len(due)
 
 
+_NOTE_PX_RX = re.compile(r"^[A-Z0-9]{1,15}-(?:USDT|USDC)$")
+NOTE_PX_MAX = 30                       # 💲 عملات بالجولة على الأكثر
+
+
+def _note_px_parse(data):
+    """💲 «ذكّرني عند سعر»: العملة + السعر + الاتجاه (auto ⇒ من السعر الآن) ⇒ (dict أو None، سبب)"""
+    s = str(data.get("px_sym") or "").strip().upper().replace("/", "-")
+    pv = data.get("px_p")
+    if not s and pv in (None, "", 0, "0"):
+        return None, None
+    if s and "-" not in s:
+        s += "-USDT"
+    if not _NOTE_PX_RX.match(s):
+        return None, "اكتب رمز العملة مثل XRP أو XRP-USDT"
+    try:
+        p = float(pv)
+    except Exception:
+        return None, "اكتب السعر رقماً"
+    if not (math.isfinite(p) and p > 0):
+        return None, "السعر يجب أن يكون أكبر من صفر"
+    d = str(data.get("px_dir") or "auto")
+    op = ">=" if d == "up" else "<=" if d == "down" else ""
+    if not op:
+        cur = _safe(_acc_price, s, default=0) or 0
+        op = (">=" if p >= cur else "<=") if cur > 0 else ""          # لا سعر الآن ⇒ يُحدَّد الاتجاه في أول فحص
+    return {"sym": s, "p": p, "op": op, "dir": d}, None
+
+
+def notes_px_tick(now=None):
+    """💲 كل 20 ثانية: ملاحظة سعرها وصل ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها وسعر العملة فقط · 🔔 حتى مع الكتم ·
+    السعر: أسعار اللوحة أولاً ثم الرابط العام (بلا مفاتيح) · السجل: سطر عام بلا عنوان ولا نص"""
+    now = time.time() if now is None else now
+    with _NOTES_LOCK:
+        want = sorted({str((n.get("px") or {}).get("sym") or "") for n in notes_load() if n.get("px") and not n.get("px_done")} - {""})[:NOTE_PX_MAX]
+    if not want:
+        return 0
+    px = {}
+    for s in want:
+        v = _safe(_acc_price, s, default=0) or 0
+        if v > 0:
+            px[s] = float(v)
+    hit = []
+    with _NOTES_LOCK:
+        L = notes_load()
+        ch = False
+        for n in L:
+            P = n.get("px") or {}
+            s = P.get("sym")
+            if not P or n.get("px_done") or s not in px:
+                continue
+            cur, tgt = px[s], float(P.get("p") or 0)
+            if not P.get("op"):                                # الاتجاه من أول سعر معروف
+                P["op"] = ">=" if tgt >= cur else "<="
+                ch = True
+                continue
+            if (P["op"] == ">=" and cur >= tgt) or (P["op"] == "<=" and cur <= tgt):
+                n["px_done"] = round(now, 3)
+                ch = True
+                hit.append((str(n.get("title") or "").strip(), s, cur, P["op"], tgt))
+        if ch:
+            save_json_atomic(NOTES_FILE, {"v": 1, "notes": L})
+    for ti, s, cur, op, tgt in hit:
+        msg = (f"💲 تذكير بالسعر: {ti[:80] or 'ملاحظة بلا عنوان'}\n{s} وصل {_okx_num(cur)} ({'≥' if op == '>=' else '≤'} {_okx_num(tgt)})"
+               "\nافتحها من 📝 الملاحظات")
+        DASH_EVENTS.insert(0, {"sym": s, "base": s.split("-")[0], "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "msg": msg})
+        del DASH_EVENTS[40:]
+        try:
+            journal("notify", "💲 تذكير بملاحظة وصل سعرها — العنوان والنص لا يُكتبان في السجل", "info")
+        except Exception:
+            pass
+        try:
+            tg_send(msg, nolog=True)
+        except Exception:
+            pass
+    return len(hit)
+
+
 def notes_remind_loop():
     while True:
         try:
             notes_remind_tick()
+        except Exception:
+            pass
+        try:
+            notes_px_tick()                                   # 💲 v3.36.86
         except Exception:
             pass
         time.sleep(NOTE_REM_EVERY)
@@ -35257,7 +35353,6 @@ function openSettings(){
         'مكتومة — لا يصل شيء من أي بوت أو تنبيه (عدا رسالة الاختبار وصورة البطاقة حين تطلبها)، وتبقى مكتومة بعد إعادة التشغيل')
      +L('📈','شريط الأسعار وإشعاراته','openTicker()','العملات في الشريط · إشعارات الأسعار')
      +L('📈','تنبيهات السوق',"openSig('cfg')",'المجاميع · الاتجاه · الحجم · كسر المستويات · الحركة خارج المدى · الأخبار الأمريكية'))}
-   ${G('🏦 Earn',L('🏦','Earn والركن التلقائي','openEarn()','كل عملاتك في Earn · ربح اليوم والشهر · ركن الزائد تلقائياً وإعداداته'))}
    ${G('🕐 التوقيت',X('tz','🕐','توقيت البرنامج',gEsc(((d.tz||{}).label)||'توقيت الجهاز'),tzBody(d.tz||{})))}
    ${G('🔊 الأصوات — لهذا الجهاز',
       T('🎵','صوت الربح',"toggleSound();openSettings()",'sSound',soundOn(),'يعمل — نغمة مع كل ربح','متوقف')
@@ -36017,6 +36112,7 @@ function noteCard(n){const im=n.imgs||[];
   return `<div class="note${n.pin?' pinned':''}" data-id="${n.id}">
    <div class="noteh"><b class="notet">${n.pin?'📌 ':''}${gEsc(n.title||'بلا عنوان')}</b><span class="notew">${noteWhen(n.t_edit||n.t)}</span></div>
    ${+n.rem>0?`<div class="noterem${n.rem_done?' done':''}">${n.rem_done?'✅ ذُكّرت':'⏰ تذكير'} ${noteWhen(n.rem)}</div>`:''}
+   ${n.px?`<div class="noterem${n.px_done?' done':''}">${n.px_done?'✅ ذُكّرت بالسعر':'💲 تذكير بالسعر'} <span dir="ltr">${gEsc(n.px.sym)} ${n.px.op==='<='?'≤':n.px.op==='>='?'≥':'='} ${stN(n.px.p)}</span></div>`:''}
    ${n.text?`<div class="notex">${gEsc(n.text)}</div>`:''}
    ${im.length?`<div class="noteims">${im.map(x=>`<img src="/note_img/${x}" loading="lazy" alt="" onclick="noteImg('${x}')">`).join('')}</div>`:''}
    <div class="notebt"><button onclick="noteEdit('${n.id}')">✏️ تعديل</button><button onclick="notePin('${n.id}')">${n.pin?'إلغاء التثبيت':'📌 تثبيت'}</button>
@@ -36028,7 +36124,8 @@ async function openNotes(){let r=null;try{r=await api('/api/notes',0,1)}catch(e)
   _NOTES=(r&&r.notes)||[];
   showModal(`<h2>📝 الملاحظات</h2>
    <p class="sthelp">كتابات وصور للتذكير. تُحفظ في جهازك فقط (مجلد اللوحة) ولا تُرسل إلى أي جهة، ويمكنك تعديلها متى شئت.
-    «⏰ ذكّرني» اختياري: في موعده يصلك إشعار بعنوان الملاحظة فقط (ويبقى في 🔔 حتى مع الكتم) — النص والصور لا يخرجان.</p>
+    «⏰ ذكّرني» اختياري: في موعده يصلك إشعار بعنوان الملاحظة فقط (ويبقى في 🔔 حتى مع الكتم) — النص والصور لا يخرجان.
+    و«💲 ذكّرني عند سعر» كذلك: حين يصل سعر العملة إلى ما كتبته.</p>
    <div class="notetop"><button class="primary" onclick="noteEdit()">➕ ملاحظة جديدة</button>
    <input id="noteQ" class="noteq" placeholder="🔎 بحث في الملاحظات" value="${gEsc(_NQ)}" oninput="_NQ=this.value;const b=$('#noteList');if(b)b.innerHTML=notesList()"></div>
    <div id="noteList" class="notelist">${notesList()}</div>
@@ -36042,7 +36139,14 @@ function noteEdit(id){const n=id?_NOTES.find(x=>x.id===id):null;
    <div class="fld" style="grid-column:1/-1"><label>النص</label><textarea id="noteTx" rows="8" class="notetx">${gEsc(n?n.text||'':'')}</textarea></div>
    <div class="fld" style="grid-column:1/-1"><label>⏰ ذكّرني (اختياري)</label><div class="notetop" style="margin:0"><input id="noteRem" type="datetime-local" class="noteq" value="${n&&!n.rem_done?noteRemIn(n.rem):''}">
     <button type="button" onclick="const i=$('#noteRem');if(i)i.value=''">✕ بلا تذكير</button></div>
-    <span class="sthelp" style="margin:4px 0 0">في الموعد: إشعار بعنوان الملاحظة فقط — مرة واحدة</span></div></div>
+    <span class="sthelp" style="margin:4px 0 0">في الموعد: إشعار بعنوان الملاحظة فقط — مرة واحدة</span></div>
+   <div class="fld" style="grid-column:1/-1"><label>💲 ذكّرني عند سعر (اختياري)</label><div class="notetop" style="margin:0;flex-wrap:wrap">
+    <input id="notePxS" class="noteq" dir="ltr" placeholder="XRP" maxlength="24" style="max-width:130px" value="${gEsc(n&&n.px&&!n.px_done?String(n.px.sym).replace(/-USDT$/,''):'')}">
+    <select id="notePxD" style="font:inherit"><option value="auto">حين يصل إليه</option><option value="up"${n&&n.px&&!n.px_done&&n.px.dir==='up'?' selected':''}>إذا صعد إليه أو أعلى</option>
+     <option value="down"${n&&n.px&&!n.px_done&&n.px.dir==='down'?' selected':''}>إذا نزل إليه أو أقل</option></select>
+    <input id="notePxP" class="noteq" dir="ltr" type="number" step="any" min="0" placeholder="السعر" style="max-width:150px" value="${n&&n.px&&!n.px_done?stN(n.px.p):''}">
+    <button type="button" onclick="['notePxS','notePxP'].forEach(k=>{const i=$('#'+k);if(i)i.value=''})">✕ بلا تذكير سعر</button></div>
+    <span class="sthelp" style="margin:4px 0 0">حين يصل سعر العملة إليه: إشعار بعنوان الملاحظة وسعر العملة فقط — مرة واحدة · «حين يصل إليه» يعرف الاتجاه من السعر الآن</span></div></div>
    <div class="noteims" id="noteIms"></div>
    <div class="notetop"><button type="button" onclick="notePick()">🖼 أضف صوراً</button><span class="sthelp" style="margin:0">تُصغَّر الصورة قبل الحفظ · حتى 20 صورة</span></div>
    <input type="file" id="noteIn" accept="image/*" multiple hidden onchange="noteAdd(this)">
@@ -36064,7 +36168,8 @@ async function noteAdd(inp){const fs=[...((inp&&inp.files)||[])];if(!fs.length||
   noteImsDraw()}
 async function noteSave(){if(!_NED)return;const b=$('#noteSv');if(b)b.disabled=true;
   try{const r=await api('/api/notes',{act:'save',id:_NED.id,title:($('#noteTi')||{}).value||'',text:($('#noteTx')||{}).value||'',imgs:_NED.imgs,new_imgs:_NED.add,
-     rem:(()=>{const v=($('#noteRem')||{}).value;const t=v?new Date(v).getTime():0;return isFinite(t)?t:0})()});
+     rem:(()=>{const v=($('#noteRem')||{}).value;const t=v?new Date(v).getTime():0;return isFinite(t)?t:0})(),
+     px_sym:(($('#notePxS')||{}).value||'').trim(),px_p:(($('#notePxP')||{}).value||'').trim(),px_dir:($('#notePxD')||{}).value||'auto'});
    toast(r.msg,r.ok);if(r.ok){_NED=null;openNotes()}}catch(e){toast('تعذّر الحفظ',false)}finally{const g=$('#noteSv');if(g)g.disabled=false}}
 async function notePin(id){try{const r=await api('/api/notes',{act:'pin',id});toast(r.msg,r.ok)}catch(e){}openNotes()}
 function noteDelAsk(id){const n=_NOTES.find(x=>x.id===id);if(!n)return;
@@ -37437,14 +37542,13 @@ function flBot(b){
   return `<div class="fl-n fl-b" data-id="${flE(b.id)}" data-u="${b.usd?1:0}" data-c="${b.coin?1:0}" onclick="flInfo('${flE(b.id)}')">
     <h4><span class="dot${b.alive?' on':''}"></span>${flIco(b.type)} ${flE(b.name)} <small>${flE(b.sym)}</small></h4>${rows.join('')}</div>`}
 /* 🏦 v3.36.85: Earn كأنه بوت في الخريطة — ربحه يبقى في Earn ويُضاف إلى «ربح تداول العملات» بعملته نهاية اليوم */
-function flEarn(w){const E=w.earn||{},td=Object.entries(E.today||{}),tt=Object.entries(E.tot||{});
-  return `<div class="fl-n fl-b fl-e" data-id="${flE(E.id)}" data-u="0" data-c="1" onclick="openEarnW(${ernQ(E.w)})" title="اضغط: صفحة Earn لهذه المحفظة">
+function flEarn(w){const E=w.earn||{},n=Object.keys(E.tot||{}).length;   // 🏦 v3.36.86: صغيرة — الدولار فقط · العملات في صفحته
+  return `<div class="fl-n fl-b fl-e" data-id="${flE(E.id)}" data-u="0" data-c="1" onclick="openEarnW(${ernQ(E.w)})"
+    title="ربح Earn يبقى في Earn ويُضاف إلى «🪙 ربح تداول العملات» بعملته في نهاية كل يوم — كأنه بوت · اضغط: صفحة Earn لهذه المحفظة (كل عملة وحدها)">
     <h4><span class="dot on"></span>🏦 Earn <small>${flE(E.w)}</small></h4>
-    <div class="r"><span>🪙 اليوم</span><b class="c">${td.length?td.map(([k,v])=>`+${stN(+v)} ${flE(k)}`).join(' · '):'—'}</b></div>
-    <div class="r"><span>💵 بالدولار اليوم</span><b class="u">+${fl$(E.today_usd)}</b></div>
-    <div class="r"><span>📒 أُضيف لتداول العملات حتى الآن</span></div><div class="fl-ec" dir="ltr">${tt.length?tt.map(([k,v])=>`${stN(+v)} ${flE(k)}`).join(' · '):'—'}</div>
-    <div class="r"><span>🏦 في Earn الآن</span><b>${fl$(E.usd)}</b></div>
-    <div class="fl-why">يبقى في Earn ويُضاف إلى «🪙 ربح تداول العملات» بعملته في نهاية اليوم — كأنه بوت</div></div>`}
+    <div class="r"><span>💵 اليوم</span><b class="u">+${fl$(E.today_usd)}</b></div>
+    <div class="r" title="${n?`عدد العملات: ${n}`:''}"><span>📒 أُضيف للتداول</span><b class="c">${n?`≈ ${fl$(E.tot_usd)}`:'—'}</b></div>
+    <div class="r"><span>🏦 في Earn</span><b>${fl$(E.usd)}</b></div></div>`}
 function flAcc(a,r){
   const tl=`<span class="fl-tl${a.light==='g'||a.light==='r'?' blink':''}"><i class="r${a.light==='r'?' on':''}"></i><i class="y${a.light==='y'||a.light==='o'?' on':''}"></i><i class="g${a.light==='g'?' on':''}"></i></span>`;
   const waitWin=a.light==='r'&&/نافذة/.test(a.why);

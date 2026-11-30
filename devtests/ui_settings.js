@@ -30,7 +30,7 @@ const vis = 'el => !!el && el.offsetHeight > 0';
   // ── the groups and their order
   const gr = await pg.evaluate(() => [...document.querySelectorAll('#modal .sgrp')].map(g => ({
     t: g.querySelector('.sgt').textContent.trim(), rows: [...g.querySelectorAll('.sgl>.sitem')].map(r => (r.querySelector('.stt b') || {}).textContent) })));
-  const GT = ['🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🏦 Earn', '🕐 التوقيت', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
+  const GT = ['🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🕐 التوقيت', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
   ok(`⚙️ ${gr.length} groups in order: ${gr.map(g => g.t.split(' — ')[0]).join(' · ')}`, gr.length === GT.length && GT.every((t, i) => gr[i] && gr[i].t.startsWith(t)), gr.map(g => g.t));
   const G = t => (gr.find(g => g.t.startsWith(t)) || { rows: [] }).rows;
   ok('🔔 the notifications together: Telegram + the price ticker (its alerts) + 📈 the market notices (v3.36.66 · v3.36.71 · v3.36.75)', G('🔔').join('|') === 'تنبيهات تيليغرام|شريط الأسعار وإشعاراته|تنبيهات السوق', G('🔔'));

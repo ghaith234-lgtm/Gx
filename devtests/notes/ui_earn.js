@@ -84,10 +84,9 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'wallet_total.png'), fullPage: false });
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => openSettings()); await sleep(800);
-  const hasRow = await pg.evaluate(() => [...document.querySelectorAll('.sitem')].some(b => /Earn والركن التلقائي/.test(b.innerText)));
-  await pg.click('.sitem:has-text("Earn والركن التلقائي")'); await sleep(1000);
-  t = await mtext(pg);
-  ok('⑦ ⚙️ has «🏦 Earn والركن التلقائي» and it opens the Earn window', hasRow && /🏦 Earn — كل المحافظ/.test(t), hasRow);
+  const hasRow = await pg.evaluate(() => [...document.querySelectorAll('#modal .sitem, #modal .sgt')].some(b => /Earn/.test(b.innerText)));
+  const bar = await pg.evaluate(() => !!document.getElementById('bEarn'));
+  ok('⑦ v3.36.86: ⚙️ has no Earn group or row any more (the owner: «earn زيله من الاعدادات») — the 🏦 Earn button in the top bar still opens it', !hasRow && bar, { hasRow, bar });
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => openNotes()); await sleep(700);
   await pg.click('text=➕ ملاحظة جديدة'); await sleep(400);
@@ -105,6 +104,15 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await pg.click('button:has-text("✕ بلا تذكير")'); await pg.click('#noteSv'); await sleep(1100);
   const st2 = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')).notes[0] || {};
   ok('⑧ editing shows the same time · «✕ بلا تذكير» removes it', back === when && !st2.rem, { back, when, rem: st2.rem });
+  // 💲 v3.36.86: «ذكّرني عند سعر»
+  await pg.click('#noteList .note button:has-text("تعديل")'); await sleep(500);
+  const pxF = await pg.evaluate(() => ({ s: !!document.getElementById('notePxS'), p: !!document.getElementById('notePxP'), d: [...((document.getElementById('notePxD') || {}).options || [])].map(o => o.text) }));
+  await pg.fill('#notePxS', 'XRP'); await pg.fill('#notePxP', '2.5'); await pg.click('#noteSv'); await sleep(1100);
+  const chip2 = await pg.evaluate(() => [...document.querySelectorAll('#noteList .note .noterem')].map(x => x.innerText).join(' | '));
+  const st3 = JSON.parse(fs.readFileSync(path.join(DIR, 'Holy_Notes.json'), 'utf8')).notes[0] || {};
+  ok(`⑧ «💲 ذكّرني عند سعر» in the editor (coin · «حين يصل إليه» / up / down · price) · saved (XRP 2.5 while XRP is 2 ⇒ up to it) · the card shows «${chip2}»`,
+     pxF.s && pxF.p && pxF.d.length === 3 && pxF.d[0] === 'حين يصل إليه' && st3.px && st3.px.sym === 'XRP-USDT' && st3.px.op === '>=' && st3.px.p === 2.5
+     && /💲 تذكير بالسعر/.test(chip2) && /XRP-USDT ≥ 2\.5/.test(chip2), { pxF, chip2, px: st3.px });
   // 🗺️ v3.36.85: Earn كأنه بوت في الخريطة
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(300);
   await pg.evaluate(() => ctModal()); await sleep(1500);
@@ -114,8 +122,11 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   await pg.evaluate(() => openFlow()); await sleep(2500);
   const fe = await pg.evaluate(() => { const n = document.querySelector('#flBody .fl-e'); return n ? n.innerText : '' });
   if (SHOTS) { const el = await pg.$('#flBody .fl-lane'); if (el) await el.screenshot({ path: path.join(SHOTS, 'map_earn.png') }) }
-  ok(`🗺️ the map: the wallet has a «🏦 Earn» node beside its bots (today +0.21 XRP · added to coin trading 0.6 XRP · 0.05 USDT)`,
-     /🏦 Earn/.test(fe) && /\+0\.21 XRP/.test(fe) && /0\.6 XRP/.test(fe) && /0\.05 USDT/.test(fe) && !/0\.600000/.test(fe) && /\+\$?0\.42/.test(fe) && /تداول العملات/.test(fe), fe);
+  const feBox = await pg.evaluate(() => { const n = document.querySelector('#flBody .fl-e'); if (!n) return null; const r = n.getBoundingClientRect();
+    return { h: Math.round(r.height), over: [...n.querySelectorAll('*')].some(x => { const q = x.getBoundingClientRect(); return q.width && (q.left < r.left - 1 || q.right > r.right + 1) }) } });
+  ok(`🗺️ v3.36.86: the map's «🏦 Earn» node is small and simple — today in $ (+0.42) · added to coin trading in $ (≈ 1.25) · in Earn — no list of coins, nothing spills out (${feBox && feBox.h} px)`,
+     /🏦 Earn/.test(fe) && /\+\$?0\.42/.test(fe) && /أُضيف للتداول/.test(fe) && /1\.25/.test(fe) && !/XRP/.test(fe) && !/USDT/.test(fe)
+     && feBox && !feBox.over && feBox.h < 150, { fe, feBox });
   await pg.click('#flBody .fl-e'); await sleep(1200);
   ok('🗺️ … a tap on it opens that wallet\'s Earn page', /🏦 Earn — 👛 W1/.test(await mtext(pg)), '');
   await pg.evaluate(() => { try { hideModal(); closeFlow() } catch (e) {} }); await sleep(400);
