@@ -1,0 +1,21 @@
+# ⚡ the early signals on the real public sources with the dashboard's own code (Polymarket · OKX and Binance notices) — no key, nothing sent.
+name: Holy early signals check
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/early_check.py', 'ci/RUN_EARLY', '.github/workflows/holy-early-check.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: the early signals on the real sources (public · no keys · nothing sent)
+        run: |
+          pip install -q requests
+          python3 ci/early_check.py Holy_Dashboard.pyw
