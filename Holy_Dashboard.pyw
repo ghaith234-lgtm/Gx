@@ -15851,7 +15851,6 @@ _NEWS_T = {   # الموضوع ⇒ (الأيقونة · الاسم · إنكلي
               r"الفيدرالي|الاحتياطي الفيدرالي|سعر الفائدة|أسعار الفائدة|الفائدة الأمريكية|التضخم|باول"),
     "law": ("⚖️", "قوانين وقضايا", r"\b(?:SEC|CFTC|lawsuit|court|regulat\w*|bill|ban|Congress|Senate|MiCA)\b", r"هيئة الأوراق المالية|تشريع|قانون العملات"),
     "hack": ("🚨", "اختراق أو سرقة", r"\b(?:hack\w*|exploit\w*|stolen|breach|drained)\b", r"اختراق|سرقة"),
-    "listing": ("📣", "إدراج أو شطب", r"\b(?:list(?:s|ing|ed)|delist\w*)\b", r"إدراج|شطب"),
     "stable": ("💵", "العملات المستقرة", r"\b(?:Tether|USDT|USDC|Circle|stablecoins?|depeg\w*)\b", r"العملات المستقرة|تيذر"),
     "corp": ("🏢", "شركات كبرى", r"\b(?:IPO|treasury|buys? \$?\d|acquires?|MicroStrategy|Strategy)\b", r"اكتتاب|استحواذ"),
     "geo": ("🌍", "سياسة وحروب", r"\b(?:war|sanction\w*|tariff\w*|missile|invasion)\b", r"الرسوم الجمركية|رسوم جمركية"),
@@ -16099,18 +16098,11 @@ def news_loop():
         time.sleep(60)
 
 
-# ═══════════════ ⚡ v3.36.89: الإشارات المبكرة — أسواق التوقعات · إعلانات الإدراج والشطب · عرض وإشعار فقط ═══════════════
-#   (المالك 01-12: «وابدي بالاشارات المبكرة») · بيانات عامة بلا مفتاح · لا أمر ولا لمس لأي بوت
+# ═══════════════ ⚡ v3.36.89: الإشارات المبكرة — أسواق التوقعات · عرض وإشعار فقط ═══════════════
+#   (المالك 01-12: «وابدي بالاشارات المبكرة» · v3.36.90: «ادراج وشطب العملات زيله» ⇒ أسواق التوقعات وحدها) · بيانات عامة بلا مفتاح · لا أمر
 EARLY_FILE = os.path.join(ROOT, "Holy_Early.json")
 EARLY_PM_EVERY = 30 * 60
-EARLY_ANN_EVERY = 15 * 60
 EARLY_PM_URL = "https://gamma-api.polymarket.com/events?closed=false&limit=100&order=volume24hr&ascending=false"
-EARLY_ANN = (   # (المصدر · النوع · الطلب)
-    ("okx", "list", "/api/v5/support/announcements?annType=announcements-new-listings"),
-    ("okx", "delist", "/api/v5/support/announcements?annType=announcements-delistings"),
-    ("binance", "list", "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&catalogId=48&pageNo=1&pageSize=20"),
-    ("binance", "delist", "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&catalogId=161&pageNo=1&pageSize=20"),
-)
 _EARLY_KW = re.compile(r"\b(?:fed|fomc|rates?|interest|inflation|cpi|recession|bitcoin|btc|ethereum|ether|eth|xrp|ripple|solana|crypto|etf|sec|"
                        r"stablecoins?|tether|tariffs?|ipo|microstrategy|strategy|coinbase|binance)\b", re.I)
 _EARLY_PX = re.compile(r"\b(?:price|above|below|hit|reach|dip|close|up or down)\b|\$\s?\d|___", re.I)
@@ -16122,17 +16114,6 @@ EARLY = {"view": None}
 def _early_db():
     db = _safe(load_json, EARLY_FILE, default={}) or {}
     return db if isinstance(db, dict) else {}
-
-
-def _early_mine():
-    """🪙 عملاتك: عملات بوتاتك + عملات الشريط (بلا العملات المستقرة)"""
-    out = set()
-    for b in bot_dirs().values():
-        if not b["cfg"].get("is_demo"):
-            out |= {x for x in str(b["symbol"]).upper().split("-") if x}
-    for s in (ticker_cfg().get("coins") or []):
-        out.add(str(s).upper().split("-")[0])
-    return {x for x in out if re.match(r"^[A-Z0-9]{2,10}$", x)} - {"USDT", "USDC", "USD", "EUR", "DAI", "FDUSD"}
 
 
 def early_fetch_pm(db, now):
@@ -16184,49 +16165,7 @@ def _early_ago(h, now, sec=86400):
     return old[-1] if old else None
 
 
-def early_fetch_ann(db, now):
-    """📣 إعلانات الإدراج والشطب (OKX · Binance — عامة) ⇒ آخر 30 يوماً"""
-    A = db.setdefault("ann", {})
-    ok = {}
-    for src, kind, q in EARLY_ANN:
-        got = []
-        if src == "okx":
-            j = _okx_pub(q) or {}
-            for d in (j.get("data") or []) if str(j.get("code")) == "0" else []:
-                for x in (d.get("details") or []) if isinstance(d, dict) else []:
-                    got.append((str(x.get("title") or ""), str(x.get("url") or ""), int(x.get("pTime") or 0) / 1000.0))
-        else:
-            j = _http_json(q, timeout=15) or {}
-            for c in ((j.get("data") or {}).get("catalogs") or []) if isinstance(j, dict) else []:
-                for x in c.get("articles") or []:
-                    cd = str(x.get("code") or "")
-                    got.append((str(x.get("title") or ""), ("https://www.binance.com/en/support/announcement/" + cd) if re.match(r"^\w+$", cd) else "",
-                                int(x.get("releaseDate") or 0) / 1000.0))
-        ok[f"{src}:{kind}"] = bool(got)
-        for ti, ln, ts in got:
-            if not ti or now - ts > 30 * 86400:
-                continue
-            ln = ln if re.match(r"^https://(?:www\.)?(?:okx\.com|binance\.com)/", ln) else ""
-            i = f"{src}|{kind}|{ln or ti}"[:200]
-            if i not in A:
-                A[i] = {"s": src, "k": kind, "ti": ti[:300], "ln": ln, "t": round(min(ts or now, now))}
-        time.sleep(0.4)
-    for i in [i for i, x in A.items() if now - float(x.get("t") or 0) > 30 * 86400]:
-        A.pop(i, None)
-    db["ann_ok"], db["ann_ts"] = ok, round(now)
-
-
-def _early_coins(ti, mine):
-    return sorted({w for w in re.findall(r"\b[A-Z0-9]{2,10}\b", ti or "")} & mine)
-
-
-def _early_pair_only(ti, b):
-    """الإعلان يخص زوجاً بعملة أخرى فقط (مثل XRP/EUR) لا زوج USDT"""
-    return bool(re.search(rf"\b{b}\s*[/-]\s*(?!USDT\b)[A-Z]{{2,5}}\b", ti)) and not re.search(rf"\b{b}\s*[/-]\s*USDT\b", ti)
-
-
-def early_build(db, now, mine=None):
-    mine = _early_mine() if mine is None else mine
+def early_build(db, now):
     H = db.get("pmh") or {}
     pm = []
     for e in db.get("pm") or []:
@@ -16235,11 +16174,7 @@ def early_build(db, now, mine=None):
             p0 = _early_ago(H.get(x["id"]) or [], now)
             rows.append(dict(x, p0=p0, d=(round(x["p"] - p0, 4) if p0 is not None else None)))
         pm.append(dict(e, mk=rows, jump=any(r["d"] is not None and abs(r["d"]) >= EARLY_JUMP and max(r["p"], r["p0"]) >= 0.25 for r in rows)))
-    ann = []
-    for i, x in sorted((db.get("ann") or {}).items(), key=lambda kv: -float(kv[1].get("t") or 0)):
-        cs = _early_coins(x["ti"], mine)
-        ann.append(dict(x, id=i, mine=cs, urgent=bool(x["k"] == "delist" and any(not _early_pair_only(x["ti"], b) for b in cs))))
-    return {"pm": pm, "ann": ann[:40], "pm_ok": db.get("pm_ok"), "ann_ok": db.get("ann_ok") or {}, "pm_ts": db.get("pm_ts"), "ann_ts": db.get("ann_ts")}
+    return {"pm": pm, "pm_ok": db.get("pm_ok"), "pm_ts": db.get("pm_ts")}
 
 
 def _early_vol(v):
@@ -16247,14 +16182,14 @@ def _early_vol(v):
 
 
 def early_tick(now=None, send=True):
-    """⏱️ من حلقة الأخبار — الجلب بمواعيده · الإشعار: قفزة سوق توقعات · إعلان يذكر عملتك (الشطب عاجل) · الحد اليومي وساعات الهدوء مشتركة مع الأخبار"""
+    """⏱️ من حلقة الأخبار — كل 30 دقيقة · قفزة سوق توقعات ⇒ إشعار واحد للحدث في اليوم · الحد اليومي وساعات الهدوء مشتركة مع الأخبار"""
     now = now or time.time()
     with NEWS["lock"]:
         db = _early_db()
+        for k in ("ann", "ann_ok", "ann_ts"):
+            db.pop(k, None)                                   # 🧹 v3.36.90: إعلانات الإدراج والشطب أُزيلت (طلب المالك)
         if now - float(db.get("pm_ts") or 0) >= EARLY_PM_EVERY or not db.get("pm_ts"):
             _safe(early_fetch_pm, db, now, default=None)
-        if now - float(db.get("ann_ts") or 0) >= EARLY_ANN_EVERY or not db.get("ann_ts"):
-            _safe(early_fetch_ann, db, now, default=None)
         V = early_build(db, now)
         cfg = _news_cfg()
         first = not db.get("init")
@@ -16266,38 +16201,25 @@ def early_tick(now=None, send=True):
             sent.update(day=day, n=0)
         quiet = _safe(_sg_quiet, sg_cfg(), now, default=False)
         out = []
-
-        def _go(key, txt, urgent=False):
-            if key in seen:
-                return
-            seen[key] = round(now)
-            if first or not send or not cfg["early"]:
-                return
-            if not urgent and (quiet or int(sent.get("n") or 0) >= cfg["cap"]):
-                return
-            tg_send(txt)
-            _safe(_dash_event, "السوق", txt.split("\n")[0] + " · " + (txt.split("\n")[1] if "\n" in txt else "")[:160], default=None)
-            if not urgent:
-                sent["n"] = int(sent.get("n") or 0) + 1
-            out.append(key)
-        for x in reversed(V["ann"]):
-            if not x["mine"]:
-                seen.setdefault("a|" + x["id"], round(now))
-                continue
-            src = "OKX" if x["s"] == "okx" else "Binance"
-            ti = re.sub(r"[_*`\[\]]", "", x["ti"])
-            head = (f"⛔ إشارة مبكرة — شطب يذكر عملتك {' · '.join(x['mine'])}" if x["k"] == "delist" else f"📣 إشارة مبكرة — إدراج يذكر عملتك {' · '.join(x['mine'])}")
-            tail = ("\nراجع البوتات التي تتداولها — اللوحة لا تغيّر شيئاً وحدها" if x["urgent"] else "") + "\nالتفاصيل في 🗞️ الأخبار ← ⚡ الإشارات المبكرة"
-            _go("a|" + x["id"], f"{head}\n{src}: {ti}{tail}", urgent=x["urgent"])
         for e in V["pm"]:                                     # 🎲 حدث واحد = إشعار واحد في اليوم (اختياراته المتقابلة تقفز معاً)
             js = [r for r in e["mk"] if r["d"] is not None and abs(r["d"]) >= EARLY_JUMP and max(r["p"], r["p0"]) >= 0.25]
             if not js:
                 continue
+            key = f"p|{e['id']}|{day}"
+            if key in seen:
+                continue
+            seen[key] = round(now)
+            if first or not send or not cfg["early"] or quiet or int(sent.get("n") or 0) >= cfg["cap"]:
+                continue
             r = max(js, key=lambda r: (r["d"] > 0, abs(r["d"])))
             ti, lb = re.sub(r"[_*`\[\]]", "", e["ti"]), re.sub(r"[_*`\[\]]", "", r["l"])
-            _go(f"p|{e['id']}|{day}", f"⚡ إشارة مبكرة — 🎲 أسواق التوقعات\n«{ti}»{(' · «' + lb + '»') if lb and lb != e['ti'] else ''}: {round(r['p'] * 100)}% "
-                     f"(كان {round(r['p0'] * 100)}% قبل يوم)\nتداول اليوم {_early_vol(e['v24'])} · أموال حقيقية على حدث قادم — ليست توقّعاً من اللوحة"
-                     "\nالتفاصيل في 🗞️ الأخبار ← ⚡ الإشارات المبكرة")
+            txt = (f"⚡ إشارة مبكرة — 🎲 أسواق التوقعات\n«{ti}»{(' · «' + lb + '»') if lb and lb != e['ti'] else ''}: {round(r['p'] * 100)}% "
+                   f"(كان {round(r['p0'] * 100)}% قبل يوم)\nتداول اليوم {_early_vol(e['v24'])} · أموال حقيقية على حدث قادم — ليست توقّعاً من اللوحة"
+                   "\nالتفاصيل في 🗞️ الأخبار ← ⚡ الإشارات المبكرة")
+            tg_send(txt)
+            _safe(_dash_event, "السوق", f"🎲 {ti[:120]}: {round(r['p'] * 100)}% (كان {round(r['p0'] * 100)}%)", default=None)
+            sent["n"] = int(sent.get("n") or 0) + 1
+            out.append(key)
         db["init"] = True
         for k in [k for k, v in seen.items() if now - float(v) > 35 * 86400]:
             seen.pop(k, None)
@@ -16308,21 +16230,15 @@ def early_tick(now=None, send=True):
 
 
 def early_view():
-    """⚡ GET /api/early — أسواق التوقعات وإعلانات الإدراج والشطب (عملاتك أولاً) + الإعدادات"""
+    """⚡ GET /api/early — أسواق التوقعات + الإعدادات"""
     V = EARLY["view"] or early_build(_early_db(), time.time())
-    ann = sorted(V["ann"], key=lambda x: (not x["mine"], -float(x.get("t") or 0)))[:25]
-    return {"ok": True, "pm": V["pm"], "ann": ann, "mine": sorted(_early_mine()), "cfg": _news_cfg(), "pm_ok": V.get("pm_ok"),
-            "ann_ok": V.get("ann_ok") or {}, "ts": max(float(V.get("pm_ts") or 0), float(V.get("ann_ts") or 0)) or None}
+    return {"ok": True, "pm": V["pm"], "cfg": _news_cfg(), "pm_ok": V.get("pm_ok"), "ts": V.get("pm_ts")}
 
 
 def early_tape(now):
-    """📰 الشريط: قفزات أسواق التوقعات (آخر يوم) · إعلانات عملاتك (آخر يومين)"""
+    """📰 الشريط: قفزات أسواق التوقعات (آخر يوم)"""
     V = EARLY["view"] or early_build(_early_db(), now)
     out = []
-    for x in [x for x in V["ann"] if x["mine"] and now - float(x.get("t") or 0) <= 2 * 86400][:2]:
-        out.append({"k": "x:" + x["id"][:60], "g": "x", "ico": "⛔" if x["k"] == "delist" else "📣",
-                    "t": f"{'شطب' if x['k'] == 'delist' else 'إدراج'} يذكر عملتك {' · '.join(x['mine'])} ({'OKX' if x['s'] == 'okx' else 'Binance'})",
-                    "sub": x["ti"][:200], "ts": int(x["t"]), "go": "early"})
     for e in [e for e in V["pm"] if e.get("jump")][:2]:
         r = max(e["mk"], key=lambda r: abs(r["d"] or 0))
         out.append({"k": "x:p" + e["id"], "g": "x", "ico": "🎲", "t": f"أسواق التوقعات: {e['ti']} — {round(r['p'] * 100)}% (كان {round(r['p0'] * 100)}% قبل يوم)",
@@ -36691,22 +36607,17 @@ async function openNews(tab){NWTAB=tab==='early'?'early':'news';
   catch(e){const b=$('#nw_body');if(b)b.innerHTML='<div class="snote">تعذّر التحميل</div>'}}
 function earlyRender(r){const b=$('#nw_body');if(!b)return;const C=r.cfg||{};
   const pc=p=>Math.round((+p||0)*100)+'%',dd=d=>d==null?'<small class="nw-a">يظهر التغيّر بعد يوم من التسجيل</small>':`<b style="color:${d>0?'var(--green)':d<0?'var(--red)':'var(--mut)'}">${d>0?'▲':d<0?'▼':'•'} ${Math.abs(Math.round(d*100))} نقطة خلال يوم</b>`;
-  const ann=(r.ann||[]).map(x=>`<div class="nw-it${x.mine&&x.mine.length?' nw-mine':''}"><div class="nw-h"><b>${x.k==='delist'?'⛔ شطب':'📣 إدراج'} · ${x.s==='okx'?'OKX':'Binance'}</b>
-      ${x.mine&&x.mine.length?`<span style="color:${x.urgent?'var(--red)':'var(--amber)'}">يذكر عملتك ${x.mine.map(gEsc).join(' · ')}${x.urgent?' — عاجل':''}</span>`:''}<small class="nw-a">${tkAgo(x.t)}</small></div>
-    ${x.ln?`<a class="nw-t" href="${gEsc(x.ln)}" target="_blank" rel="noopener noreferrer" dir="auto">${gEsc(x.ti)}</a>`:`<div class="nw-t" dir="auto">${gEsc(x.ti)}</div>`}</div>`).join('')
-    ||'<div class="snote">لا إعلانات إدراج أو شطب خلال آخر 30 يوماً.</div>';
   const pm=(r.pm||[]).map(e=>`<div class="nw-it${e.jump?' nw-mine':''}"><div class="nw-h"><b>🎲 ${e.jump?'⚡ قفزة · ':''}تداول اليوم ${gEsc(e.v24>=1e6?(e.v24/1e6).toFixed(1)+' مليون $':Math.round(e.v24/1e3)+' ألف $')}</b></div>
     ${e.ln?`<a class="nw-t" href="${gEsc(e.ln)}" target="_blank" rel="noopener noreferrer" dir="auto">${gEsc(e.ti)}</a>`:`<div class="nw-t" dir="auto">${gEsc(e.ti)}</div>`}
     ${e.mk.slice(0,3).map(m=>`<div class="nw-s"><bdi dir="auto">${gEsc(m.l)}</bdi> — <b>${pc(m.p)}</b> · ${dd(m.d)}</div>`).join('')}</div>`).join('')
     ||'<div class="snote">لا أسواق توقعات على موضوعاتنا الآن.</div>';
-  b.innerHTML=`<div class="sthelp" style="margin:0 0 10px">إشارات قد تسبق الخبر: <b>إعلانات المنصات</b> عن إدراج العملات أو شطبها، و<b>أسواق التوقعات</b> حيث يراهن الناس بأموال
-    حقيقية على أحداث قادمة فتتحرك النسبة غالباً قبل الخبر — نِسَب المتراهنين لا توقّعات اللوحة. عملاتك: ${(r.mine||[]).map(gEsc).join(' · ')||'—'}</div>
-    <div class="nw-sec">📣 الإدراج والشطب — OKX · Binance</div><div class="nw-list">${ann}</div>
+  b.innerHTML=`<div class="sthelp" style="margin:0 0 10px">إشارات قد تسبق الخبر: في <b>أسواق التوقعات</b> يراهن الناس بأموال حقيقية على أحداث قادمة (قرار الفائدة · صناديق ETF ·
+    القوانين …) فتتحرك النسبة غالباً قبل الخبر — نِسَب المتراهنين لا توقّعات اللوحة.</div>
     <div class="nw-sec">🎲 أسواق التوقعات — Polymarket</div><div class="nw-list">${pm}</div>
     <div class="nw-cfg"><span>🔔 إشعارات الإشارات المبكرة</span>
       <button id="ea_on" class="${C.early?'on':''}" onclick="newsSet({early:${C.early?'false':'true'}})">${C.early?'✅ تعمل':'⏸️ متوقفة'}</button>
-      <small>· إعلان يذكر عملتك · قفزة 15 نقطة في يوم · الحد اليومي نفسه للأخبار (${+C.cap||0}) · شطب عملتك عاجل يصل دائماً</small></div>`}
-function newsMini(){return `<div class="ind-al" style="margin-top:10px"><div class="ind-al-h"><b>🗞️ الأخبار المهمة والإشارات المبكرة — مصدران موثوقان أو جهة رسمية · إدراج عملاتك وشطبها · أسواق التوقعات</b>
+      <small>· قفزة 15 نقطة أو أكثر خلال يوم · إشعار واحد للحدث في اليوم · الحد اليومي نفسه للأخبار (${+C.cap||0}) · لا شيء في ساعات الهدوء</small></div>`}
+function newsMini(){return `<div class="ind-al" style="margin-top:10px"><div class="ind-al-h"><b>🗞️ الأخبار المهمة والإشارات المبكرة — مصدران موثوقان أو جهة رسمية · أسواق التوقعات</b>
   <span style="display:flex;gap:6px"><button onclick="openNews('news')">🗞️ الأخبار</button><button onclick="openNews('early')">⚡ الإشارات المبكرة</button></span></div>
   <div class="ind-sub" style="margin-top:6px">أخبار حقيقية لا إشاعات موقع واحد · ما قد يسبق الخبر · إشعار عند المهم فقط (الحد اليومي · ساعات الهدوء) · لا أوامر</div></div>`}
 function newsRender(r){const b=$('#nw_body');if(!b)return;const C=r.cfg||{},R=r.rows||[];
@@ -36717,7 +36628,7 @@ function newsRender(r){const b=$('#nw_body');if(!b)return;const C=r.cfg||{},R=r.
     <div class="nw-s">المصادر: ${s.src.map(gEsc).join(' · ')}${s.off?' · <b>جهة رسمية</b>':''}</div></div>`).join('')
     ||'<div class="snote">لا أخبار مهمة خلال آخر 72 ساعة — يظهر الخبر هنا حين ينشره مصدران موثوقان أو جهة رسمية.</div>';
   const src=(r.src||[]).map(x=>`<span class="nw-src${x.ok?'':' off'}" title="${x.ok?'يعمل':'لا يستجيب الآن'}">${x.ok?'🟢':'⚪'} ${gEsc(x.nm)}</span>`).join(' ');
-  b.innerHTML=`<div class="sthelp" style="margin:0 0 10px">الخبر «مهم» حين يكون عن صناديق ETF أو الفائدة والتضخم أو القوانين أو الاختراقات أو الإدراج أو العملات المستقرة أو
+  b.innerHTML=`<div class="sthelp" style="margin:0 0 10px">الخبر «مهم» حين يكون عن صناديق ETF أو الفائدة والتضخم أو القوانين أو الاختراقات أو العملات المستقرة أو
     الشركات الكبرى أو السياسة والحروب، <b>وينشره مصدران موثوقان أو جهة رسمية</b> — لا إشاعات موقع واحد. نوع الخبر (إيجابي/سلبي عادةً) وصف لا توقّع.</div>
     <div class="nw-list">${it}</div>
     <div class="nw-cfg"><span>🔔 إشعارات الأخبار</span>

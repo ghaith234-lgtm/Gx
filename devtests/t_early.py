@@ -1,13 +1,13 @@
-# ⚡ v3.36.89 — the early signals (the owner 01-12: «وابدي بالاشارات المبكرة»). A closed folder; Polymarket, OKX and Binance are served
-#   from here, shaped like the real answers (ci/news_check.py read them from a program) · no network:
+# ⚡ v3.36.89 — the early signals (the owner 01-12: «وابدي بالاشارات المبكرة» · v3.36.90: «ادراج وشطب العملات زيله» ⇒ the prediction
+#   markets only). A closed folder; Polymarket is served from here, shaped like the real answer (ci/early_check.py read it from a program) ·
+#   no network:
 #   ① 🎲 prediction markets: the events on our topics with the most trading — not the price-target bets · not the ones with little trading ·
 #      not off-topic · each market's «yes» share · the change shows only after a day of recording
 #   ② a jump of 15 points or more in a day ⇒ ONE notice per event per day (its two opposite choices move together) · the share now and
 #      a day before · the day's trading · «not a forecast of the dashboard»
-#   ③ 📣 listings and delistings: one that names your coin (your bots' · your strip's) ⇒ a notice · a delisting of your coin ⇒ urgent
-#      (beyond the daily cap and the quiet hours) · a pair in another currency only ⇒ not urgent · the others ⇒ the window only
-#   ④ the first start sends nothing · the news' daily cap is shared · quiet hours · switched off ⇒ none · the window's data (your coins
-#      first) · the strip · only the listed public endpoints asked
+#   ③ no listing or delisting any more: no request to the exchanges' announcement pages · the old saved announcements leave the file
+#   ④ the first start sends nothing · the news' daily cap is shared · quiet hours · switched off ⇒ none · the window's data · the strip ·
+#      only Polymarket asked
 #   python3 devtests/t_early.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
 import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile, time
 
@@ -76,7 +76,8 @@ try:
     m.tg_send = lambda t, **k: SENT.append(t) or True
     m.sg_cfg = lambda: {"quiet": None}
     m.time.sleep = lambda s: None
-    ok(f"your coins = your bots' + your strip's: {sorted(m._early_mine())}", m._early_mine() == {"SUI", "XRP", "SOL", "BTC"})
+    m.save_json_atomic(m.EARLY_FILE, {"ann": {"okx|delist|x": {"s": "okx", "k": "delist", "ti": "OKX to delist SUI", "ln": "", "t": now - 60}},
+                                       "ann_ok": {"okx:delist": True}, "ann_ts": now - 60})      # ما حفظته v3.36.89
     o0 = m.early_tick(now)
     V = m.early_view()
     ok("① 🎲 the events on our topics with the most trading: the Fed decision · the XRP ETF — not «what price will Bitcoin hit» / «above ___» · not the "
@@ -94,52 +95,38 @@ try:
        and "(كان 30% قبل يوم)" in t and "6.3 مليون $" in t and "ليست توقّعاً من اللوحة" in t, SENT)
     m.early_tick(now + 23 * 3600 + 1900)
     ok("② … not again the same day", len(SENT) == 1, SENT)
-    OKX["announcements-delistings"].append(("OKX to delist SUI, ZEUS and ELF spot trading pairs", "https://www.okx.com/help/d1", now + 24 * 3600))
-    OKX["announcements-delistings"].append(("OKX to delist XRP/EUR spot trading pair", "https://www.okx.com/help/d2", now + 24 * 3600 + 60))
-    BIN["48"].append(("Binance Will List Solana Name Service (SOL) and Something Else", "abc222", now + 24 * 3600 + 120))
-    m.save_app_cfg(dict(m.app_cfg(), news_cap=2))
-    _h = time.localtime(now + 24 * 3600 + 1000).tm_hour
-    m.sg_cfg = lambda: {"quiet": [_h, (_h + 2) % 24]}
-    m.early_tick(now + 24 * 3600 + 1000)
-    urg = [x for x in SENT if x.startswith("⛔")]
-    ok(f"③ in the quiet hours: the delisting of your coin SUI ⇒ urgent, sent all the same: «{(urg or [''])[0][:120]}»",
-       len(urg) == 1 and "شطب يذكر عملتك SUI" in urg[0] and "OKX: OKX to delist SUI" in urg[0] and "اللوحة لا تغيّر شيئاً وحدها" in urg[0] and len(SENT) == 2, SENT)
+    ok("③ no listing or delisting: nothing asked from OKX or Binance · the saved announcements left the file",
+       not any(u.startswith("okx:") or "binance.com" in u for u in ASK) and not ({"ann", "ann_ok", "ann_ts"} & set(m._early_db())), (sorted(set(ASK)), list(m._early_db())))
+    PM["etf"] = [("3", "Will the SEC approve a spot XRP ETF by June?", 0.62)]
+    m.save_app_cfg(dict(m.app_cfg(), news_cap=1))
+    m.early_tick(now + 25 * 3600)
+    ok("④ the shared daily cap (1 already sent today) ⇒ the XRP ETF jump waits", len(SENT) == 1, SENT)
+    m.save_app_cfg(dict(m.app_cfg(), news_cap=5))
+    m.sg_cfg = lambda: {"quiet": [0, 24]}                         # ساعات الهدوء طوال اليوم
+    nq = len(SENT)
+    PM["fed"] = [("1", "No change", 0.10), ("2", "25 bps decrease", 0.88)]
+    for k in range(25, 50):
+        m.early_tick(now + k * 3600 + 600)
+    ok("④ the quiet hours ⇒ nothing sent (a 40-point jump and the next day's ETF jump wait)", len(SENT) == nq, SENT[nq:])
     m.sg_cfg = lambda: {"quiet": None}
-    m.early_tick(now + 24 * 3600 + 3000)
-    ok("③ the XRP/EUR pair only ⇒ a notice that is not urgent · the quiet hours held it, so it waits no more (seen) — the Binance SOL listing too",
-       not any("XRP" in x and x.startswith("⛔") and "عاجل" in x for x in SENT), SENT[-2:])
-    BIN["48"].append(("Binance Will List Ripple Test (XRP) Pairs", "abc333", now + 25 * 3600))
-    OKX["announcements-new-listings"].append(("OKX to list SUI perpetual for margin", "https://www.okx.com/help/a2", now + 25 * 3600 + 30))
-    OKX["announcements-new-listings"].append(("OKX to list BTC options weekly", "https://www.okx.com/help/a3", now + 25 * 3600 + 60))
-    n0 = len(SENT)
-    m.early_tick(now + 25 * 3600 + 1000)
-    new = SENT[n0:]
-    ok(f"③ a listing that names your coin ⇒ a notice («{(new or [''])[0][:70]}») · ④ the shared daily cap (2): {len(new)} sent of 3",
-       len(new) == 1 and new[0].startswith("📣 إشارة مبكرة — إدراج يذكر عملتك"), SENT[n0:])
-    ok("③ a listing of another coin (BLUE · KITE) ⇒ the window only", not any("BLUE" in x or "KITE" in x for x in SENT))
-    m.save_app_cfg(dict(m.app_cfg(), news_cap=5, early_on=False))
-    OKX["announcements-delistings"].append(("OKX to delist BTC margin pairs and SOL spot", "https://www.okx.com/help/d3", now + 26 * 3600))
+    m.save_app_cfg(dict(m.app_cfg(), early_on=False))
+    PM["fed"] = [("1", "No change", 0.60), ("2", "25 bps decrease", 0.35)]
     n1 = len(SENT)
-    m.early_tick(now + 26 * 3600 + 1000)
-    ok("④ switched off ⇒ none (not even a delisting)", len(SENT) == n1, SENT[n1:])
+    m.early_tick(now + 74 * 3600)
+    ok("④ switched off ⇒ none", len(SENT) == n1, SENT[n1:])
     V = m.early_view()
-    ok(f"④ the window's data: your coins first ({' | '.join((x['ti'][:30] + ' ' + str(x['mine'])) for x in V['ann'][:3])}) · the urgent one marked · "
-       "the switch off", V["ann"][0]["mine"] and all(x["mine"] for x in V["ann"][:4]) and any(x["urgent"] for x in V["ann"]) and V["cfg"]["early"] is False
-       and V["mine"] == ["BTC", "SOL", "SUI", "XRP"], [(x["ti"][:30], x["mine"], x["urgent"]) for x in V["ann"][:6]])
+    ok("④ the window's data: the prediction markets and the switch (off) — no announcements", set(V) == {"ok", "pm", "cfg", "pm_ok", "ts"} and V["pm"]
+       and V["cfg"]["early"] is False, list(V))
     r_ = m.news_set({"early": True})
     ok(f"④ the switch saved («{r_['msg']}»)", r_["ok"] and m._news_cfg()["early"] is True)
     m.mkt_view = lambda: {"rows": []}
     m._sg_st = lambda: {}
     m._TAPE_IT.update(t=0.0, v=[])
     I = [x for x in m.tape_items(now + 26 * 3600 + 1200) if x["g"] == "x"]
-    ok(f"④ the strip: {' | '.join(x['t'][:50] for x in I)}", I and all(x["go"] == "early" for x in I) and any("يذكر عملتك" in x["t"] for x in I)
-       and any(x["t"].startswith("أسواق التوقعات:") for x in I), I)
-    ok("④ only the listed public endpoints asked (Polymarket · OKX announcements · Binance announcements — no key)",
-       ASK and all(u == m.EARLY_PM_URL or u.startswith("okx:/api/v5/support/announcements?annType=") or u.startswith("https://www.binance.com/bapi/composite/v1/public/cms/")
-                   for u in ASK), sorted(set(ASK))[:6])
+    ok(f"④ the strip: {' | '.join(x['t'][:50] for x in I)}", I and all(x["go"] == "early" and x["t"].startswith("أسواق التوقعات:") for x in I), I)
+    ok("④ only Polymarket asked (public · no key)", ASK and all(u == m.EARLY_PM_URL for u in ASK), sorted(set(ASK))[:6])
     db = m._early_db()
-    ok("④ the file keeps public data only (markets · shares · announcements · what was seen)", set(db) <= {"pm", "pmh", "pm_ok", "pm_ts", "ann", "ann_ok", "ann_ts",
-                                                                                                   "seen", "init"}, list(db))
+    ok("④ the file keeps public data only (markets · shares · what was seen)", set(db) <= {"pm", "pmh", "pm_ok", "pm_ts", "seen", "init"}, list(db))
 finally:
     os.chdir("/")
     shutil.rmtree(R, ignore_errors=True)

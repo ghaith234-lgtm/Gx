@@ -273,9 +273,9 @@ const LAT = /[A-Za-z]{2,}/;
              mine: b.querySelectorAll('.nw-mine').length, on: (document.getElementById('ea_on') || {}).textContent,
              tab: (document.querySelector('.nw-tabs button.on') || {}).textContent } });
   ok(`⚡ «الإشارات المبكرة»: ${ea.sec.join(' · ')} — ${ea.t.map(x => x.slice(0, 60)).join(' | ')}`,
-     /الإشارات المبكرة/.test(ea.tab) && ea.sec.length === 2 && /📣 الإدراج والشطب/.test(ea.sec[0]) && /🎲 أسواق التوقعات/.test(ea.sec[1])
-     && ea.t.some(x => /⛔ شطب · OKX/.test(x) && /يذكر عملتك XRP — عاجل/.test(x)) && ea.t.some(x => /📣 إدراج · Binance/.test(x) && /KITE/.test(x) && !/يذكر عملتك/.test(x))
-     && ea.t.some(x => /Fed Decision in December\?/.test(x) && /No change — 68%/.test(x) && /يظهر التغيّر بعد يوم/.test(x)) && ea.mine >= 1 && ea.on === '✅ تعمل', ea);
+     /الإشارات المبكرة/.test(ea.tab) && ea.sec.length === 1 && /🎲 أسواق التوقعات/.test(ea.sec[0])
+     && !ea.t.some(x => /شطب|إدراج|OKX to delist|KITE/.test(x))                 // v3.36.90: «ادراج وشطب العملات زيله» (ما حُفظ قبلها لا يظهر)
+     && ea.t.some(x => /Fed Decision in December\?/.test(x) && /No change — 68%/.test(x) && /يظهر التغيّر بعد يوم/.test(x)) && ea.on === '✅ تعمل', ea);
   await pg.evaluate(() => document.getElementById('ea_on').click()); await sleep(1300);
   const ea2 = await pg.evaluate(async () => ({ on: (document.getElementById('ea_on') || {}).textContent, tab: (document.querySelector('.nw-tabs button.on') || {}).textContent,
     cfg: (await (await fetch('/api/early', { headers: H() })).json()).cfg }));
