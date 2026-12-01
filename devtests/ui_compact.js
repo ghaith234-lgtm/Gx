@@ -176,7 +176,9 @@ const STATE = () => {
   await pg.evaluate(async d => { const el = CARDS.get(d); el._cmr.click(); await new Promise(r => setTimeout(r, 600)) }, op.dir);
   const ac = await pg.evaluate(async () => { const el = [...ACARDS.values()][0], h0 = el.getBoundingClientRect().height; el._cmr.click(); await new Promise(r => setTimeout(r, 600));
     const h1 = el.getBoundingClientRect().height, btn = [...el.querySelectorAll('button[data-k]')].filter(b => getComputedStyle(b).display !== 'none' && b.getClientRects().length).length;
-    el._cmr.click(); await new Promise(r => setTimeout(r, 600)); return { h0, h1, h2: el.getBoundingClientRect().height, btn } });
+    el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+    for (let k = 0; k < 30 && Math.abs(el.getBoundingClientRect().height - h0) >= 1.5; k++) await new Promise(r => setTimeout(r, 100));   // (a slow machine: wait for the motion to end, ≤ 3 s)
+    return { h0, h1, h2: el.getBoundingClientRect().height, btn } });
   ok(`④ the 🏦 card opens the same way (${Math.round(ac.h0)} → ${Math.round(ac.h1)} px · its buttons back: ${ac.btn}) and closes`, ac.h1 > ac.h0 * 3 && ac.btn >= 3 && Math.abs(ac.h2 - ac.h0) < 1.5, ac);
 
   // ⑥ the refresh keeps an open card · lite ⇒ no animation · off ⇒ full again
@@ -186,6 +188,7 @@ const STATE = () => {
     const ok1 = el.classList.contains('cmpo') && el.firstElementChild === el._cmr && el.querySelectorAll(':scope>.cmini').length === 1;
     const all1 = [...document.querySelectorAll('#grid .card')].every(e => e.querySelectorAll(':scope>.cmini').length <= 1);
     el._cmr.click(); await new Promise(r => setTimeout(r, 500));
+    for (let k = 0; k < 30 && el.classList.contains('cmpo'); k++) await new Promise(r => setTimeout(r, 100));   // (a slow machine: wait for the motion to end, ≤ 3 s)
     return { ok1, all1, closed: !el.classList.contains('cmpo'), cmO: el._cmO, cmC: el._cmC, an: el.getAnimations().length, cls: el.className };
   });
   ok('⑥ the page\'s refresh (twice) keeps an open card open · one row per card, still first', kp.ok1 && kp.all1 && kp.closed, kp);
