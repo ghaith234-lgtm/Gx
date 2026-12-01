@@ -131,9 +131,9 @@ try:
     r0 = V["rows"][0] if V["rows"] else {}
     ok(f"④ the window's data: topic · kind · sources («{r0.get('ico')} {r0.get('nm')} · {r0.get('kd')}») · {len(V['src'])} sources with whether they answer · "
        "the settings", V["ok"] and r0.get("nm") and r0.get("kd") and r0.get("src") and len(V["src"]) == len(m.NEWS_FEEDS)
-       and all(x["ok"] for x in V["src"] if x["k"] in ("coindesk", "fed", "bbc_ar")) and V["cfg"] == {"on": False, "cap": 5, "lang": "ar"}, V["cfg"])
+       and all(x["ok"] for x in V["src"] if x["k"] in ("coindesk", "fed", "bbc_ar")) and V["cfg"] == {"on": False, "cap": 5, "lang": "ar", "early": True}, V["cfg"])
     a1, a2 = m.news_set({"cap": "abc"}), m.news_set({"on": True, "cap": 3})
-    ok(f"④ the settings saved · a wrong cap refused («{a2['msg']}»)", not a1["ok"] and a2["ok"] and m._news_cfg() == {"on": True, "cap": 3, "lang": "ar"}, (a1, a2))
+    ok(f"④ the settings saved · a wrong cap refused («{a2['msg']}»)", not a1["ok"] and a2["ok"] and m._news_cfg() == {"on": True, "cap": 3, "lang": "ar", "early": True}, (a1, a2))
     m.mkt_view = lambda: {"rows": []}
     m._TAPE_IT.update(t=0.0, v=[])
     I = [x for x in m.tape_items(now + 5 * m.NEWS_EVERY + 6) if x["g"] == "n"]

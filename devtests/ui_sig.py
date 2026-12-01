@@ -79,6 +79,11 @@ try:
         "a2": {"s": "decrypt", "l": "en", "k": "crypto", "ti": "Strategy Buys $71.5M in Bitcoin as It Faces Removal From MSCI index", "ln": "https://decrypt.co/b1", "t": _n - 6000},
         "b1": {"s": "bbc_ar", "l": "ar", "k": "general", "ti": "الفيدرالي الأمريكي يبقي أسعار الفائدة دون تغيير", "ln": "https://www.bbc.com/arabic/x1", "t": _n - 8000},
         "b2": {"s": "skynews_ar", "l": "ar", "k": "general", "ti": "الفيدرالي يبقي أسعار الفائدة دون تغيير للمرة الثالثة", "ln": "https://www.skynewsarabia.com/y1", "t": _n - 7000}}})
+    m.save_json_atomic(m.EARLY_FILE, {"init": True, "pm_ts": _n, "ann_ts": _n, "pm_ok": True, "ann_ok": {"okx:delist": True}, "pmh": {},   # ⚡ v3.36.89
+        "pm": [{"id": "e1", "ti": "Fed Decision in December?", "v24": 6279709, "ln": "https://polymarket.com/event/fed-decision-in-december",
+                "mk": [{"id": "1", "l": "No change", "p": 0.68}, {"id": "2", "l": "25 bps decrease", "p": 0.3}]}],
+        "ann": {"okx|delist|d1": {"s": "okx", "k": "delist", "ti": "OKX to delist XRP and ICX spot trading pairs", "ln": "https://www.okx.com/help/d1", "t": _n - 3600},
+                "binance|list|k1": {"s": "binance", "k": "list", "ti": "Binance Will List Kite (KITE)", "ln": "https://www.binance.com/en/support/announcement/k1", "t": _n - 5000}}})
     rnd = random.Random(5)
     NOW = int(time.time())
     T1E, T4E, TDE = NOW // 3600 * 3600 - 3600, NOW // 14400 * 14400 - 14400, NOW // 86400 * 86400 - 86400

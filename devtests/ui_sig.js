@@ -245,14 +245,20 @@ const LAT = /[A-Za-z]{2,}/;
   ok('📰 the strip\'s settings row says what it shows now (السوق كله وما حدث فيه)', /شريط السوق والأحداث/.test(tkDesc) && !/لكل عملة: الاتجاه/.test(tkDesc), tkDesc.slice(0, 200));
   // 🗞️ v3.36.88: الأخبار المهمة
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(400);
-  await pg.evaluate(() => document.getElementById('newsBtn').click()); await sleep(1400);
+  const noBtn = await pg.evaluate(() => !document.getElementById('newsBtn'));
+  await pg.evaluate(() => openTicker()); await sleep(1500);
+  const tkw = await pg.evaluate(() => ({ h: (document.querySelector('#modal h2') || {}).textContent,
+    box: [...document.querySelectorAll('#tk_pxa .ind-al')].map(e => e.innerText.replace(/\s+/g, ' ').slice(0, 80)) }));
+  ok(`🗞️ v3.36.89: no «🗞️ الأخبار» on the strip any more · the window is «${tkw.h}» · its last box: «${(tkw.box.slice(-1)[0] || '')}»`,
+     noBtn && tkw.h === '📈 شريط الأسعار والأحداث' && /^🗞️ الأخبار المهمة والإشارات المبكرة/.test(tkw.box.slice(-1)[0] || '') && tkw.box.length >= 2, tkw);
+  await pg.evaluate(() => [...document.querySelectorAll('#tk_pxa .ind-al button')].find(b => b.textContent.trim() === '🗞️ الأخبار').click()); await sleep(1400);
   const nw = await pg.evaluate(() => { const b = document.getElementById('nw_body'); const its = [...b.querySelectorAll('.nw-it')];
     const a = b.querySelector('a.nw-t');
     return { h: (document.querySelector('#modal h2') || {}).textContent, n: its.length, t: its.map(e => e.innerText.replace(/\s+/g, ' ').trim()),
              img: !!b.querySelector('.nw-it img'), tgt: a && a.target, rel: a && a.rel, href: a && a.getAttribute('href'),
              src: b.querySelectorAll('.nw-src').length, on: (document.getElementById('nw_on') || {}).textContent } });
-  ok(`🗞️ «🗞️ الأخبار» on the strip opens «${nw.h}»: ${nw.n} stories (each told by two sources) — ${nw.t.map(x => x.slice(0, 70)).join(' | ')}`,
-     nw.h === '🗞️ الأخبار المهمة' && nw.n === 2 && nw.t.some(x => /🏛️ الفائدة والتضخم/.test(x) && /الفيدرالي الأمريكي يبقي/.test(x) && /BBC عربي · سكاي نيوز عربية/.test(x))
+  ok(`🗞️ the box's «🗞️ الأخبار» opens «${nw.h}»: ${nw.n} stories (each told by two sources) — ${nw.t.map(x => x.slice(0, 70)).join(' | ')}`,
+     nw.h === '🗞️ الأخبار والإشارات المبكرة' && nw.n === 2 && nw.t.some(x => /🏛️ الفائدة والتضخم/.test(x) && /الفيدرالي الأمريكي يبقي/.test(x) && /BBC عربي · سكاي نيوز عربية/.test(x))
      && nw.t.some(x => /🏢 شركات كبرى/.test(x) && /✅ من نوع الأخبار الإيجابية عادةً/.test(x) && /CoinDesk · Decrypt/.test(x)), nw);
   ok('🗞️ a headline is text only (an <img> in a title is not drawn) · links open outside safely (new tab · noopener) · the sources listed',
      !nw.img && nw.tgt === '_blank' && /noopener/.test(nw.rel) && /noreferrer/.test(nw.rel) && /^https:\/\//.test(nw.href) && nw.src === 11 && nw.on === '✅ تعمل', nw);
@@ -260,6 +266,22 @@ const LAT = /[A-Za-z]{2,}/;
   const nw2 = await pg.evaluate(async () => ({ on: (document.getElementById('nw_on') || {}).textContent, cfg: (await (await fetch('/api/news', { headers: H() })).json()).cfg }));
   ok(`🗞️ the notices switch saves («${nw2.on}» · the server: on=${nw2.cfg && nw2.cfg.on})`, nw2.on === '⏸️ متوقفة' && nw2.cfg && nw2.cfg.on === false, nw2);
   await pg.evaluate(() => document.getElementById('nw_on').click()); await sleep(1200);
+  // ⚡ v3.36.89: الإشارات المبكرة
+  await pg.evaluate(() => [...document.querySelectorAll('.nw-tabs button')].find(b => /الإشارات المبكرة/.test(b.textContent)).click()); await sleep(1400);
+  const ea = await pg.evaluate(() => { const b = document.getElementById('nw_body'); const its = [...b.querySelectorAll('.nw-it')];
+    return { sec: [...b.querySelectorAll('.nw-sec')].map(e => e.textContent), t: its.map(e => e.innerText.replace(/\s+/g, ' ').trim()),
+             mine: b.querySelectorAll('.nw-mine').length, on: (document.getElementById('ea_on') || {}).textContent,
+             tab: (document.querySelector('.nw-tabs button.on') || {}).textContent } });
+  ok(`⚡ «الإشارات المبكرة»: ${ea.sec.join(' · ')} — ${ea.t.map(x => x.slice(0, 60)).join(' | ')}`,
+     /الإشارات المبكرة/.test(ea.tab) && ea.sec.length === 2 && /📣 الإدراج والشطب/.test(ea.sec[0]) && /🎲 أسواق التوقعات/.test(ea.sec[1])
+     && ea.t.some(x => /⛔ شطب · OKX/.test(x) && /يذكر عملتك XRP — عاجل/.test(x)) && ea.t.some(x => /📣 إدراج · Binance/.test(x) && /KITE/.test(x) && !/يذكر عملتك/.test(x))
+     && ea.t.some(x => /Fed Decision in December\?/.test(x) && /No change — 68%/.test(x) && /يظهر التغيّر بعد يوم/.test(x)) && ea.mine >= 1 && ea.on === '✅ تعمل', ea);
+  await pg.evaluate(() => document.getElementById('ea_on').click()); await sleep(1300);
+  const ea2 = await pg.evaluate(async () => ({ on: (document.getElementById('ea_on') || {}).textContent, tab: (document.querySelector('.nw-tabs button.on') || {}).textContent,
+    cfg: (await (await fetch('/api/early', { headers: H() })).json()).cfg }));
+  ok(`⚡ its switch saves and the window stays on its tab («${ea2.on}» · early=${ea2.cfg && ea2.cfg.early})`, ea2.on === '⏸️ متوقفة' && /الإشارات المبكرة/.test(ea2.tab || '')
+     && ea2.cfg && ea2.cfg.early === false, ea2);
+  await pg.evaluate(() => document.getElementById('ea_on').click()); await sleep(1200);
   await pg.evaluate(() => { try { hideModal() } catch (e) {} }); await sleep(400);
   await pg.evaluate(() => { hideModal(); HGO = 'sig'; holyGoNow() });
   await sleep(600);
