@@ -47,7 +47,8 @@ MAX_OPS = 6                # أقصى تبديلات بالدورة الواحد
 CAP_DEF = 0.002            # سقف سعر الرجل الأول (البيع): أسوأ من السعر بـ0.2% أكثر شي
 CAP_B_DEF = 0.0005         # سقف الرجل الثاني (الشراء بالدولار) ضيّق: كميته = الدولار ÷ سعر السقف ⇒ الباقي كسور (0.05%) · ما نفّذ ⇒ يعيد بسعر جديد
 RETRY = (2, 5, 10, 20, 30, 60)
-CLOSE_WAIT = 600.0         # بيعة رجلها الثاني صار بخسارة (قفزة بين الرجلين) ⇒ ينتظر سعراً أحسن حتى 10 دقائق ثم يكمل
+CLOSE_WAIT = 600.0         # بيعة رجلها الثاني صار بخسارة · أو شراء صار أغلى من مستواه بأكثر من BUY_JUMP (قفزة بين الرجلين) ⇒ ينتظر سعراً أحسن حتى 10 دقائق ثم يكمل
+BUY_JUMP = 0.01            # ⏳ v3.36.98: شراء رجله الثاني صار أغلى من نسبة مستواه بأكثر من 1% ⇒ ينتظر نسبة أقرب (مثل البيع) — المالك 05-12
 FAST_N, FAST_GAP = 8, 0.2  # ⚡ v3.36.98: أمر IOC يُحسم بالمنصة بأجزاء من الثانية ⇒ نسأل عنه حتى 8 مرات كل 0.2 ثانية قبل انتظار الدورة الجاية
 HIST_N = 300
 
@@ -966,6 +967,18 @@ def _op_step(state, Q):
             if not op.get("waitlog"):
                 op["waitlog"] = True
                 log_trade_history(SYMBOL, f"⏳ [إكمال التبديل] {MAIN} قفز بين الرجلين — الدولار محجوز ({_n(usd)} {BRIDGE}) ينتظر سعراً لا يخسر (حتى 10 دقائق)")
+            op["wait"] = time.time() + 5
+            save_json(STATE_FILE, state)
+            return False
+    if op["kind"] == "buy" and _f(op.get("got")) <= 0:           # ⏳ v3.36.98: شراء صار أغلى من نسبة مستواه بأكثر من 1% (قفزة بين الرجلين) ⇒ ينتظر
+        bp = _f((_slots(state).get(op["k"]) or {}).get("bp"))
+        exp = usd / (ask * (1 + _f(pr.get("capb"), pr["cap"]))) * (1 - pr["fee"])
+        r_now = _f(op.get("sold")) / exp if exp > 0 else 0.0
+        if bp > 0 and r_now > bp * (1 + BUY_JUMP) and time.time() - _f(op.get("ts")) < CLOSE_WAIT:
+            if not op.get("waitlog"):
+                op["waitlog"] = True
+                log_trade_history(SYMBOL, f"⏳ [إكمال التبديل] النسبة قفزت بين الرجلين — شراء {OTHER} الآن بنسبة {_n(r_now)} ونسبة المستوى {_n(bp)} · "
+                                          f"الدولار محجوز ({_n(usd)} {BRIDGE}) ينتظر نسبة أقرب (حتى 10 دقائق ثم يكمل)")
             op["wait"] = time.time() + 5
             save_json(STATE_FILE, state)
             return False
