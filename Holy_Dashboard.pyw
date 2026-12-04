@@ -1335,6 +1335,39 @@ def _pair_coin_events(st):
     return out
 
 
+def _pair_other_inc(st, booked, since=""):
+    """🔀 p193: ما بقي بالعملة الثانية («الثانية» · «نصفان») — `daily_other` من المحرك يوماً بيوم (لا يُقصّ) — ولم يُقيَّد بعد ⇒
+    [(اليوم، الزيادة)] · `booked` = {اليوم: ما قُيّد} ويتحدّث هنا ⇒ كل جزء مرة واحدة · يوم قبل «بداية جديدة للحسابات» يُعلَّم ولا يُقيَّد ·
+    رقم أصغر مما قُيّد = حالة جديدة للبوت بنفس المجلد ⇒ يُقيَّد كله"""
+    out = []
+    do = st.get("daily_other") if isinstance(st.get("daily_other"), dict) else {}
+    for day in sorted(do):
+        try:
+            cur, b0 = float(do.get(day) or 0), float(booked.get(day) or 0)
+        except Exception:
+            continue
+        if abs(cur - b0) <= 1e-12:
+            continue
+        inc = cur - b0 if cur > b0 else cur
+        booked[day] = round(cur, 12)
+        if (since and day < since) or inc <= 1e-12:
+            continue
+        out.append((day, round(inc, 12)))
+    for d in sorted(booked)[:-800]:
+        booked.pop(d, None)
+    return out
+
+
+def _pair_day_parts(m, x, mn, o, pt):
+    """🔀 p193: ربح اليوم حسب «الربح يذهب إلى» — قاعدة الواجهة نفسها (pairDay): نصفان ⇒ العملتان · عملة ⇒ هي (والأخرى إن كان لها ربح)"""
+    A, B = (m, mn), (x, o)
+    if pt == "half":
+        return [A, B]
+    if pt == "other":
+        return [A, B] if (m and x) else ([A] if m else [B])
+    return [A, B] if x else [A]
+
+
 def _pair_usd_book(b, st, led):
     """💵 v3.36.93 («الربح يذهب إلى: الدولار»): ربح كل بيعة USDT حرّ ⇒ الدفتر الدولاري مرة واحدة بمعرّفها، في يومها (مثل DCA الشرائي) ·
     ما فات سجلَّ البوت (أقدم من آخر 300 تبديل) يُقيَّد اليوم من إجمالي المحرك (`profit_usd`) فلا يضيع شيء · فرق الرئيسية يبقى في دفتر العملات"""
@@ -11790,9 +11823,20 @@ def link_audit(force=False):
             base = (_pair_parts(b)[1] if bt == "grid_pair" else str(b["symbol"]).split("-")[0].upper())
             evs = []
             if bt == "grid_pair":                     # 🔀 v3.36.79
-                for _eid, q, ts, _s in _pair_coin_events(_safe(load_json, paths_of(b)[0], default={}) or {}):
+                _sp6 = _safe(load_json, paths_of(b)[0], default={}) or {}
+                for _eid, q, ts, _s in _pair_coin_events(_sp6):
                     if datetime.fromtimestamp(float(ts or 0)).strftime("%Y-%m-%d") == today:
                         evs.append(("pair", float(q or 0), float(ts or 0)))
+                try:                                  # 🔀 p193: حصة العملة الثانية اليوم = رقم المحرك نفسه (بيعة عمرها أقل من 3 دقائق تنتظر الدفتر)
+                    _xo = float((_sp6.get("daily_other") or {}).get(today) or 0)
+                    if abs(_xo) > 1e-12:
+                        _ob = _pair_parts(b)[0]
+                        any_c = True
+                        ev_all[(_ob, "pair")] = ev_all.get((_ob, "pair"), 0.0) + _xo
+                        if now - float((_sp6.get("last_trade") or {}).get("ts") or 0) >= 180:
+                            ev_old[(_ob, "pair")] = ev_old.get((_ob, "pair"), 0.0) + _xo
+                except Exception:
+                    pass
             if bt == "dca":
                 evs = [("dca", e["q"], e["ts"]) for e in (_safe(bot_day_events, b, today, default=[]) or [])]
             if bt in _REC_T:
@@ -12921,6 +12965,10 @@ def _rep_map_svg(fv):
             y = TOP + i * (RH + GAP)
             pos[b["id"]] = (XB, y + RH / 2)
             sub = (f'اليوم {L("+%.4f$" % float(b.get("u_today") or 0))}' if b.get("usd") else "")
+            _P = b.get("pair") or {}
+            if _P and _P.get("pt") != "usd":           # 🔀 p193: شبكة عملتين — ربح اليوم بعملته حسب «الربح يذهب إلى»
+                sub = "اليوم " + " · ".join(L(f"{float(v or 0):+.4g} {c}") for v, c in
+                                            _pair_day_parts(float(_P.get("m") or 0), float(_P.get("x") or 0), _P.get("mn"), _P.get("o"), _P.get("pt")))
             if b.get("coin") and float(b.get("c_today") or 0):
                 sub = (sub + " · " if sub else "") + "🪙 " + L(f'+{float(b["c_today"]):.6g} {E(b.get("base"))}')
             g.append(f'<rect x="{XB}" y="{y}" width="{WB}" height="{RH}" rx="10" fill="#fff" stroke="#cfcbdc"/>'
@@ -13625,6 +13673,7 @@ def coin_ledger_tick():
     bots = cl.setdefault("bots", {})
     changed = False
     live_g = set()                                     # 🔢 v3.25.4: كل حدث لسه بسجل بوت
+    since_o = _safe(_books_since, default="") or ""     # 🔀 p193: أيام العملة الثانية قبل «بداية جديدة» لا تُقيَّد
     for b in bot_dirs().values():
         c0 = b.get("cfg") or {}
         if c0.get("is_demo"):
@@ -13665,6 +13714,20 @@ def coin_ledger_tick():
             be[src] = round(float(be.get(src) or 0) + q, 10)
             journal("profit", f"🪙 {q:+.8g} {base} ربح محرّر بالعملة — {'DCA بيعي' if src == 'dca' else ('البوت الدوري' if src == 'rec' else ('شبكة عملتين' if src == 'pair' else 'تحرير إعادة الاستثمار'))} · يوم {day}", "ok",
                     bot=key, sym=b["symbol"], event=eid, coin=q, base=base, day=day)
+        if c0.get("bot_type") == "grid_pair":          # 🔀 p193: حصة العملة الثانية («الثانية» · «نصفان») بيومها — من دفتر المحرك
+            o_ = _pair_parts(b)[0]
+            bk = cl.setdefault("pair_o", {}).setdefault(key, {})
+            b_old = dict(bk)
+            for day, q in _pair_other_inc(st, bk, since_o):
+                e = daily.setdefault(day, {}).setdefault(o_, {"dca": 0.0, "ri": 0.0})
+                e["pair"] = round(float(e.get("pair") or 0) + q, 10)
+                tot["pair"][o_] = round(float(tot["pair"].get(o_) or 0) + q, 10)
+                be = bots.setdefault(key, {"sym": b["symbol"], "type": "grid_pair"})
+                be["pair_o"] = round(float(be.get("pair_o") or 0) + q, 10)
+                journal("profit", f"🪙 {q:+.8g} {o_} ربح بالعملة الثانية — شبكة عملتين {o_}/{base} (يبقى داخل البوت) · يوم {day}", "ok",
+                        bot=key, sym=b["symbol"], event="pair_o:" + day, coin=q, base=o_, day=day)
+            if bk != b_old:
+                changed = True
     if changed:
         cl["seen"] = list(dict.fromkeys([x for x in seen_l if x in live_g] + seen_l[-30000:]))   # 🔢 v3.25.4: اللي لسه بسجلات البوتات ما ينمسح
         try:
@@ -13816,6 +13879,29 @@ def coin_trade_tick():
             e["q"] = round(float(e.get("q") or 0) + q, 10)
             e["qr"] = round(float(e.get("qr") or 0) + qr, 10)
             e["c"] = int(e.get("c") or 0) + 1
+        if bt == "grid_pair":                           # 🔀 p193: حصة العملة الثانية — سطر خاص بها بعملتها (البيعات بيومها)
+            o_, ko = _pair_parts(b)[0], key + "|o"
+            bk = T.setdefault("pair_o", {}).setdefault(key, {})
+            b_old = dict(bk)
+            inc = _pair_other_inc(st, bk, since)
+            if inc or ko in meta:
+                m1 = {"sym": b["symbol"], "type": bt, "b": o_, "pk": key}
+                if meta.get(ko) != m1:
+                    meta[ko] = m1
+                    changed = True
+            nd = {}
+            for s in (st.get("swaps") or []) if inc else []:
+                try:
+                    if isinstance(s, dict) and s.get("kind") == "sell":
+                        nd[_ct_day(s.get("t"))] = nd.get(_ct_day(s.get("t")), 0) + 1
+                except Exception:
+                    continue
+            for day, q in inc:
+                e = daily.setdefault(day, {}).setdefault(ko, {"b": o_, "q": 0.0, "qr": 0.0, "c": 0})
+                e["q"] = round(float(e.get("q") or 0) + q, 10)
+                e["c"] = max(int(e.get("c") or 0), nd.get(day, 0), 1)
+            if bk != b_old:
+                changed = True
     if _safe(_ct_earn_book, T, daily, meta, since, default=False):
         changed = True
     if first:
@@ -13874,7 +13960,8 @@ def _ct_name(k, m, live, dup):
         return f"{base} · {t} (قبل v3.30 · محذوف/قديم)"
     if m.get("type") == "rec_sell" and m.get("mode"):
         t += " · " + ("بالمعدل" if m["mode"] == "avg" else "كل أمر على حدة")
-    return f"{base} · {t}" + (" · " + k if dup else "") + ("" if k in live else " (محذوف)")
+    pk = m.get("pk") or k                               # 🔀 p193: سطر العملة الثانية («البوت|o») باسم بوته
+    return f"{base} · {t}" + (" · " + pk if dup else "") + ("" if pk in live else " (محذوف)")
 
 
 def coin_trade_period(start, end, tick=False):
@@ -13914,7 +14001,7 @@ def coin_trade_period(start, end, tick=False):
         t = B["q"] + B["qr"]
         out.append({"k": k, "name": _ct_name(k, m, live, grp.get((m.get("b"), m.get("type"), bool(m.get("old"))), 0) > 1),
                     "b": B["b"], "type": m.get("type") or "", "tl": _CT_TL.get(m.get("type"), ""), "mode": m.get("mode") or "",
-                    "live": k in live or m.get("type") == "earn", "old": bool(m.get("old")), "q": round(B["q"], 10), "qr": round(B["qr"], 10), "t": round(t, 10),
+                    "live": (m.get("pk") or k) in live or m.get("type") == "earn", "old": bool(m.get("old")), "q": round(B["q"], 10), "qr": round(B["qr"], 10), "t": round(t, 10),
                     "c": B["c"], "act": sum(1 for v in B["d"].values() if abs(v) > 1e-14),
                     "best": {"d": best[0], "v": best[1]} if best and best[1] > 1e-14 else None, "days": B["d"]})
     out.sort(key=lambda x: (x["b"], -x["t"], x["k"]))
@@ -14861,6 +14948,16 @@ def flow_view():
             except Exception:
                 alive = False
             base = str(b["symbol"]).split("-")[0].upper()
+            pr_ = None
+            if bt == "grid_pair":                        # 🔀 p193: ربحه عملة تبقى داخل البوت ⇒ لا خط دولار إلا مع «الدولار» (أو ما سبق منه)
+                o_, base = _pair_parts(b)
+                pt_ = str((st.get("pair") or {}).get("pt") or "main")
+                usd_flow = pt_ == "usd" or kt.get(key, 0.0) > 1e-12 or abs(u_today) > 1e-12 or u_wait > 1e-12
+                coin_bot = False
+                _fz = lambda x: float(x or 0)
+                pr_ = {"pt": pt_, "mn": base, "o": o_, "m": round(_fz((st.get("daily") or {}).get(today)), 12),
+                       "x": round(_fz((st.get("daily_other") or {}).get(today)), 12), "tm": round(_fz(st.get("total_profit")), 12),
+                       "tx": round(_fz(st.get("profit_other")), 12)}
             nid = "b:" + key
             bl.append({"id": nid, "key": key, "name": os.path.basename(str(b["dir"]).rstrip("/\\")) or key, "sym": b["symbol"],
                        "base": base, "type": bt, "alive": alive, "usd": usd_flow, "coin": coin_bot,
@@ -14868,7 +14965,7 @@ def flow_view():
                                "c": ri.get("c") or ""} if ri and ri.get("used") else None),
                        "u_today": round(u_today, 6), "u_wait": round(u_wait, 6), "c_today": round(c_today, 10),
                        "u_tot": round(sum(float(v or 0) for d, v in daily.items() if d >= since), 6),
-                       "dca_paused": bool(st.get("paused"))})
+                       "dca_paused": bool(st.get("paused")), "pair": pr_})
             if usd_flow:                                     # 💵 البوت ⇒ 📥 المحرر (كل دولاره — قبل التوزيع)
                 lines.append({"id": f"ur|{key}", "from": nid, "to": rnode(wid), "k": "usd", "pct": None,
                               "t": round(kt.get(key, 0.0), 10), "c": "USDT"})
@@ -34266,7 +34363,7 @@ async function ctModal(){
     '<h3 style="font-size:13px;margin:14px 0 6px">كل بوت على حدة</h3><div style="overflow-x:auto"><table class="dntbl"><thead><tr><th>البوت</th><th>اليوم</th><th>الإجمالي</th><th>دورات</th></tr></thead><tbody>'+
     (A.bots||[]).map(b=>{const t=tb[b.k];return `<tr><td>${gEsc(b.name)}</td><td class="num">${t?fmtCoin(t.t)+' '+gEsc(b.b):'—'}</td><td class="num">${fmtCoin(b.t)} ${gEsc(b.b)}</td><td class="num">${b.c||'—'}</td></tr>`}).join('')+'</tbody></table></div>'}
   showModal(`<h2>🪙 ربح تداول العملات</h2>${h}
-    <p style="font-size:11px;color:var(--mut2);margin-top:10px;line-height:1.8">مثل «ربح التداول اليومي» بالدولار لكن للبوتات التي ربحها عملة: DCA البيعي (صافي كل دورة بعد العمولة) والدوري البيعي (المحرر + المعاد استثماره من كل صفقة) — في يوم تحقيقه · كل بوت على حدة · يبقى بعد حذف البوت. يختلف عن «🪙 ربح المحرر للعملات» لأن ذلك يحسب العملة التي تحرّرت (مع عملة تحرير إعادة استثمار الجرد) — حسابات فقط، لا يتدخل في عمل البوت.</p>
+    <p style="font-size:11px;color:var(--mut2);margin-top:10px;line-height:1.8">مثل «ربح التداول اليومي» بالدولار لكن للبوتات التي ربحها عملة: DCA البيعي (صافي كل دورة بعد العمولة) والدوري البيعي (المحرر + المعاد استثماره من كل صفقة) وشبكة عملتين (ربح كل بيعة بالعملة الرئيسية، وحصة العملة الثانية في سطر خاص بها حسب «الربح يذهب إلى») — في يوم تحقيقه · كل بوت على حدة · يبقى بعد حذف البوت. يختلف عن «🪙 ربح المحرر للعملات» لأن ذلك يحسب العملة التي تحرّرت (مع عملة تحرير إعادة استثمار الجرد) — حسابات فقط، لا يتدخل في عمل البوت.</p>
     <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`);
 }
 function drawSpark(a){if(!a||!a.length){$('#spark').innerHTML='';return}
@@ -38434,7 +38531,11 @@ function flTickCd(){const r=FL.data;if(!r)return;const left=r.to_midnight-(Date.
   document.querySelectorAll('[data-cd]').forEach(el=>el.textContent=flHMS(left))}
 function flBot(b){
   const rows=[];
-  if(b.usd){rows.push(`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`);
+  const P_=b.pair;   // 🔀 p193: شبكة عملتين — ربحها عملة داخل البوت (حسب «الربح يذهب إلى») · الدولار يبقى بمكانه
+  if(P_&&P_.pt!=='usd'){pairDay({today:P_.m,today_other:P_.x,pt:P_.pt},P_.mn,P_.o).s.split(' · ').forEach((x,i)=>rows.push(`<div class="r"><span>${i?'':'🔀 اليوم'}</span><b class="c" dir="ltr">${flE(x)}</b></div>`));
+    rows.push(`<div class="r" title="ربح شبكة عملتين يبقى داخل البوت بعملته — لا يذهب إلى «📥 الربح المحرر» ولا إلى المُراكِمات"><span>📍 الربح</span><b>داخل البوت</b></div>`);
+    if(b.usd&&Math.abs(+b.u_today||0)>1e-12)rows.push(`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`)}
+  else if(b.usd){rows.push(`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`);
     if(b.u_wait>b.u_today+1e-9)rows.push(`<div class="r"><span>⏳ ينتظر التوزيع</span><b class="u">${fl$(b.u_wait)}</b></div>`)}
   else if(b.type!=='dca'&&b.type!=='rec_sell')rows.push(`<div class="r"><span>💵 الدولار</span><b>كله داخل الأوامر</b></div>`);
   if(b.ri)rows.push(`<div class="r" title="ربح معاد استثماره — يبقى في مكانه داخل الأوامر حتى يتحرّر (سحب/إيقاف)"><span>💠 داخل الأوامر${b.ri.on?' '+b.ri.pct+'%':''}</span><b class="v">${b.ri.c?flQ(b.ri.held,b.ri.c):fl$(b.ri.held)}</b></div>`);
@@ -38611,7 +38712,12 @@ function flInfo(id){
     <p style="font-size:11px;color:var(--mut2);margin-top:6px">${(+R.today||0)<=0?'📉 لا يوجد ربح صافٍ اليوم حتى الآن ⇒ لا يُوزَّع شيء.':'💵 المبالغ من ربح اليوم حتى الآن — تكبر معه، وتثبت بعد منتصف الليل.'} ⏸ الموقوف يأخذ نصيبه (لكنه لا يشتري) · 🕐 الذي يبدأ في يوم قادم لا يأخذ.</p>`:''}`}
   else{for(const w of r.wallets)for(const b of w.bots)if(b.id===id){title=`${flIco(b.type)} ${flE(b.name)} · ${flE(b.sym)} · ${flE(w.label)}`;
     const bb=botOf(b.key),R=bb&&bb.rec;botKey=b.key;
-    h=(R?flRec(bb,R):'')+`<table class="pf-tab"><tr><td>💵 ربح اليوم</td><td class="n">${fl$(b.u_today)}</td></tr><tr><td>⏳ لم يُقيَّد بعد (يُوزَّع في نهاية اليوم)</td><td class="n">${fl$(b.u_wait)}</td></tr>
+    const P_=b.pair;   // 🔀 p193
+    if(P_&&P_.pt!=='usd'){const ptl={main:'العملة الرئيسية ('+P_.mn+')',other:'العملة الثانية ('+P_.o+')',half:'نصفان بين العملتين'}[P_.pt]||P_.pt;
+      h=`<p style="font-size:12.5px;color:var(--mut);line-height:1.9">📍 ربح «شبكة عملتين» عملةٌ تبقى داخل البوت — لا يذهب إلى «📥 الربح المحرر» ولا إلى المُراكِمات، ويُسجَّل يوماً بيوم بعملته في «🪙 ربح تداول العملات».</p>
+      <table class="pf-tab"><tr><td>💎 الربح يذهب إلى</td><td class="n">${flE(ptl)}</td></tr><tr><td>🔀 ربح اليوم</td><td class="n"><span dir="ltr">${flE(pairDay({today:P_.m,today_other:P_.x,pt:P_.pt},P_.mn,P_.o).s)}</span></td></tr>
+      <tr><td>💎 الربح الكلي</td><td class="n"><span dir="ltr">${flE(pairTot({profit:P_.tm,profit_other:P_.tx,pt:P_.pt},P_.mn,P_.o).map(x=>pairS(x[0])+' '+x[1]).join(' · '))}</span></td></tr></table>`}
+    else h=(R?flRec(bb,R):'')+`<table class="pf-tab"><tr><td>💵 ربح اليوم</td><td class="n">${fl$(b.u_today)}</td></tr><tr><td>⏳ لم يُقيَّد بعد (يُوزَّع في نهاية اليوم)</td><td class="n">${fl$(b.u_wait)}</td></tr>
     <tr><td>💵 منذ ${flE(r.since)}</td><td class="n">${fl$(b.u_tot)}</td></tr>${b.ri?`<tr><td>💠 داخل الأوامر (${b.ri.on?'إعادة استثمار '+b.ri.pct+'%':'موقوفة'})</td><td class="n">${b.ri.c?flQ(b.ri.held,b.ri.c):fl$(b.ri.held)}</td></tr>`:''}
     ${b.coin?`<tr><td>🪙 عملة اليوم</td><td class="n">${fmtQ(b.c_today)} ${flE(b.base)}</td></tr>`:''}</table>`}}
   if(outs.length)h+=`<h3 style="font-size:13px;margin:12px 0 4px">⬇️ ينزل إلى (المجموع منذ ${flE(r.since)})</h3><table class="pf-tab">${outs.map(row).join('')}</table>`;

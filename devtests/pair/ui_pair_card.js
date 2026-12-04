@@ -7,6 +7,7 @@
 //   ⑧ v3.36.92: a swap stuck 25 minutes — the card, ⚙ its details and a skin say since when and why · the skins' «اليوم» by the choice
 //   ⑨ v3.36.93: «الربح يذهب إلى: الدولار» — the card, ⚙ its details, a skin and the compact row in USDT
 //   ⑩ v3.36.95: the big white profit by «الربح يذهب إلى» — نصفان ⇒ both coins (skins ج · ب · OKX · ⚙ details · a phone) · one coin ⇒ that one
+//   ⑪ v3.36.96: the map 🗺️ — the node «🔀 اليوم» by the choice (a coin per line) · «📍 الربح داخل البوت» · no dollar line · its window
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -217,6 +218,38 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   { const k = await bigOf('c');
     ok(`⑩ the main coin ⇒ the big profit «${k.v}» in XRP only · «💎 الربح بالعملة الرئيسية» (as before)`, /^1\.2 ?XRP$/.test(k.v) && /💎 الربح بالعملة الرئيسية/.test(k.t), k) }
   await ctx.close();
+  // ⑪ 🗺️ p193 (v3.36.96 · the owner: «قصدي ينحسب بالخريطة»): the two-coin bot in the map — «🔀 اليوم» by «الربح يذهب إلى» (one coin per
+  //   line) · «📍 الربح داخل البوت» · no «💵 اليوم» and no dollar line to «📥 الربح المحرر» · its window: the choice, today and the total
+  { const J = JSON.parse(S0), td = new Date(), day = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+    J.pair.pt = 'half'; J.op = null; J.usd_booked = 0; J.total_profit = 0.287018; J.profit_other = 0.215929;
+    J.daily = Object.assign({}, J.daily || {}, { [day]: 0.0724495 }); J.daily_other = { [day]: 0.215929 };
+    await sleep(1200); fs.writeFileSync(SP, JSON.stringify(J)) }
+  const flNode = () => pg.evaluate(() => { const n = [...document.querySelectorAll('.fl-b')].find(x => /LINK/.test(x.innerText));
+    return n ? { t: n.innerText.replace(/\s+/g, ' '), u: n.dataset.u, fit: n.scrollWidth - n.clientWidth } : null });
+  for (const vp of [null, { width: 390, height: 840 }]) {
+    ({ ctx, pg } = await page(br, errs, vp ? { vp } : {}));
+    await pg.evaluate(() => openFlow());
+    await pg.waitForFunction(() => [...document.querySelectorAll('.fl-b')].some(x => /LINK/.test(x.innerText)), null, { timeout: 20000 }).catch(() => {});
+    const fn = await flNode(), w = vp ? vp.width : 1280;
+    ok(`⑪ 🗺️ the map (${w}): the two-coin node «🔀 اليوم +0.0724495 XRP · +0.215929 LINK» (a coin per line) · «📍 الربح داخل البوت» · no «💵» — nothing cut`,
+       fn && /🔀 اليوم/.test(fn.t) && /\+0\.0724495 XRP/.test(fn.t) && /\+0\.215929 LINK/.test(fn.t) && /📍 الربح ?داخل البوت/.test(fn.t) && !/💵/.test(fn.t)
+       && fn.u === '0' && fn.fit <= 1, fn);
+    if (!vp) {
+      const nl = await pg.evaluate(() => ((FL.data || {}).lines || []).filter(l => /^b:/.test(l.from) && l.k === 'usd').map(l => l.id));
+      ok('⑪ … no dollar line from it to «📥 الربح المحرر»', nl.length === 0, nl);
+      await pg.evaluate(() => { const n = [...document.querySelectorAll('.fl-b')].find(x => /LINK/.test(x.innerText)); if (n) n.click() }); await sleep(800);
+      const fw = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
+      ok('⑪ … its window: «الربح يذهب إلى نصفان بين العملتين» · today in both coins · «الربح الكلي +0.287018 XRP · +0.215929 LINK» · stays inside the bot · no «💵 ربح اليوم»',
+         /الربح يذهب إلى ?نصفان بين العملتين/.test(fw) && /ربح اليوم ?\+0\.0724495 XRP · \+0\.215929 LINK/.test(fw)
+         && /الربح الكلي ?\+0\.287018 XRP · \+0\.215929 LINK/.test(fw) && /تبقى داخل البوت/.test(fw) && !/💵 ربح اليوم/.test(fw), fw.slice(0, 700));
+      if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'pair_map_window.png') });
+    } else {
+      const ovM = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      ok(`⑪ … a phone (390): the map page has no sideways scroll (${ovM})`, ovM <= 1, ovM);
+      if (SHOTS) { const n = pg.locator('.fl-b', { hasText: 'LINK' }).first(); await n.scrollIntoViewIfNeeded(); await sleep(1500);
+        await n.screenshot({ path: path.join(SHOTS, 'pair_map_node_390.png') }) } }
+    await ctx.close() }
+  fs.writeFileSync(SP, S0); await sleep(1200);
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
   const ov = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
