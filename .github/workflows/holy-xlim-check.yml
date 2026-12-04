@@ -1,0 +1,26 @@
+name: Holy XRP limit probe
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/xrp_limit_probe.py', 'ci/RUN_XLIM', '.github/workflows/holy-xlim-check.yml']
+permissions:
+  contents: read
+jobs:
+  xlim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: XRP — the minute of the refused sell (trades vs index) + OKX's live price limit vs bid and index — public data, no keys, no orders
+        run: |
+          pip install -q requests
+          python3 ci/xrp_limit_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holyxlim
+          path: /tmp/holyxlim.json
+          if-no-files-found: ignore
