@@ -9,7 +9,8 @@
   • مستوى j: نسبة الشراء bp = R0 × (1+g)^j · نسبة البيع sp = bp × (1+g)   (g = grid_percentage)
   • كل شراء تحت = نفس كمية الرئيسية (main_value) — مثل ♾️: كل شراء نفس الدولار · بيعته = نفس كمية الثانية المشتراة بنسبة أعلى بـg
   • فوق البداية: up_levels مستوى يبيع من عملات المحفظة الثانية «كأنها اشتُريت» بنسبتها · تحت البداية: down_levels شراء
-  • الربح بالرئيسية (profit_to = main) — أو بالثانية (other) — أو نصفان (half)
+  • الربح بالرئيسية (profit_to = main) — أو بالثانية (other) — أو نصفان (half) — أو بالدولار (usd: البيع يشتري الرئيسية بقدر كلفتها
+    فقط والباقي يبقى USDT ربحاً حراً بالمحفظة — profit_usd · daily_usd)
   • ⛔ لا أوامر قاعدة على المنصة: البوت يحفظ «الأمرين التاليين» (الشراء الأقرب تحت والبيع الأقرب فوق) ويراقب النسبة كل ثانيتين
   • التبديل = رجلان بنفس اللحظة عبر الدولار (BRIDGE · USDT): بيع ← دولار ← شراء · كل رجل أمر محدد فوري (IOC) بسقف سعر
     (slip_cap) ⇒ القفزة المفاجئة ما تعطي سعراً سيئاً · ينفّذ جزئياً ⇒ يكمل الباقي بسعر جديد
@@ -555,7 +556,7 @@ def _cfg():
     cap = _f(config.get("slip_cap"), CAP_DEF)
     capb = min(cap, _f(config.get("slip_cap_b"), CAP_B_DEF))
     pt = str(config.get("profit_to") or "main")
-    return {"g": g, "mv": mv, "dn": dn, "up": up, "fee": fee, "cap": cap, "capb": capb, "pt": pt if pt in ("main", "other", "half") else "main",
+    return {"g": g, "mv": mv, "dn": dn, "up": up, "fee": fee, "cap": cap, "capb": capb, "pt": pt if pt in ("main", "other", "half", "usd") else "main",
             "r0": _f(config.get("forced_base_ratio"))}
 
 
@@ -613,6 +614,7 @@ def _born(state):
     state["slots"] = S
     state.setdefault("total_profit", 0.0)            # بالعملة الرئيسية
     state.setdefault("profit_other", 0.0)            # بالعملة الثانية (profit_to = other / half)
+    state.setdefault("profit_usd", 0.0)              # 💵 بالدولار (profit_to = usd) — حرّ بالمحفظة (ليس من دفاتر البوت)
     state.setdefault("usd_dust", 0.0)
     state["main_book"] = round(c["dn"] * c["mv"], 12)  # الرئيسية الحرة للبوت (للشراءات)
     state["main_start"] = state["main_book"]
@@ -788,6 +790,8 @@ def _start_op(state, key, s, kind, Q):
         return False
     op = {"id": _seq(state), "k": key, "kind": kind, "ts": time.time(), "r_at": Q["r_buy"] if kind == "buy" else Q["r_sell"],
           "plan_sz": sz, "keep": round(keep, 12), "a": _leg(state, inst, side, sz, px), "b": None, "usd": 0.0, "sold": 0.0, "got": 0.0, "tries": 0}
+    if kind == "sell" and pr["pt"] == "usd":
+        op["pu"] = True                                       # 💵 الرجل الثاني يشتري الكلفة فقط · الباقي ربح بالدولار
     state["op"] = op
     if save_json(STATE_FILE, state) is not True:              # ✋ القيد ما انحفظ ⇒ ما نرسل
         state["op"] = None
@@ -816,6 +820,37 @@ def _worst_main_per_other(Q, pr):
     """كم رئيسية يرجع من وحدة ثانية بأسوأ سعر يسمح به السقف بعد عمولتين"""
     f, cap = pr["fee"], pr["cap"]
     return Q["o"][0] * (1 - cap) * (1 - f) / (Q["m"][1] * (1 + cap)) * (1 - f)
+
+
+def _sell_cost(s, op):
+    """كلفة البيعة بالرئيسية (نفس حساب الإغلاق): الخانة كلها أو بقدر ما انباع + كلفة كسور الدولار اللي رجعت ويّاها"""
+    qt = s.get("q", 0.0) + s.get("dq", 0.0)
+    plan = _f(op.get("plan_sz")) or qt
+    lot = SPEC[INST_O].get("lotSz") or 1e-6
+    sold = _f(op.get("sold"))
+    full = sold >= plan - lot * 0.5
+    cost = s.get("c", 0.0) if full else s.get("c", 0.0) * (sold / plan if plan > 0 else 1.0)
+    return cost + _f(op.get("dust_cost"))
+
+
+def _pu_left(state, op):
+    """💵 (profit_to = usd) كم رئيسية باقي يشتريها الرجل الثاني حتى ترجع الكلفة · ≤ 0 ⇒ اكتملت"""
+    s = _slots(state).get(op.get("k")) or {}
+    return _sell_cost(s, op) - _f(op.get("got"))
+
+
+def _pu_tol():
+    """فرق تافه ما يستاهل أمراً (1% من أدنى حجم للرئيسية أو خطوة واحدة) — أقل منه تعتبر الكلفة رجعت"""
+    return max(SPEC[INST_M].get("lotSz") or 1e-6, 0.01 * float(SPEC[INST_M].get("minSz") or 0))
+
+
+def _pu_fee(op, pr):
+    """عمولة الرجل الثاني متوقعة من الرجل الأول نفسه (نفس الحساب): عمولة بالدولار ⇒ نسبتها · بلا عمولة بالعملة (OKB) ⇒ 0"""
+    a = op.get("a") or {}
+    v = _f(a.get("acc")) * _f(a.get("avg"))
+    if v > 0:
+        return min(0.01, max(0.0, _f(a.get("fee")) / v))
+    return _f(pr.get("fee"))
 
 
 def _op_tick(state, Q):
@@ -866,6 +901,14 @@ def _op_step(state, Q):
     ask = Q["o"][1] if tgt == INST_O else Q["m"][1]
     px = _px_round(ask * (1 + _f(pr.get("capb"), pr["cap"])), tgt, up=True)
     qty = fmt_qty(usd / px * (1 - 1e-9), tgt) if px > 0 else 0.0
+    if op.get("pu") and qty > 0:                                 # 💵 يشتري الكلفة فقط (لا أقل من أدنى حجم) · الباقي يبقى دولاراً ربحاً
+        left = _pu_left(state, op)
+        if left <= _pu_tol():
+            qty = 0.0
+        else:
+            lot_m = SPEC[INST_M].get("lotSz") or 1e-6
+            need = max(_step_round(left / (1 - _pu_fee(op, pr)), lot_m, ROUND_CEILING), float(SPEC[INST_M].get("minSz") or 0))
+            qty = min(qty, need)
     if qty <= 0:
         return _close_op(state, op)
     if time.time() < _f(op.get("wait")):
@@ -916,6 +959,9 @@ def _close_op(state, op):
     lines = []
     sold, got = _f(op.get("sold")), _f(op.get("got"))
     dust = max(0.0, _f(op.get("usd")))
+    pu = 0.0
+    if op.get("pu") and op["kind"] == "sell" and s is not None and got > 0 and _pu_left(state, op) <= _pu_tol():
+        pu, dust = dust, 0.0                                     # 💵 الكلفة رجعت رئيسية ⇒ الباقي ربح بالدولار (حرّ · ليس من دفاتر البوت)
     state["usd_dust"] = round(_f(state.get("usd_dust")) + dust, 10)
     t = time.time()
     day = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
@@ -959,6 +1005,13 @@ def _close_op(state, op):
         if len(dd) > 400:
             for k_ in sorted(dd)[:-400]:
                 dd.pop(k_, None)
+        if pu > 0:                                              # 💵 الربح بالدولار
+            state["profit_usd"] = round(_f(state.get("profit_usd")) + pu, 10)
+            du = state.setdefault("daily_usd", {})
+            du[day] = round(_f(du.get(day)) + pu, 10)
+            if len(du) > 400:
+                for k_ in sorted(du)[:-400]:
+                    du.pop(k_, None)
         kept = 0.0
         if full:
             left = max(0.0, qt - sold)
@@ -984,18 +1037,24 @@ def _close_op(state, op):
                 s.update(q=left, dq=0.0, c=cleft)
         r_eff = got / sold if sold > 0 else 0.0
         sgn = "+" if profit >= 0 else "-"
-        txt = (f"🔴 [بيع] {OTHER} مقابل {MAIN}: النسبة {_n(r_eff)} | الكمية: {_n(sold)} {OTHER} -> {_n(got)} {MAIN} | الربح: {sgn}{_n(abs(profit))} {MAIN}"
-               + (f" + {_n(kept)} {OTHER}" if kept > 0 else ""))
+        if pu > 0:                                              # 💵 الربح بالدولار أولاً (وفرق الرئيسية بعده إن وُجد — من تقريب خطوة المنصة)
+            txt = (f"🔴 [بيع] {OTHER} مقابل {MAIN}: النسبة {_n(r_eff)} | الكمية: {_n(sold)} {OTHER} -> {_n(got)} {MAIN} | الربح: +{_n(pu)} {BRIDGE}"
+                   + (f" {sgn} {_n(abs(profit))} {MAIN}" if _n(abs(profit)) != "0" else ""))
+        else:
+            txt = (f"🔴 [بيع] {OTHER} مقابل {MAIN}: النسبة {_n(r_eff)} | الكمية: {_n(sold)} {OTHER} -> {_n(got)} {MAIN} | الربح: {sgn}{_n(abs(profit))} {MAIN}"
+                   + (f" + {_n(kept)} {OTHER}" if kept > 0 else ""))
         if full:
             txt += f" -> تم تجهيز شراء بنسبة: {_n(s['bp'])} · 🔀 المستوى {s['j']} · البيعة {n_sale}"
         else:
             txt += f" · 🧩 تنفيذ جزئي — الباقي {_n(s['q'])} {OTHER} ينتظر · 🔀 المستوى {s['j']}"
         lines.append(txt)
         state["last_trade"] = {"side": "sell", "ratio": round(r_eff, 12), "qty": round(sold, 12), "main": round(got, 12), "profit": round(profit, 12),
-                               "kept": round(kept, 12), "ts": t, "slot": op["k"], "n": int((state.get("last_trade") or {}).get("n") or 0) + 1}
+                               "kept": round(kept, 12), "usd": round(pu, 10), "ts": t, "slot": op["k"], "n": int((state.get("last_trade") or {}).get("n") or 0) + 1}
     h = state.setdefault("swaps", [])
     h.append({"t": round(t, 1), "kind": op["kind"], "j": s["j"], "sold": round(sold, 12), "got": round(got, 12),
               "profit": round(_f(state["last_trade"].get("profit")) if op["kind"] == "sell" else 0.0, 12)})
+    if pu > 0:
+        h[-1]["usd"] = round(pu, 10)                            # 💵 ربح البيعة بالدولار (للوحة: الدفتر الدولاري مرة وحدة لكل بيعة)
     del h[:-HIST_N]
     state["op"] = None
     return _commit(state, lines)

@@ -14,9 +14,14 @@
 #     ⑤ the internet goes down right after the first leg for an hour · the exchange refuses the second leg 40 times in a row
 #     ⑥ the main coin jumps 3% between the two legs of a sale and does not come back ⇒ waits 10 minutes, then completes (the
 #        dollar is exact; only the price was not)
+#     ⑦ (v3.36.93 · the owner: «اضف الربح يذهب للدولار وجربه بكل التفاصيل اخاف يوجد ثغرات») profit to the dollar: a sale buys back
+#        only its cost in XRP — the rest is the profit in USDT (free in the wallet, not the bot's): the cost comes back whole even
+#        with partial fills · OKB fees · VIP fees · a dollar frozen for hours · a jump that stays (then no dollar profit, the XRP loss
+#        written as it is) · the dollar of the bot's orders = its books + the dollar profit · the dollar profit = Σ of the 🔴 lines
+#     ⑧ a sale whose dollar cannot buy the smallest XRP order while the leftover dollar of an earlier swap rides with it: that
+#        leftover's cost stays with the bot (v3.36.92 dropped it — the next sale then showed it as profit)
 #   python3 devtests/pair/t_usd.py [--only=N] [-q]
 import math, os, random, sys
-from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pairsim as P
 
@@ -62,9 +67,16 @@ class UBot(P.PBot):
             i = me.ex.ins[tgt]
             mn = max(i["mn"], i["lot"])
             px_up = me.ex.ask(tgt) * (1 + D(str(pr.get("capb") or pr.get("cap") or 0)))
-            me.swaps.append({"kind": op["kind"], "left": D(str(max(0.0, float(op.get("usd") or 0)))), "bound": mn * px_up * D("1.05") + D("1e-9"),
-                             "sold": D(str(op.get("sold") or 0)), "got": D(str(op.get("got") or 0)), "t": me.clock.t})
-            return close0(state, op)
+            pu0 = D(str(state.get("profit_usd") or 0))
+            rec = {"kind": op["kind"], "left": D(str(max(0.0, float(op.get("usd") or 0)))), "bound": mn * px_up * D("1.05") + D("1e-9"),
+                   "sold": D(str(op.get("sold") or 0)), "got": D(str(op.get("got") or 0)), "t": me.clock.t, "pu": bool(op.get("pu"))}
+            if op.get("pu") and op["kind"] == "sell":                # 💵 how much XRP of the cost was still missing at the close
+                rec["short"] = D(str(m._pu_left(state, op)))
+                rec["tol"] = D(str(m._pu_tol()))
+            me.swaps.append(rec)
+            r = close0(state, op)
+            rec["pu_got"] = D(str(state.get("profit_usd") or 0)) - pu0
+            return r
         m._close_op = _close_op
         return m
 
@@ -100,8 +112,9 @@ class UBot(P.PBot):
         op = st.get("op") or {}
         unread = any(op.get(n) and op[n].get("st") != "done" for n in ("a", "b")) if op else False
         held = D(str(st.get("usd_dust") or 0)) + (D(str(op.get("usd") or 0)) if op else D(0))
-        if not unread and abs(run - held) > D("1e-8"):
-            self.usd_err.append(f"t={self.clock.t:.0f}: the bot's orders moved {run} USDT ≠ its books {held}")
+        pu = D(str(st.get("profit_usd") or 0))                     # 💵 profit to the dollar: free in the wallet (left the bot's books)
+        if not unread and abs(run - held - pu) > D("1e-8"):
+            self.usd_err.append(f"t={self.clock.t:.0f}: the bot's orders moved {run} USDT ≠ its books {held} + the dollar profit {pu}")
         self.book_max = max(self.book_max, held)
         self.dust_max = max(getattr(self, "dust_max", D(0)), D(str(st.get("usd_dust") or 0)))
         if op and float(op.get("usd") or 0) > 0:
@@ -124,20 +137,34 @@ def mk_market(other="SOL", seed=1, usdt="0", bal_main="2000", bal_other=None, **
     return P.PEx(clock, insts={"XRP-USDT": dict(MAIN_SPEC), f"{other}-USDT": dict(o)}, bal={"XRP": bal_main, other: bo, "USDT": usdt}, seed=seed, **kw)
 
 
-def common(bot, name, sales_min=1):
+def common(bot, name, sales_min=1, pu_min=1):
     st = bot.state()
     check(f"{name} · the wallet = the books at every loop ({bot.audits} checks · max Δ {bot.max_dev})", not bot.errors, (bot.errors or [""])[0][:220])
     run, _ = bot.usd_of_orders()
     check(f"{name} · ① the dollar from the exchange side (the bot's own orders, fill by fill) = the bot's books at every loop · now "
           f"{float(run):.6f} USDT", not bot.usd_err, (bot.usd_err or [""])[0][:220])
     check(f"{name} · ① never below zero: the bot never spent a dollar that is not its own (lowest {float(bot.usd_min):.2e})", bot.usd_min >= D("-1e-9"))
-    over = [s for s in bot.swaps if s["left"] > s["bound"]]
-    lmax = max((s["left"] for s in bot.swaps), default=D(0))
+    met = [s for s in bot.swaps if s.get("pu") and s["kind"] == "sell" and s["pu_got"] > 0]     # 💵 the leftover IS the dollar profit
+    over = [s for s in bot.swaps if s not in met and s["left"] > s["bound"]]
+    lmax = max((s["left"] for s in bot.swaps if s not in met), default=D(0))
     check(f"{name} · ① every swap spent all the dollar it could ({len(bot.swaps)} swaps · the most left after one {float(lmax):.4f} USDT — "
           f"less than the smallest order OKX accepts)", not over, str(over[:1])[:220])
     dm = getattr(bot, "dust_max", D(0))
     check(f"{name} · ① the leftover dollar waiting for the next sale stayed small (at most {float(dm):.4f} USDT — counted for the bot, "
           f"not lost)", dm < D("10"), f"{dm}")
+    if any(s.get("pu") for s in bot.swaps):
+        st_ = bot.state()
+        short = [s for s in met if s["short"] > s["tol"]]
+        mx = max((s["short"] for s in met), default=D(0))
+        check(f"{name} · 💵 every sale with a dollar profit bought back its whole cost in XRP first ({len(met)} sales · the most missing "
+              f"{float(mx):.2e} XRP — within one OKX step)", len(met) >= pu_min and not short, str(short[:1])[:200])
+        check(f"{name} · 💵 the dollar left after each of those sales = the dollar profit written (Σ {float(sum((s['pu_got'] for s in met), D(0))):.6f} "
+              f"= profit_usd {float(st_.get('profit_usd') or 0):.6f} USDT)",
+              all(abs(s["pu_got"] - s["left"]) <= D("1e-9") for s in met)
+              and abs(sum((s["pu_got"] for s in met), D(0)) - D(str(st_.get("profit_usd") or 0))) <= D("1e-8"))
+        loss = [s for s in bot.swaps if s.get("pu") and s["kind"] == "sell" and s["got"] > 0 and s not in met]
+        check(f"{name} · 💵 a sale that could not buy back its cost wrote no dollar profit — its small leftover stayed the bot's "
+              f"({len(loss)} such sales)", all(s["left"] <= s["bound"] and s["short"] > s["tol"] for s in loss), str(loss[:1])[:200])
     lhs, tp = bot.profit_identity()
     check(f"{name} · ② the profit shown is real: XRP gained + still invested = total_profit ({float(tp):.6f} XRP)", abs(lhs - tp) <= D("1e-8"),
           f"{lhs} vs {tp}")
@@ -169,7 +196,7 @@ def walk(ex, other, n, seed, dt=10, vol=0.004, mvol=0.003, rev=0.02):
 # ③ chaos for hours — three profit modes × three coin specs
 if T(3):
     for other in ("SOL", "BTC", "XLM"):
-        for pt in ("main", "other", "half"):
+        for pt in ("main", "other", "half", "usd"):
             seed = hash((other, pt)) % 10007
             ex = mk_market(other, seed=seed)
             ex.ins[f"{other}-USDT"]["depth"] = D(SPECS[other]["mn"]) * 40           # thin book ⇒ partial fills
@@ -211,7 +238,11 @@ if T(3):
             cuts = set(rnd.sample(range(200, 60000), 25))
             bot.run(steps, end=calm + 900, cut_at=cuts)
             common(bot, f"③ {other} · profit to {pt} · {bot.restarts} power cuts", sales_min=5)
-            if pt != "main":
+            if pt == "usd":
+                st = bot.state()
+                check(f"③ {other} · usd: the profit is dollars (profit_usd {float(st.get('profit_usd') or 0):.4f} USDT) — the XRP part only "
+                      f"rounding ({float(st.get('total_profit') or 0):+.2e} XRP)", float(st.get("profit_usd") or 0) > 0 and not float(st.get("profit_other") or 0))
+            elif pt != "main":
                 st = bot.state()
                 check(f"③ {other} · {pt}: the second coin kept as profit = what the wallet holds for it", float(st.get("profit_other") or 0) > 0,
                       f"profit_other {st.get('profit_other')}")
@@ -301,6 +332,112 @@ if T(6):
           any("قفز بين الرجلين" in l for l in bot.lines) and waited and waited[0]["t"] - t0 >= 600 and sl and "الربح: -" in sl[0],
           f"closed after {(waited[0]['t'] - t0) if waited else 0:.0f} s · " + (sl or [""])[0][:200])
     bot.cleanup()
+
+# ⑦ profit to the dollar: the cases that could leave the XRP short or count a dollar twice
+if T(7):
+    def lv(ex, k):
+        xrp = ex.ins["XRP-USDT"]["px"]
+        return lambda b: ex.set("SOL-USDT", (D(75) * D("1.02") ** k * (D("1.0005") if k > 0 else D("0.9995")) * xrp).quantize(D("0.01")))
+
+    # a) OKB fees (the bought coin arrives whole) · b) a VIP fee (0.08%) lower than the setting (0.1%) — leg B's fee is read from leg A's
+    for tag, kw in (("OKB fees", dict(fee_mode="okb")), ("a VIP fee 0.08%", dict(taker="0.0008")), ("a higher fee 0.15%", dict(taker="0.0015"))):
+        ex = mk_market("SOL", seed=71, **kw)
+        if kw.get("fee_mode") == "okb":
+            ex.bal["OKB"] = D(10)
+        bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 8, "up_levels": 6, "profit_to": "usd", "grid_percentage": 0.015})
+        bot.run(walk(ex, "SOL", 700, 71), end=10 + 700 * 10 + 300)
+        st = common(bot, f"⑦ usd · {tag}", sales_min=3)
+        bot.cleanup()
+
+    # c) partial fills: 7 XRP and 0.05 SOL per order at the best price — the cost comes back in several XRP buys
+    ex = mk_market("SOL", seed=72)
+    ex.ins["XRP-USDT"]["depth"] = D(7)
+    ex.ins["SOL-USDT"]["depth"] = D("0.05")
+    bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 8, "up_levels": 6, "profit_to": "usd", "grid_percentage": 0.015})
+    bot.run(walk(ex, "SOL", 700, 72), end=10 + 700 * 10 + 300)
+    common(bot, "⑦ usd · partial fills on both legs", sales_min=3)
+    bot.cleanup()
+
+    # d) another bot holds every free dollar for 3 hours right after the SOL of a sale is sold
+    ex = mk_market("SOL", seed=73)
+    bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 0, "up_levels": 2, "profit_to": "usd"})
+    h7 = {"n": 0, "seen": []}
+
+    def steal7(o):
+        if o["side"] == "sell" and o["inst"] == "SOL-USDT" and o["acc"] > 0 and h7["n"] == 0:
+            h7["n"] = 1
+            ex.foreign["USDT"] += ex.avail("USDT")
+    ex.after_place = steal7
+
+    def watch7(b):
+        st = b.st or {}
+        if st.get("op"):
+            h7["seen"].append((float(st.get("usd_booked") or 0), float(st.get("profit_usd") or 0)))
+    bot.on_loop = watch7
+    bot.run([(10, lv(ex, 1)), (10800, lambda b: ex.foreign.clear())], end=11200)
+    st = common(bot, "⑦ usd · the dollar frozen 3 hours between the legs of a sale")
+    seen = h7["seen"]
+    check("⑦ d: while it waited, ALL the dollar of the sale stayed booked for the bot (the profit too — it is not profit until the XRP is back) "
+          f"· {seen[0][0] if seen else 0:.4f} USDT for {bot.booked_long / 3600:.1f} hours · no dollar profit written meanwhile",
+          seen and max(x[0] for x in seen) - min(x[0] for x in seen) < 1e-9 and all(x[1] == 0 for x in seen) and bot.booked_long >= 10700)
+    check("⑦ d: then the XRP came back and the rest became the dollar profit", float(st.get("profit_usd") or 0) > 0 and float(st.get("usd_booked") or 0) < 0.5,
+          f"profit_usd {st.get('profit_usd')} · usd_booked {st.get('usd_booked')}")
+    bot.cleanup()
+
+    # e) XRP jumps 3% between the legs of a sale and stays: no dollar profit — the XRP loss written as it is
+    ex = mk_market("SOL", seed=74)
+    bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 0, "up_levels": 2, "profit_to": "usd"})
+    s7 = {"n": 0}
+
+    def jump7(o):
+        if o["side"] == "sell" and o["inst"] == "SOL-USDT" and o["acc"] > 0 and s7["n"] == 0:
+            s7["n"] = 1
+            ex.set("XRP-USDT", ex.ins["XRP-USDT"]["px"] * D("1.03"))
+    ex.after_place = jump7
+    xrp = ex.ins["XRP-USDT"]["px"]
+    bot.run([(10, lambda b: ex.set("SOL-USDT", (D(75) * D("1.0215") * xrp).quantize(D("0.01"))))], end=1200)
+    st = common(bot, "⑦ usd · a 3% jump between the legs that stays", pu_min=0)
+    sl = [l for l in bot.lines if l.startswith("🔴")]
+    check("⑦ e: no dollar profit · the XRP loss written («الربح: -… XRP») · the small leftover dollar stays the bot's",
+          float(st.get("profit_usd") or 0) == 0 and sl and "الربح: -" in sl[0] and "USDT" not in sl[0].split("الربح: ")[1].split(" -> ")[0]
+          and float(st.get("usd_booked") or 0) < 3, (sl or [""])[0][:200])
+    bot.cleanup()
+
+    # f) 40 power cuts at random moments of a moving market (the same end at EVERY moment of a fixed path: t_cut.py --pt=usd)
+    ex = mk_market("SOL", seed=75)
+    ex.ins["XRP-USDT"]["depth"] = D(9)
+    bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 6, "up_levels": 4, "profit_to": "usd"})
+    bot.run(walk(ex, "SOL", 400, 75), end=10 + 400 * 10 + 300, cut_at=set(random.Random(7).sample(range(100, 30000), 40)))
+    common(bot, f"⑦ usd · {bot.restarts} power cuts in a moving market")
+    bot.cleanup()
+
+# ⑧ a sale whose dollar cannot buy the smallest XRP order, while an earlier swap's leftover dollar (with its XRP cost) rides with it
+if T(8):
+    for pt in ("main", "usd"):
+        ex = mk_market("SOL", seed=81)
+        bot = UBot(ex, sym="SOL-XRP", cfg={"down_levels": 2, "up_levels": 1, "profit_to": pt})
+        ex.ins["XRP-USDT"]["depth"] = D("0.5")                      # the first buy's XRP sale fills 0.5 XRP only ($1 < the smallest SOL order)
+        s8 = {"a": 0, "b": 0}
+
+        def after8(o, s8=s8, ex=ex):
+            if o["inst"] == "XRP-USDT" and o["side"] == "sell" and o["acc"] > 0 and not s8["a"]:
+                s8["a"] = 1
+                ex.ins["XRP-USDT"]["depth"] = None
+            if o["inst"] == "SOL-USDT" and o["side"] == "sell" and o["acc"] > 0 and s8["a"] and not s8["b"]:
+                s8["b"] = 1
+                ex.ins["SOL-USDT"]["depth"] = None
+        ex.after_place = after8
+        xrp = ex.ins["XRP-USDT"]["px"]
+        steps = [(10, lambda b, ex=ex: ex.set("SOL-USDT", (D(75) / D("1.0205") * xrp).quantize(D("0.01")))),
+                 (300, lambda b, ex=ex: ex.ins["SOL-USDT"].__setitem__("depth", D("0.001"))),   # the next SOL sale fills 0.001 SOL only
+                 (310, lambda b, ex=ex: ex.set("SOL-USDT", (D(75) * D("1.0215") * xrp).quantize(D("0.01")))),
+                 (900, lambda b, ex=ex: ex.set("SOL-USDT", (D(75) * D("1.0405") * xrp).quantize(D("0.01"))))]
+        bot.run(steps, end=1400)
+        common(bot, f"⑧ profit to {pt} · a sale too small for XRP while the leftover dollar rides with it", pu_min=0)
+        check(f"⑧ {pt}: the case happened (a buy left 0.5 XRP as a dollar · then a SOL sale too small to buy XRP)",
+              any(l.startswith("🧩") and "XRP" in l.split("بيع ")[1][:30] for l in bot.lines if "بيع " in l)
+              and any(l.startswith("🧩") and "SOL" in l.split("بيع ")[1][:30] for l in bot.lines if "بيع " in l), " | ".join(l[:90] for l in bot.lines if l.startswith("🧩")))
+        bot.cleanup()
 
 n = sum(RES)
 print(f"{'✅' if n == len(RES) else '❌'} t_usd: {n}/{len(RES)}")

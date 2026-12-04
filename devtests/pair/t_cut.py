@@ -1,7 +1,8 @@
 # 🔀 شبكة عملتين — ⚡ a power cut at EVERY moment of a trading scenario: before/after every state save, every order sent, every
 #   order check, every ticker, every balance read, every log line. After each cut the engine restarts on the same folder.
 #   Each run must end with: the wallet = the books at every loop · no sale line twice · Σ 🔴 = total_profit · and the SAME end
-#   (profit · XRP · SOL · sales) as the run without any cut.        python3 devtests/pair/t_cut.py [--scen=a|b|c] [--every=N]
+#   (profit · XRP · SOL · sales) as the run without any cut.        python3 devtests/pair/t_cut.py [--scen=a|b|c] [--every=N] [--pt=usd]
+#   --pt: the profit choice (main · other · half · usd — v3.36.93: the dollar profit is part of the end compared)
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pairsim as P
@@ -9,6 +10,7 @@ import pairsim as P
 D = P.D
 SCEN = next((a[7:] for a in sys.argv[1:] if a.startswith("--scen=")), "all")
 EVERY = int(next((a[8:] for a in sys.argv[1:] if a.startswith("--every=")), "1"))
+PT = next((a[5:] for a in sys.argv[1:] if a.startswith("--pt=")), "main")
 
 
 def scen_a(ex):
@@ -44,11 +46,12 @@ def scen_c(ex):
 def one(scen, cut=None):
     ex = P.market(bal_xrp="300", bal_sol="3")
     steps, end, cfg = scen(ex)
-    bot = P.PBot(ex, cfg=dict(cfg, bot_id="HBPCUT000001"))
+    bot = P.PBot(ex, cfg=dict(cfg, bot_id="HBPCUT000001", profit_to=PT))
     bot.run(steps, end=end, cut_at=[cut] if cut else None)
     st = bot.state()
     key = (round(float(st.get("total_profit") or 0), 9), round(float(st.get("main_book") or 0), 9),
-           round(float(st.get("other_book") or 0), 9), len(bot.sales), bool(st.get("op")))
+           round(float(st.get("other_book") or 0), 9), len(bot.sales), bool(st.get("op")), round(float(st.get("profit_usd") or 0), 9),
+           round(float(st.get("usd_dust") or 0), 9))
     out = (key, bot.errors[:1], bot.dup[:1], bot.cuts, bot.moments)
     bot.cleanup()
     return out

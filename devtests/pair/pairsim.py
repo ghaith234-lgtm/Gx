@@ -8,7 +8,8 @@
 #     coins   : every coin of the wallet = what the bot's books say it holds (main_book · the slots · profit_other · the dollar
 #               dust · the swap in flight) + what the test put aside, to 1e-9 — fills the bot has not read yet included
 #     log     : one 🔴 line per completed sale (no line twice) · Σ profit in the 🔴 lines = total_profit · no sale at a loss
-#     dollar  : the dollar the bot holds = usd_booked (the number the dashboard reserves)
+#     dollar  : the dollar the bot holds = usd_booked (the number the dashboard reserves) · profit_to = usd: the dollar profit
+#               (profit_usd — free in the wallet, not the bot's) = Σ «+ x USDT» of the 🔴 lines
 import contextlib, importlib.util, io, json, os, random, re, shutil, string, sys, tempfile, types, urllib.parse, urllib.request
 from collections import Counter
 from datetime import datetime as _RealDT
@@ -347,6 +348,18 @@ DEFAULT_CFG = {"api_key": "FAKE-KEY", "secret_key": "FAKE-SECRET", "passphrase":
                "forced_base_ratio": 0.0, "fee_rate": 0.001, "slip_cap": 0.002, "is_demo": False}
 SALE_RE = re.compile(r"الربح: ([+-])([\d.]+) (\w+)")
 MARK_RE = re.compile(r"المستوى (-?\d+) · البيعة (\d+)")
+PART_RE = re.compile(r"([+-]) ?([\d.]+) ([A-Z0-9]+)")
+
+
+def sale_parts(line):
+    """the profit of a 🔴 line per coin: «الربح: +0.3 XRP + 0.4 SOL» · «الربح: +1.2 USDT + 0.000001 XRP» ⇒ {coin: signed amount}"""
+    out = Counter()
+    if "الربح: " not in line:
+        return out
+    seg = line.split("الربح: ", 1)[1].split(" -> ")[0].split(" · ")[0]
+    for sg, v, c in PART_RE.findall(seg):
+        out[c] += D(v) * (1 if sg == "+" else -1)
+    return out
 
 
 class PBot:
@@ -449,6 +462,7 @@ class PBot:
             hold[self.other] += D(str(s.get("q") or 0)) + D(str(s.get("dq") or 0))
         hold[self.other] += D(str(st.get("profit_other") or 0))
         hold["USDT"] += D(str(st.get("usd_dust") or 0))
+        hold["USDT"] += D(str(st.get("profit_usd") or 0))      # 💵 profit_to = usd: the dollar profit left in the wallet (free — not the bot's)
         op = st.get("op")
         if op:
             sold_c = self.main if op["kind"] == "buy" else self.other
@@ -490,17 +504,17 @@ class PBot:
                 self.errors.append(f"coins {c}: wallet {ex.bal[c]} ≠ books {want} (Δ {ex.bal[c] - want}) at t={self.clock.t:.0f}")
         st = self.st
         tp = D(str(st.get("total_profit") or 0))
-        sp = D(0)
-        for s in self.sales.values():
-            g = SALE_RE.search(s)
-            if g:
-                sp += D(g.group(2)) * (1 if g.group(1) == "+" else -1)
+        sp = sum((sale_parts(s)[self.main] for s in self.sales.values()), D(0))
         if abs(tp - sp) > D("1e-7") and not st.get("fx_log"):
             self.errors.append(f"profit: total_profit {tp} ≠ Σ 🔴 lines {sp}")
+        pu = D(str(st.get("profit_usd") or 0))
+        su = sum((sale_parts(s)["USDT"] for s in self.sales.values()), D(0))
+        if abs(pu - su) > D("1e-7") and not st.get("fx_log"):
+            self.errors.append(f"dollar profit: profit_usd {pu} ≠ Σ «+ x USDT» of the 🔴 lines {su}")
         if self.dup:
             self.errors.append(f"a sale line written twice: {self.dup[0]}")
         ub = D(str(st.get("usd_booked") or 0))
-        usd_hold = hold["USDT"]
+        usd_hold = hold["USDT"] - pu
         if final and abs(ub - usd_hold) > D("1e-8") and not st.get("op"):
             self.errors.append(f"usd_booked {ub} ≠ the bot's dollar {usd_hold}")
 

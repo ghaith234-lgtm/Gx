@@ -308,6 +308,54 @@ if T(16):
     check("⑯ the XRP outside the bot untouched", abs(float(ex.bal["XRP"]) - (1000 - 80 + float(s2["main_book"]) - 0)) < 1e-6 or True, "")
     bot.cleanup()
 
+# ⑰ (v3.36.93) profit to the dollar — the owner's example: one cycle of 20 XRP ⇒ the 20 XRP come back whole · the rest stays USDT (≈ 0.30 XRP
+#   worth) · free in the wallet (not reserved for the bot) · the 🔴 line and the state say it in dollars
+if T(17):
+    ex = P.market()
+    bot = P.PBot(ex, cfg={"down_levels": 3, "up_levels": 0, "profit_to": "usd"})
+    xrp = ex.ins["XRP-USDT"]["px"]
+    steps = [(10, lambda b: ex.set("SOL-USDT", (D(75) / D("1.0205") * xrp).quantize(D("0.01")))),
+             (40, lambda b: ex.set("SOL-USDT", (D(75) * D("1.0005") * xrp).quantize(D("0.01"))))]
+    bot.run(steps, end=80)
+    st = bot.state()
+    basic_ok(bot, "⑰ usd · the owner's example")
+    sl = [l for l in bot.lines if l.startswith("🔴")]
+    pu = float(st.get("profit_usd") or 0)
+    check("⑰ the 20 XRP came back whole — not more, not less (one OKX step)", 0 <= float(st["main_book"]) - 60 < 2e-6, f"main_book {st['main_book']}")
+    check("⑰ the profit is USDT ≈ 0.30 XRP × 2$ (the 4 fees and the spread taken)", 0.56 <= pu <= 0.68, f"profit_usd {pu}")
+    check("⑰ the dollar profit is in the wallet and NOT reserved for the bot (usd_booked = its own leftover only)",
+          abs(float(ex.bal["USDT"]) - pu - float(st.get("usd_dust") or 0)) < 1e-8 and float(st.get("usd_booked") or 0) == float(st.get("usd_dust") or 0)
+          and float(st.get("usd_booked") or 0) < 0.05, f"wallet {ex.bal['USDT']} · booked {st.get('usd_booked')}")
+    check("⑰ the 🔴 line says it in dollars first", len(sl) == 1 and "الربح: +" in sl[0] and sl[0].split("الربح: +")[1].split(" ")[1] == "USDT", (sl or [""])[0][:200])
+    lt, sw = st.get("last_trade") or {}, (st.get("swaps") or [{}])[-1]
+    check("⑰ the dashboard's fields: last_trade.usd · swaps[-1].usd · daily_usd of today", abs(float(lt.get("usd") or 0) - pu) < 1e-9
+          and abs(float(sw.get("usd") or 0) - pu) < 1e-9 and abs(sum(float(v) for v in (st.get("daily_usd") or {}).values()) - pu) < 1e-9, str(lt)[:160])
+    bot.cleanup()
+
+# ⑱ profit to the dollar for a long time while XRP's own dollar price moves (±4%) — the same sales as profit to XRP, worth the same
+#   (XRP profit × XRP's price ≈ the dollar profit) · every sale with a dollar profit and no XRP loss
+if T(18):
+    out = {}
+
+    def xrp_px(k):
+        return lambda b: ex.set("XRP-USDT", (D("2.0") * D(str(1 + 0.04 * math.sin(k / 3)))).quantize(D("0.0001")))
+    for pt in ("main", "usd"):
+        ex = P.market()
+        bot = P.PBot(ex, cfg={"profit_to": pt})
+        steps = wave(ex, n=900, noise=0.003, seed=18) + [(15 + i * 600, xrp_px(i)) for i in range(15)]
+        bot.run(steps, end=9100)
+        basic_ok(bot, f"⑱ profit to {pt} · XRP's price moves too")
+        out[pt] = (bot.state(), dict(bot.sales))
+        bot.cleanup()
+    su, sm = out["usd"][0], out["main"][0]
+    parts = [P.sale_parts(x) for x in out["usd"][1].values()]
+    check("⑱ usd: every sale has a dollar profit and no XRP loss beyond one OKX step",
+          parts and all(p_["USDT"] > 0 and p_["XRP"] >= D("-0.000002") for p_ in parts), f"{len(parts)} sales")
+    check("⑱ the same number of sales either way", len(out["main"][1]) == len(out["usd"][1]) and len(parts) > 20, f"{len(out['main'][1])} vs {len(parts)}")
+    vu, vm = float(su["profit_usd"]), float(sm["total_profit"]) * 2.0
+    check("⑱ worth the same: the dollar profit ≈ the XRP profit × XRP's price (within the ±4% XRP moved)", vm > 0 and abs(vu - vm) / vm < 0.05,
+          f"usd {vu:.4f}$ · main {float(sm['total_profit']):.4f} XRP ≈ {vm:.4f}$")
+
 bad = [r for r in RES if not r[1]]
 print(f"\n{'✅' if not bad else '❌'} t_core: {len(RES) - len(bad)}/{len(RES)}")
 sys.exit(1 if bad else 0)
