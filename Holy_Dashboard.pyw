@@ -1335,6 +1335,16 @@ def _pair_coin_events(st):
     return out
 
 
+def _pair_op(st, now=None):
+    """🔀 v3.36.92: التبديل الجاري — منذ متى · ماذا باع · كم مرة رُفض شراؤه · هل ينتظر سعراً لا يخسر (للبطاقة والإشعار · عرض فقط)"""
+    op = st.get("op") or {}
+    if not isinstance(op, dict) or not op:
+        return None
+    f = lambda x: float(x or 0)
+    return {"id": op.get("id"), "age": round(max(0.0, (now or time.time()) - f(op.get("ts"))), 1), "kind": op.get("kind"),
+            "tries": int(op.get("tries") or 0), "wait_px": bool(op.get("waitlog")), "sold": f(op.get("sold"))}
+
+
 def _pair_snapshot(b, st):
     """🔀 v3.36.79: بيانات بطاقة «شبكة عملتين» — كلها من حالة المحرك (المحرك ما يقرا شي منها)"""
     pr = st.get("pair") or {}
@@ -1363,7 +1373,7 @@ def _pair_snapshot(b, st):
             "today": f((st.get("daily") or {}).get(time.strftime("%Y-%m-%d"))),
             "today_other": f((st.get("daily_other") or {}).get(time.strftime("%Y-%m-%d"))),     # 🔀 v3.36.91: ما بقي اليوم بالعملة الثانية
             "per_day": round(tp / age, 10) if age >= 0.5 else None, "age_days": round(age, 3),
-            "days": [[k, v] for k, v in days[-31:]], "swaps": (st.get("swaps") or [])[-12:], "in_flight": bool(st.get("op")),
+            "days": [[k, v] for k, v in days[-31:]], "swaps": (st.get("swaps") or [])[-12:], "in_flight": bool(st.get("op")), "op": _pair_op(st),
             "levels": lv, "n_levels": len(_sl), "sales": sum(int(s.get("n") or 0) for s in _sl),
             "bf": f(st.get("buy_floor")), "sc": f(st.get("sell_ceiling")), "pb": bool(st.get("pause_buy")), "ps": bool(st.get("pause_sell")), "wallet_main": round(w_now, 10), "wallet_main0": round(w0, 10),
             "wallet_pct": round((w_now / w0 - 1) * 100, 4) if w0 > 0 else None, "born": born,
@@ -29258,6 +29268,50 @@ def _dash_event(sym, text):
     del DASH_EVENTS[40:]
 
 
+PAIR_STUCK_S = 900                  # 🔀 v3.36.92: تبديل لم يكتمل 15 دقيقة (بعد مهلة المحرك العشر دقائق لسعر لا يخسر) ⇒ إشعار واحد
+
+
+def _ar_cnt(n, one, two, few, many):
+    """العدد مع معدوده: 1 ⇒ مرة واحدة · 2 ⇒ مرتين · 3–10 ⇒ مرات · 11 فأكثر ⇒ مرة"""
+    n = int(n)
+    return one if n == 1 else two if n == 2 else f"{n} {few if 3 <= n % 100 <= 10 else many}"
+
+
+def _ar_mins(m):
+    m = max(1, int(m))
+    if m < 60:
+        return _ar_cnt(m, "دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة")
+    return _ar_cnt(m // 60, "ساعة واحدة", "ساعتين", "ساعات", "ساعة") + (" و" + _ar_cnt(m % 60, "دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة") if m % 60 else "")
+
+
+def _pair_stuck_tick(b, st, prev, now=None):
+    """🔀 v3.36.92 (المالك 04-12: «انا اريد تفحص كل شيء حتى ما يضيع شي»): الرجل الثاني تأخّر 15 دقيقة ⇒ إشعار واحد للتبديل (الدولار
+    محجوز للبوت ويعيد المحاولة) · ثم إشعار حين يكتمل · إشعار فقط — البوت هو من يكمله · الإقلاع الهادئ ⇒ ينتظر ولا يُحسب مرسلاً"""
+    if getattr(_TG_QUIET, "on", False):
+        return None
+    now = now or time.time()
+    q = _pair_op(st, now)
+    o, mn = _pair_parts(b)
+    s = prev.get("pair_stuck")
+    if s and (not q or q.get("id") != s.get("id")):
+        tg_send(f"✅ *اكتمل التبديل — شبكة عملتين `{o}/{mn}`*\n"
+                f"━━━━━━━━━━━━━\n"
+                f"عاد الدولار المحجوز عملةً بعد {_ar_mins((now - float(s.get('t') or now)) / 60)} من بدء التبديل")
+        prev["pair_stuck"] = s = None
+    if q and q["age"] >= PAIR_STUCK_S and not s:
+        sold_c, buy_c = (mn, o) if q["kind"] == "buy" else (o, mn)
+        why = ("ينتظر سعراً لا يخسر" if q["wait_px"] else
+               (f"رفضت المنصة الشراء {_ar_cnt(q['tries'], 'مرة واحدة', 'مرتين', 'مرات', 'مرة')} (السبب في سجل البوت)" if q["tries"]
+                else "ينتظر الاتصال بالمنصة"))
+        tg_send(f"⚠️ *تبديل لم يكتمل — شبكة عملتين `{o}/{mn}`*\n"
+                f"━━━━━━━━━━━━━\n"
+                f"🔀 باع `{q['sold']:.8g}` {sold_c} وينتظر شراء {buy_c} منذ {_ar_mins(q['age'] / 60)}\n"
+                f"💵 `{float(st.get('usd_booked') or 0):.4f}` USDT محجوزة للبوت — لا تُحسب لأي بوت آخر\n"
+                f"🔁 {why} — يعيد المحاولة تلقائياً")
+        prev["pair_stuck"] = {"id": q.get("id"), "t": now - q["age"]}
+    return prev.get("pair_stuck")
+
+
 def notifier_loop():
     while True:
         _TG_QUIET.on = boot_quiet()                       # 🖥️ v3.36.87: أول دقيقتين بعد الإقلاع — آخر التداولات لا تُرسل
@@ -29327,6 +29381,7 @@ def notifier_loop():
                                     f"━━━━━━━━━━━━━\n"
                                     f"📊 إجمالي الربح: `{_tp:.8g}` {_mn}" + (f" (≈ `{_tp * _pm:.2f}$`)" if _pm > 0 else ""))
                         prev["pair_n"] = _n
+                    _safe(_pair_stuck_tick, b, st, prev, default=None)     # 🔀 v3.36.92: تبديل لم يكتمل ⇒ إشعار واحد + إشعار اكتماله
                     continue                                       # 🔀 لا يستعمل منطق الدولار أدناه
                 # 📉 نفس معامل الكرت — حتى ما يتناقض تيليگرام مع اللوحة
                 _nf = _safe(net_factor, b, default=1.0)
@@ -34426,6 +34481,15 @@ function pairQ(v,d){v=+v||0;if(!v)return '0';const a=Math.abs(v);if(a>=1e5)retur
   const t=v.toPrecision(d||6);return t.indexOf('e')>=0?v.toFixed(10).replace(/0+$/,'').replace(/[.]$/,''):String(+t)}
 function pairS(v,d){v=+v||0;return (v>0?'+':v<0?'−':'')+pairQ(Math.abs(v),d)}
 /* 🔀 v3.36.91: ربح اليوم حسب «الربح يذهب إلى» — الرئيسية · الثانية · نصفان (المالك: «الكرت المختصر يبين الربحين يعني حسب الاختيار») */
+/* 🔀 v3.36.92: التبديل الجاري — بعد دقيقتين: منذ متى ولماذا لم يكتمل (المالك: «اريد تفحص كل شيء حتى ما يضيع شي») */
+function pairOpLate(P){return !!P.in_flight&&(+((P.op||{}).age)||0)>=120}
+function pairOpTxt(P,MN,O,alive){const q=P.op||{},u=(+P.usd_booked||0)>0?` (⁦${(+P.usd_booked).toFixed(4)} USDT⁩)`:'',bc=q.kind==='buy'?O:MN;
+  if(!P.in_flight)return '';
+  if(alive===false)return `⛔ تبديل غير مكتمل والبوت متوقف — الدولار${u} محجوز له · شغّل البوت ليُكمله`;
+  if(!pairOpLate(P))return `⏳ تبديل جارٍ عبر الدولار${u} — يكمله البوت خلال ثوانٍ`;
+  const n=+q.tries||0,tt=n===1?'مرة واحدة':n===2?'مرتين':(n%100>=3&&n%100<=10?n+' مرات':n+' مرة');
+  const why=q.wait_px?`ينتظر سعراً لا يخسر لشراء ${bc} (حتى 10 دقائق)`:(n>0?`رفضت المنصة شراء ${bc} ${tt} — يعيد المحاولة تلقائياً`:`ينتظر الاتصال بالمنصة لشراء ${bc}`);
+  return `⚠️ تبديل لم يكتمل منذ ${appAgo(Date.now()/1000-(+q.age||0))}: ${why} · الدولار${u} محجوز للبوت ولا يُحسب لغيره`}
 function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main',f=(x,c)=>`${pairS(x)} ${c}`;
   const parts=pt==='half'?[f(m,MN),f(o,O)]:pt==='other'?(m&&o?[f(m,MN),f(o,O)]:m?[f(m,MN)]:[f(o,O)]):(o?[f(m,MN),f(o,O)]:[f(m,MN)]);
   return {v:m+o*(+P.ratio||0),s:parts.join(' · ')}}
@@ -34510,7 +34574,7 @@ function updPairCard(el,b){
   R.pw.textContent=b.alive?'⏹':'▶️';R.pw.title=b.alive?'إيقاف البوت':'تشغيل البوت';
   let st='';
   if(P.destructing)st='💣 ينسحب البوت — يُكمل التبديل الجاري أولاً ليعود الدولار عملة';
-  else if(P.in_flight)st=`⏳ تبديل جارٍ عبر الدولار${(+P.usd_booked||0)>0?` (${(+P.usd_booked).toFixed(4)} USDT)`:''} — يكمله البوت خلال ثوانٍ`;
+  else if(P.in_flight)st=pairOpTxt(P,MN,O,b.alive);                  // 🔀 v3.36.92: منذ متى ولماذا
   else{const e=(P.swaps||[]).slice(-1)[0];
     if(e){const w=new Date((+e.t||0)*1000),p=n=>String(n).padStart(2,'0'),ts=`${p(w.getMonth()+1)}-${p(w.getDate())} ${p(w.getHours())}:${p(w.getMinutes())}`;
       st=e.kind==='sell'?`🔴 باع ${pairQ(e.sold)} ${O} ⇐ ${pairQ(e.got)} ${MN} · الربح ${pairS(e.profit)} ${MN} · المستوى ${e.j} · ${ts}`
@@ -34563,6 +34627,7 @@ function pairDetails(b){if(!b)return;
       <tr><td style="text-align:right">مستويات تحت · فوق (من محفظتك)</td><td class="num">${P.dn||0} · ${P.up||0}</td></tr>
       <tr><td style="text-align:right">الربح يذهب إلى</td><td>${PT[P.pt]||MN}</td></tr>
       <tr><td style="text-align:right">💰 ما يملكه البوت</td><td class="num" dir="ltr">${pairQ(P.main_book)} ${MN} · ${pairQ(P.other_book)} ${O}${(+P.usd_booked||0)>0?' · '+(+P.usd_booked).toFixed(4)+' USDT':''}</td></tr>
+${P.in_flight?`      <tr><td style="text-align:right">⏳ التبديل الجاري</td><td>${gEsc(pairOpTxt(P,pairMN(b),pairON(b),b.alive))}</td></tr>`:''}
       <tr><td style="text-align:right">💲 السعران الآن</td><td class="num" dir="ltr">${O} ${f4(+P.px_other||0)}$ · ${MN} ${f4(+P.px_main||0)}$</td></tr>
       <tr><td style="text-align:right">👛 قيمته بالرئيسية</td><td class="num" dir="ltr">${pairQ(P.wallet_main)} ${MN}${P.wallet_pct!=null?' ('+((+P.wallet_pct)>=0?'+':'')+(+P.wallet_pct).toFixed(2)+'%)':''}</td></tr>
     </tbody></table>
@@ -40633,13 +40698,13 @@ function skModel(el,b,kd){
     M.st=!b.alive?'متوقف':(P.destructing?'ينسحب':(pbz&&psz?'الشراء والبيع موقوفان':pbz?'الشراء موقوف':psz?'البيع موقوف':'نشط'));
     M.stc=!b.alive?'off':((pbz||psz||P.destructing)?'wait':'');
     M.big=pairQ(+P.profit||0);M.unit=MN;M.lbl='💎 الربح بالعملة الرئيسية';
-    M.pl=['اليوم',pairS(P.today)+' '+MN];M.pc=sign(P.today);
+    {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.s];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
     M.px=+((window.JPX&&JPX[b.symbol])||P.ratio||0);
     const L=P.levels||[];
     M.gfx=skLadder(L.filter(l=>l.side==='sell').map(l=>({p:+l.sp,q:+l.q||0})),L.filter(l=>l.side==='buy').map(l=>({p:+l.bp,q:(+P.mv||0)/(+l.bp||1)})),M.px,
       {dn:M.dn,empty:'لا مستويات بعد'});
     M.cap=`🔀 المستويات التالية بالنسبة — يراقبها البوت ويبدّل عبر الدولار لحظياً (لا أوامر قاعدة على المنصة) · ${P.n_buy||0} شراء · ${P.n_sell||0} بيع`;
-    M.chips=(P.in_flight?'<span class="chip gOn">⏳ تبديل جارٍ عبر الدولار</span>':'')+(pbz?`<span class="chip">⏸ لا شراء تحت ${pairQ(+P.bf||+P.ratio||0,7)}</span>`:'')
+    M.chips=(P.in_flight?(pairOpLate(P)?`<span class="chip">⚠️ تبديل لم يكتمل منذ ${appAgo(Date.now()/1000-(+(P.op||{}).age||0))}</span>`:'<span class="chip gOn">⏳ تبديل جارٍ عبر الدولار</span>'):'')+(pbz?`<span class="chip">⏸ لا شراء تحت ${pairQ(+P.bf||+P.ratio||0,7)}</span>`:'')
       +(psz?`<span class="chip">⏸ لا بيع فوق ${pairQ(+P.sc||+P.ratio||0,7)}</span>`:'')+(P.sales?`<span class="chip">🔴 ${P.sales} بيعة</span>`:'');
     M.m=[['🟢 الشراء القادم',skText(el,'nbuy')],['🔴 البيع القادم',skText(el,'nsell')],['💰 ما يملكه البوت',skText(el,'books')],['👛 قيمته بالرئيسية',skText(el,'wal')],
       ['💵 الربح بالدولار الآن',skText(el,'usd')],['التشغيل',skText(el,'age')],['المعدل يومي / شهري / سنوي',skText(el,'rates')]];

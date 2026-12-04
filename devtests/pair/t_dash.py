@@ -155,6 +155,42 @@ if hasattr(m, "_pair_coin_events") and "grid_pair" in open(DASH, encoding="utf-8
     rc = m.reconcile()
     ok("the dollar reconciliation skips it (its profit is XRP)", all(str(r.get("sym") or r.get("symbol") or "") != "SOL-XRP" for r in (rc.get("bots") or [])),
        [r.get("sym") or r.get("symbol") for r in (rc.get("bots") or [])])
+    # 🔀 v3.36.92 (p187): a swap whose second leg does not complete ⇒ ONE notice after 15 minutes · one when it completes
+    if hasattr(m, "_pair_stuck_tick"):
+        m._BOOT["quiet"] = 0                               # (the quiet start after a restart is checked on its own below)
+        k0 = len(msgs)
+        st["op"] = {"id": 4242, "k": "-1", "kind": "sell", "ts": now - 600, "sold": 0.27, "usd": 40.6, "tries": 3}
+        st["usd_booked"] = 40.62
+        json.dump(st, open(sp_, "w"))
+        _once()
+        a1 = list(msgs[k0:])
+        st["op"]["ts"] = time.time() - 1000
+        json.dump(st, open(sp_, "w"))
+        _once()
+        _once()
+        a2 = list(msgs[k0:])
+        st.pop("op")
+        st["usd_booked"] = 0.02
+        json.dump(st, open(sp_, "w"))
+        _once()
+        _once()
+        a3 = list(msgs[k0:])
+        ok("⚠️ a swap 10 minutes old: no notice yet (the engine itself waits up to 10 minutes for a price that does not lose)", not a1, a1)
+        ok("⚠️ … 16 minutes: ONE notice (not on every pass) — sold 0.27 SOL · waits to buy XRP · 40.6200 USDT booked for the bot · refused 3 times",
+           len(a2) == 1 and "تبديل لم يكتمل" in a2[0] and "`0.27` SOL" in a2[0] and "شراء XRP منذ 16 دقيقة" in a2[0] and "`40.6200` USDT" in a2[0]
+           and "3 مرات" in a2[0], a2)
+        ok("✅ … it completed: one notice, once", len(a3) == 2 and "اكتمل التبديل" in a3[1] and "16 دقيقة" in a3[1], a3)
+        _q0 = m._TG_QUIET.on if hasattr(m._TG_QUIET, "on") else False
+        m._TG_QUIET.on = True
+        pv = {}
+        r_q = m._pair_stuck_tick(bp, dict(st, op={"id": 7, "kind": "buy", "ts": time.time() - 2000}), pv)
+        m._TG_QUIET.on = _q0
+        ok("🖥️ the quiet start after a restart: nothing sent and nothing marked as sent (it comes after)", r_q is None and not pv.get("pair_stuck"), pv)
+        sn = m._pair_snapshot(bp, dict(st, op={"id": 5, "kind": "buy", "ts": time.time() - 90, "tries": 0, "waitlog": True}))
+        ok("the card's data: the swap since when · bought what · waiting for a price", sn["op"]["age"] >= 89 and sn["op"]["wait_px"] and sn["op"]["kind"] == "buy",
+           sn["op"])
+        ok("Arabic counts: 1 · 2 · 3 · 11 times · 1 hour and 5 minutes", [m._ar_cnt(n, "مرة واحدة", "مرتين", "مرات", "مرة") for n in (1, 2, 3, 11)]
+           == ["مرة واحدة", "مرتين", "3 مرات", "11 مرة"] and m._ar_mins(65) == "ساعة واحدة و5 دقائق", m._ar_mins(65))
 
 # ── the calculator and the deploy (p149)
 if hasattr(m, "pair_plan"):

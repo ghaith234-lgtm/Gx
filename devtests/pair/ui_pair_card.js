@@ -4,6 +4,7 @@
 //   ② ⏸ pause buy ⇒ the state file gets the floor at the ratio · the button turns «▶️ استئناف الشراء» · ▶️ asks first, then clears it
 //   ③ 🪜 the levels window (the ratio row between them) · ④ ⚙ its own details window
 //   ⑤ the skins ج · ب · OKX: the card reads its own data (LINK/XRP · XRP · the next buy) · ⑥ the compact row: today in XRP
+//   ⑧ v3.36.92: a swap stuck 25 minutes — the card, ⚙ its details and a skin say since when and why · the skins' «اليوم» by the choice
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -107,6 +108,31 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ok(`⑥ a phone (390): the row with both profits fits (page ${ovc.ov} · row ${ovc.rw})`, ovc.ov <= 1 && ovc.rw <= 1, ovc);
   fs.writeFileSync(SP, S0);
   await ctx.close();
+  // ⑧ 🔀 v3.36.92: a swap whose second leg has not completed for 25 minutes (OKX refused it 12 times) — since when and why · the skins' today by the choice
+  { await sleep(1200);
+    const J = JSON.parse(S0); J.op = { id: 99, k: '0', kind: 'sell', ts: Date.now() / 1000 - 1500, sold: 2.6, usd: 39.95, tries: 12 }; J.usd_booked = 39.952;
+    J.pair.pt = 'half'; J.daily = { [day]: 0.2 }; J.daily_other = { [day]: 0.4 };
+    fs.writeFileSync(SP, JSON.stringify(J)) }
+  ({ ctx, pg } = await page(br, errs));
+  const tS = await cardText(pg);
+  ok('⑧ the card: «⚠️ تبديل لم يكتمل منذ 25 دقيقة: رفضت المنصة شراء XRP 12 مرة — يعيد المحاولة تلقائياً · الدولار (39.9520 USDT) محجوز للبوت»',
+     /⚠️ تبديل لم يكتمل منذ 25 دقيقة: رفضت المنصة شراء XRP 12 مرة — يعيد المحاولة تلقائياً · الدولار \(.?39\.9520 USDT.?\) محجوز للبوت/.test(tS), tS.slice(-260));
+  await pg.evaluate(() => pairDetails(botOf(document.querySelector('.card.pair[data-dir]').dataset.dir))); await sleep(700);
+  const dS = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
+  ok('⑧ ⚙ its details: a row «⏳ التبديل الجاري» with the same words', /⏳ التبديل الجاري ⚠️ تبديل لم يكتمل منذ 25 دقيقة/.test(dS), dS.slice(0, 400));
+  await ctx.close();
+  ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
+  const kS = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); return sk ? sk.innerText.replace(/\s+/g, ' ') : '' });
+  ok('⑧ the skin: the chip «⚠️ تبديل لم يكتمل منذ 25 دقيقة» · and «اليوم» by «الربح يذهب إلى» (half ⇒ +0.2 XRP · +0.4 LINK)',
+     /⚠️ تبديل لم يكتمل منذ 25 دقيقة/.test(kS) && /\+0\.2 XRP · \+0\.4 LINK/.test(kS), kS.slice(0, 500));
+  await ctx.close();
+  ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
+  const ov8 = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(`⑧ a phone (390) with the long warning: the page fits (${ov8})`, ov8 <= 1, ov8);
+  if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
+    await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_stuck_390.png') }) }
+  await ctx.close();
+  fs.writeFileSync(SP, S0);
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
   const ov = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
