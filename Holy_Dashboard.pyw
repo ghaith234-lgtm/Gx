@@ -46597,9 +46597,10 @@ def main():
         print("🐧 لا شاشة (DISPLAY) — أعمل بوضع الخلفية تلقائياً")
     owner = not _port_busy(port)
     url = f"http://127.0.0.1:{port}"
+    took = False                                          # 🏷️ p191: هذه النسخة استلمت مكان نسخة أقدم أوقفتها للتو
     if not owner:
         # 🏷️ p190: بنبضة هذا المجلد ورقم النسخة — لا ببصمة المحرك وحدها (نفسها بنسخ كثيرة ⇒ كانت تفتح نافذة على القديمة)
-        owner = _startup_peer(url, port, str(c.get("pin", c.get("dash_pin", "")) or ""), headless)
+        owner = took = _startup_peer(url, port, str(c.get("pin", c.get("dash_pin", "")) or ""), headless)
     if owner:
         threading.Thread(target=notifier_loop, daemon=True).start()
         threading.Thread(target=watchdog_loop, daemon=True).start()
@@ -46650,6 +46651,11 @@ def main():
             if orphans:
                 print(f"🧹 نظّفت {orphans} بوت يتيم من جلسة سابقة")
                 time.sleep(1.0)
+            if took:
+                # 🏷️ p191: القديمة كتبت «stopped» بحالة كل بوت وهي تتوقف ⇒ الحالة «حديثة» ALIVE_WINDOW ثانية ⇒ is_alive يقول «تعمل»
+                #   ⇒ كانت تُتخطى هنا وتبقى واقفة (وتشغيلها التلقائي أُطفئ بالإيقاف) — ننتظر حتى تبرد ثم نشغّلها
+                print("⏳ أنتظر لحظات حتى تتوقف بوتات النسخة القديمة تماماً ثم أشغّلها…")
+                time.sleep(ALIVE_WINDOW + 1.0)
             n = start_all_bots()
             if n and _START_N["real"]:
                 tg_send(f"⚡ *فتح التطبيق* — انطلق {_START_N['real']} بوت 🤖")
