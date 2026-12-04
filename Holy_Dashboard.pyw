@@ -9624,6 +9624,8 @@ def _gd_gather(W, prev, now):
                 try:              # 🧮 v3.21.5: لقطة كميات البوت للتدقيق الدوري (قراءة فقط)
                     _ms = float((_safe(_acc_spec, sym, default={}) or {}).get("minSz") or 0)
                     snap["qa_bots"][name] = _gd_qa_bot(st, cfg, sym, cp, seen_ho, _mt0, _ms)
+                    if bt == "grid_pair":            # 🔀 p194: عملته الثانية حرّة بالمحفظة (لا أوامر بيع) — دفترها من حالته
+                        snap["qa_bots"][name]["pair"] = _gd_qa_pair(b, st)
                     with _QA_SEEN_LOCK:       # 👀 أنواع أوامر البيع اللي لمحها المراقب (نسخة)
                         snap["qa_seen"][name] = {o: list(e[:3]) for o, e in (_QA_SEEN.get(name) or {}).items()}
                 except Exception:
@@ -9879,7 +9881,8 @@ def _gd_apply(g, snap, now):
                     _d = (_sz if str(f.get("side") or "") == "buy" else -_sz) \
                         + (_fee if str(f.get("feeCcy") or "") == _b else 0.0)
                     bot_flow[_b] = bot_flow.get(_b, 0.0) + _d
-                    snap.setdefault("bot_fills", []).append([oid, str(f.get("side") or ""), _sz, _b, (_fee if str(f.get("feeCcy") or "") == _b else 0.0)])   # 🧮 v3.21.5: للتدقيق (تعليق باللقطة بس)
+                    snap.setdefault("bot_fills", []).append([oid, str(f.get("side") or ""), _sz, _b, (_fee if str(f.get("feeCcy") or "") == _b else 0.0),
+                                                             next((bn for p, bn in prefixes if p and cl.startswith(p)), "")])   # 🧮 v3.21.5: للتدقيق (تعليق باللقطة بس) · p194: + اسم البوت
                 except Exception:
                     pass
                 continue
@@ -10419,6 +10422,23 @@ def _gd_qa_bot(st, cfg, sym, cp, seen_ho, mt0, minsz=0.0):
     return out
 
 
+def _gd_qa_pair(b, st):
+    """🔀 p194 (المالك 04-12: «🧮 عملة خرجت من دفتر البوتات بلا تنفيذ — SOL» بعد شراءين لبوت SOL-XRP): «شبكة عملتين» لا يضع أوامر بيع —
+    عملته الثانية حرّة بالمحفظة ودفترها في حالته (الخانات + ربحها الباقي ± التبديل الجاري) ⇒ تدقيق «العملة الحرة» يحسبها للبوتات.
+    {"q": كمية الثانية · "wait": سبب التأجيل أو ""} — born: لم يبدأ بعد (دفتره تقدير من إعداده) · op: رجل تبديل لم يُحسم (المنصة
+    سبقت الدفتر) · del: الحذف جارٍ (يكمل التبديل الأخير ثم تتحرر عملته)."""
+    oth = _pair_parts(b)[0]
+    if st.get("destruct_done"):
+        return {"q": 0.0, "wait": ""}            # 💣 انسحب ⇒ عملته صارت حرة لك
+    if st.get("self_destruct"):
+        return {"q": 0.0, "wait": "del"}
+    if not isinstance(st.get("pair"), dict):
+        return {"q": 0.0, "wait": "born"}
+    op = st.get("op") if isinstance(st.get("op"), dict) else None
+    busy = bool(op) and ((op.get("a") or {}).get("st") != "done" or bool(op.get("b")))
+    return {"q": float((_gd_free_claims(b, st) or {}).get(oth) or 0.0), "wait": "op" if busy else ""}
+
+
 def _gd_qa_event(g, live, key, sev, title, detail, wid="", sym="", amt=None, tg=True):
     """🗒️ حدث تدقيق: مرة لكل حالة — «علمت» عليه يسكّته لحد ما يتغيّر الرقم جوهرياً (>25%)."""
     live.add(key)
@@ -10558,7 +10578,7 @@ def _gd_qty_audit(g, now, snaps=None):
                 lim.append("acc")
             if px <= 0:
                 lim.append("px")
-            bought = inv = fd = cap = ho = transit = t_apx = 0.0
+            bought = inv = fd = cap = ho = transit = t_apx = ph = 0.0
             lv, isig, bsig, inj, invs = [], [], [], {}, {}
             # 🧩 شراء نص منفّذ: الواصل **الصافي** من تنفيذاته بالرقم (الكمية − عمولتها بالعملة) — بلا تقدير
             cur_lb = {oid for _n, q in by[ccy] for oid, ent in (q.get("live") or {}).items() if ent[0] == "b"}
@@ -10571,7 +10591,12 @@ def _gd_qty_audit(g, now, snaps=None):
                     _e[1] += float(_sz or 0) + (float(_bf[4] or 0) if len(_bf) > 4 else 0.0)
             C["tb"] = {o: v for o, v in tb.items() if o in cur_lb}
             for name, q in by[ccy]:
-                bsig.append(name + ("!" if q.get("destruct") else ""))
+                bsig.append(name + ("!" if q.get("destruct") else "") + ("~" if isinstance(q.get("pair"), dict) else ""))   # 🔀 p194: «~» ⇒ أول فحص بعد التحديث خط أساس جديد
+                _pq = q.get("pair")
+                if isinstance(_pq, dict):              # 🔀 p194: «شبكة عملتين» — عملته الثانية حرّة بالمحفظة بدفتره (لا أوامر)
+                    if _pq.get("wait"):
+                        lim.append("pair")
+                    ph += float(_pq.get("q") or 0)
                 if q.get("cu"):
                     lim.append("cu")
                 if mt1.get(name) != q.get("mt0"):
@@ -10607,7 +10632,7 @@ def _gd_qty_audit(g, now, snaps=None):
                 if float(q.get("lvl") or 0) > 0:
                     lv.append(float(q["lvl"]))
             acc = float(info.get("acc") or 0)
-            own = bought + fd + ho + acc + transit           # 🪙 لازم تكون موجودة بالمحفظة
+            own = bought + fd + ho + acc + transit + ph      # 🪙 لازم تكون موجودة بالمحفظة (🔀 p194: + دفتر «شبكة عملتين»)
             claims = own + inv + cap
             free = cash - claims                              # 🧮 حرة خارج البوتات
             lvl = min(lv) if lv else 0.0
@@ -10632,6 +10657,7 @@ def _gd_qty_audit(g, now, snaps=None):
                                  f"البوتات{' والمُراكِم' if acc > 0 else ''} يحسبون {own:.8g} {ccy} (مشتراة في أوامر البيع {bought:.8g}"
                                  + (f" · كسر {fd:.8g}" if fd > 0 else "") + (f" · تسليمات في الطريق {ho:.8g}" if ho > 0 else "")
                                  + (f" · المُراكِم {acc:.8g}" if acc > 0 else "") + (f" · شراء منفّذ جزئياً {transit:.8g}" if transit > 0 else "")
+                                 + (f" · شبكة عملتين {ph:.8g}" if ph > 0 else "")
                                  + f") وفي المحفظة {cash:.8g} — ناقص {short:.8g} ≈ {short * px:.4f}$. "
                                  "أوامر البيع التي لا تغطيها عملة سترفضها المنصة (يتمهّل البوت ثم يعيد). "
                                  "محتمل: سحب أو بيع من التطبيق لعملة محجوزة · سجل بيع مكرر في الدفتر · بيع مخزون بالأمر "
@@ -10665,9 +10691,11 @@ def _gd_qty_audit(g, now, snaps=None):
             # 🕳️ بيع للبوت برقم ما شفناه (انحط وانفّذ بين فحصين): ممكن يكون مخزون انفتح وانباع — يوسّع التفسير (بحدود عملتك الحرة)
             cur_all = {oid for _n, q in by[ccy] for oid in (q.get("live") or {})}
             old_all = set(C.get("lall") or [])
-            C["usf"] = float(C.get("usf") or 0) + sum(float(_sz or 0) for _oid, _sd, _sz, _b in [x[:4] for x in s.get("bot_fills") or []]
-                                                       if _b == ccy and _sd == "sell" and _oid not in old_all
-                                                       and _oid not in cur_all and _oid not in seen_k)
+            _pn = {n for n, _q in by[ccy] if isinstance(_q.get("pair"), dict)}     # 🔀 p194: بيعات «شبكة عملتين» يفسّرها دفتره
+            C["usf"] = float(C.get("usf") or 0) + sum(float(x[2] or 0) for x in s.get("bot_fills") or []
+                                                       if x[3] == ccy and x[1] == "sell" and x[0] not in old_all
+                                                       and x[0] not in cur_all and x[0] not in seen_k
+                                                       and (x[5] if len(x) > 5 else "") not in _pn)
             C["lall"] = sorted(cur_all)
             if ev_ok:
                 C["evp"] = float(C.get("evp") or 0) + max(0.0, float(evq.get(ccy) or 0))
@@ -10779,7 +10807,7 @@ def _gd_qty_audit(g, now, snaps=None):
             C["ts"] = now
             view["coins"].append({"wid": wid, "label": wl, "ccy": ccy, "cash": cash, "own": own, "bought": bought,
                                   "inv": inv, "acc": acc, "cap": cap, "fd": fd, "ho": ho, "transit": transit,
-                                  "free": free, "short": short, "d": d, "drift": float(C.get("drift") or 0),
+                                  "free": free, "short": short, "d": d, "drift": float(C.get("drift") or 0), "ph": ph,
                                   "st": st3, "q2": st2, "lim": sorted(set(lim)), "px": px, "thr": thr, "lvl": lvl,
                                   "bots": [n for n, _q in by[ccy]]})
     # 🧹 عدّادات ما انشافت هالجولة (بمحافظ انفحصت) تنمسح · الأحداث اللي زال سببها تنحل
@@ -37362,14 +37390,14 @@ function guardRender(){
   if((QA.coins||[]).length||(QA.sz||[]).length||(QA.bots||[]).some(b=>(b.issues||[]).length)){
     h+=H('🧮 تدقيق الكميات — كل جولة رقابة · قراءة فقط (لا يُلمس أي أمر)');
     const qst={ok:'✅ ثابتة',base:'🧭 خط أساس جديد',wait:'⏳ لم تُقارَن في هذه الجولة',pending:'⏳ فرق ينتظر قراءة أخرى',alert:'🔴 فرق مؤكد'};
-    const lar={pend:'لم تصل قائمة الأوامر',read:'لم يُقرأ ملف بوت',acc:'أمر مُراكِم معلّق',cu:'أمر مجمّع في منتصف معالجته',mt:'كتب البوت حالته في منتصف الفحص',stray:'أمر للبوت لم يُسجَّل بعد',miss:'أمر تغيّر في المنصة ولم يعالجه البوت',ev:'أدلة المنصة ناقصة',px:'لا يوجد سعر',transit:'شراء منفّذ جزئياً لم نرَ تنفيذاته + حركة (تُفسَّر حين يكتمل)'};
+    const lar={pair:'بوت «شبكة عملتين» في منتصف تبديل أو لم يبدأ بعد أو يُحذف',pend:'لم تصل قائمة الأوامر',read:'لم يُقرأ ملف بوت',acc:'أمر مُراكِم معلّق',cu:'أمر مجمّع في منتصف معالجته',mt:'كتب البوت حالته في منتصف الفحص',stray:'أمر للبوت لم يُسجَّل بعد',miss:'أمر تغيّر في المنصة ولم يعالجه البوت',ev:'أدلة المنصة ناقصة',px:'لا يوجد سعر',transit:'شراء منفّذ جزئياً لم نرَ تنفيذاته + حركة (تُفسَّر حين يكتمل)'};
     h+=(QA.coins||[]).map(r=>{const bad=r.st==='alert'||r.q2==='alert';const pxv=+r.px||0;
       return `<div style="${box};border-color:${bad?'var(--red)':(r.st==='pending'||r.q2==='pending')?'var(--amber)':'var(--line2)'}">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><b>${gEsc(r.ccy)} <small style="color:var(--mut2)">${gEsc(r.label)}</small></b>
         <span style="font-size:11.5px">${qst[r.st]||gEsc(r.st)}</span></div>
       <div style="font-size:11.5px;color:var(--mut);margin-top:5px;line-height:1.9">
         🪙 عملة البوتات <b class="num" style="color:var(--tx)">${gN(r.own)}</b>
-        <span style="color:var(--mut2)">(مشتراة ${gN(r.bought)}${+r.fd>0?' · كسر '+gN(r.fd):''}${+r.ho>0?' · بالطريق '+gN(r.ho):''}${+r.acc>0?' · المُراكِم '+gN(r.acc):''}${+r.transit>0?' · نص منفّذ '+gN(r.transit):''})</span>
+        <span style="color:var(--mut2)">(مشتراة ${gN(r.bought)}${+r.fd>0?' · كسر '+gN(r.fd):''}${+r.ho>0?' · بالطريق '+gN(r.ho):''}${+r.acc>0?' · المُراكِم '+gN(r.acc):''}${+r.transit>0?' · نص منفّذ '+gN(r.transit):''}${+r.ph>0?' · 🔀 شبكة عملتين '+gN(r.ph):''})</span>
         ${+r.inv>0?` · 📦 مخزون معروض <b class="num">${gN(r.inv)}</b>`:''}${+r.cap>0?` · رأس مال عاد ${gN(r.cap)}`:''}<br>
         👛 الرصيد <b class="num" style="color:var(--tx)">${gN(r.cash)}</b> · حرة خارج البوتات <b class="num" dir="ltr" style="color:var(--tx)">${gN(r.free)}${pxv?` ≈ ${gN(r.free*pxv,2)}$`:''}</b>
         ${r.q2==='alert'?`<br><b style="color:var(--red)">🔴 البوتات تحسب عملة أكثر من الرصيد بـ <span class="num" dir="ltr">${gN(r.short)}${pxv?' ≈ '+gN(r.short*pxv,4)+'$':''}</span></b>`:''}

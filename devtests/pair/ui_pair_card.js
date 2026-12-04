@@ -8,6 +8,7 @@
 //   ⑨ v3.36.93: «الربح يذهب إلى: الدولار» — the card, ⚙ its details, a skin and the compact row in USDT
 //   ⑩ v3.36.95: the big white profit by «الربح يذهب إلى» — نصفان ⇒ both coins (skins ج · ب · OKX · ⚙ details · a phone) · one coin ⇒ that one
 //   ⑪ v3.36.96: the map 🗺️ — the node «🔀 اليوم» by the choice (a coin per line) · «📍 الربح داخل البوت» · no dollar line · its window
+//   ⑫ v3.36.97: 🛡️ the guard page — the coin audit row carries «🔀 شبكة عملتين» (its second coin) and its wait reason
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -250,6 +251,29 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
         await n.screenshot({ path: path.join(SHOTS, 'pair_map_node_390.png') }) } }
     await ctx.close() }
   fs.writeFileSync(SP, S0); await sleep(1200);
+  // ⑫ 🛡️ p194 (v3.36.97 · the owner's notice «🧮 عملة خرجت من دفتر البوتات بلا تنفيذ — SOL» · «صلحه»): the guard page's coin audit row
+  //   carries the two-coin bot's second coin («🔀 شبكة عملتين») and its wait reason — at 1280 and a phone (390), nothing cut
+  for (const vp of [null, { width: 390, height: 840 }]) {
+    ({ ctx, pg } = await page(br, errs, vp ? { vp } : {}));
+    const gq = await pg.evaluate(() => {
+      showModal('<h2>🛡️ الرقابة — المطابقة مع المنصة</h2><div id="gv_body"></div>');
+      GV = { ok: true, scan_ts: Date.now() / 1000, every: 600, wallets: [], qa: { coins: [
+        { wid: 'w1', label: 'main', ccy: 'SOL', st: 'ok', q2: 'ok', own: 0.382956, bought: 0.2, ph: 0.182956, inv: 0, cap: 0, fd: 0, ho: 0, acc: 0,
+          transit: 0, cash: 1, free: 0.617044, px: 63.5, d: 0, drift: 0, lim: [] },
+        { wid: 'w1', label: 'main', ccy: 'LINK', st: 'wait', q2: 'wait', own: 2.5, bought: 0, ph: 2.5, inv: 0, cap: 0, fd: 0, ho: 0, acc: 0,
+          transit: 0, cash: 4, free: 1.5, px: 14, d: 0, drift: 0, lim: ['pair'] }] } };
+      guardRender();
+      const b = document.getElementById('gv_body');
+      return { t: b.innerText.replace(/\s+/g, ' '), ov: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    const w = vp ? vp.width : 1280;
+    ok(`⑫ 🛡️ the guard page (${w}): SOL «🪙 عملة البوتات 0.382956 (مشتراة 0.2 · 🔀 شبكة عملتين 0.182956)» · ✅ ثابتة · a LINK round waits with `
+       + '«بوت «شبكة عملتين» في منتصف تبديل أو لم يبدأ بعد أو يُحذف» · no sideways scroll',
+       /عملة البوتات ?0\.382956 ?\(مشتراة 0\.2 · 🔀 شبكة عملتين 0\.182956\)/.test(gq.t) && /✅ ثابتة/.test(gq.t)
+       && /⏳ بوت «شبكة عملتين» في منتصف تبديل أو لم يبدأ بعد أو يُحذف/.test(gq.t) && gq.ov <= 1, gq);
+    if (SHOTS && !vp) await pg.screenshot({ path: path.join(SHOTS, 'pair_guard_row.png') });
+    if (SHOTS && vp) await pg.screenshot({ path: path.join(SHOTS, 'pair_guard_row_390.png') });
+    await ctx.close() }
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
   const ov = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
