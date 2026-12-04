@@ -943,7 +943,7 @@ def _close_op(state, op):
         full = sold >= plan - lot * 0.5
         cost = s.get("c", 0.0) if full else s.get("c", 0.0) * (sold / plan if plan > 0 else 1.0)
         if got <= 0:                                            # بيع كسور ما يكفي دولارها أدنى حجم للرئيسية ⇒ الدولار يبقى للبوت بكلفته
-            state["dust_cost"] = round(_f(state.get("dust_cost")) + cost, 12)
+            state["dust_cost"] = round(_f(state.get("dust_cost")) + cost + _f(op.get("dust_cost")), 12)   # + كلفة الكسور اللي رجعت ويّاها (v3.36.93)
             s.update(q=round(max(0.0, qt - sold), 12), dq=0.0, c=round(max(0.0, s.get("c", 0.0) - cost), 12))
             if s["q"] <= lot * 0.5:
                 s.update(side="buy", q=0.0, c=0.0)
