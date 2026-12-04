@@ -32,6 +32,7 @@ import shutil
 import glob
 import socket
 import math
+import re
 import hashlib
 import sys
 from decimal import Decimal, ROUND_FLOOR, ROUND_CEILING, ROUND_HALF_UP
@@ -453,6 +454,26 @@ def _check(leg):
 _AMBIG = ("50001", "50004", "50013", "50026")
 
 
+_REJ_AR = {"51008": "الرصيد المتاح لا يكفي", "51020": "الكمية أقل من الحد الأدنى للمنصة", "51121": "الكمية ليست من مضاعفات خطوة المنصة",
+           "51001": "الزوج غير موجود في المنصة", "51016": "رقم الأمر مكرر", "50011": "طلبات كثيرة في وقت قصير",
+           "50111": "المفتاح غير صحيح", "50113": "توقيع المفتاح غير صحيح", "50102": "توقيت الطلب غير صحيح", "51024": "الحساب مقيّد في المنصة"}
+
+
+def _rej_ar(sc, msg, side):
+    """🇸🇦 v3.36.98 (المالك 05-12: «The lowest price limit for the sell leg is 0.7045» بسجله): سبب رفض المنصة بالعربية —
+    حد حماية السعر برقمه (بيع: أقل سعر مقبول · شراء: أعلى سعر مقبول) · الأسباب المعروفة · رمز مجهول برقمه (لا نص إنجليزي بالسجل)"""
+    m = str(msg or "")
+    low = m.lower()
+    nums = re.findall(r"\d+(?:\.\d+)?", m)
+    if "limit" in low and "price" in low and nums:
+        if side == "sell":
+            return f"لا تقبل المنصة البيع الآن بأقل من {nums[-1]} (حد حماية السعر عند الحركة السريعة)"
+        return f"لا تقبل المنصة الشراء الآن بأكثر من {nums[0]} (حد حماية السعر عند الحركة السريعة)"
+    if sc in _REJ_AR:
+        return _REJ_AR[sc]
+    return f"رفضت المنصة الأمر (الرمز {sc})" if sc else "رفضت المنصة الأمر لسبب غير معروف"
+
+
 def _rejected(order):
     """رفض **أكيد** (الأمر ما انفّذ)؟ مهلة/انشغال/خطأ نظام أو رد مجهول = مبهم (ممكن وصل) ⇒ ينحسم بالسؤال بمعرّفنا."""
     try:
@@ -801,9 +822,11 @@ def _start_op(state, key, s, kind, Q):
         sc, msg = _rej_code(r or {})
         state["op"] = None
         wt[kind] = time.time() + (60 if sc == "51008" else 30)
+        state["last_rej"] = {"t": time.time(), "code": sc, "msg": str(msg)[:200]}      # نص المنصة الأصلي للتشخيص (لا يظهر بالسجل)
         if time.time() - _f(state.get(f"last_rej_log_{kind}")) > 300:
             state[f"last_rej_log_{kind}"] = time.time()
-            log_trade_history(SYMBOL, f"⚠️ [رفض أمر] {'بيع ' + MAIN if kind == 'buy' else 'بيع ' + OTHER} {_n(sz)} (المستوى {s['j']}): {msg or sc or 'سبب غير معروف'}")
+            log_trade_history(SYMBOL, f"⚠️ [رفض أمر] {'بيع ' + MAIN if kind == 'buy' else 'بيع ' + OTHER} {_n(sz)} (المستوى {s['j']}): {_rej_ar(sc, msg, 'sell')}"
+                                      f" — لم يُنفَّذ شيء · تُعاد المحاولة بعد {60 if sc == '51008' else 30} ثانية")
         save_json(STATE_FILE, state)
         return False
     save_json(STATE_FILE, state)
@@ -936,7 +959,8 @@ def _op_step(state, Q):
         op["tries"] = int(op.get("tries") or 0) + 1
         op["wait"] = time.time() + RETRY[min(len(RETRY) - 1, op["tries"] - 1)]
         if op["tries"] in (1, 3) or op["tries"] % 30 == 0:
-            log_trade_history(SYMBOL, f"⚠️ [إكمال التبديل] شراء {tgt.split('-')[0]} بالدولار المحجوز ({_n(usd)} {BRIDGE}) رُفض: {msg or sc or 'سبب غير معروف'}"
+            state["last_rej"] = {"t": time.time(), "code": sc, "msg": str(msg)[:200]}
+            log_trade_history(SYMBOL, f"⚠️ [إكمال التبديل] شراء {tgt.split('-')[0]} بالدولار المحجوز ({_n(usd)} {BRIDGE}) رُفض: {_rej_ar(sc, msg, 'buy')}"
                                       f" — يعيد المحاولة (المحاولة {op['tries']}) والدولار يبقى محجوزاً للبوت")
         save_json(STATE_FILE, state)
         return False
