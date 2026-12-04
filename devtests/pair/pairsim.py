@@ -129,6 +129,8 @@ class PEx:
         self.cut = None
         self.foreign = Counter()       # coins another bot holds frozen in its own orders (not available to anyone else)
         self.after_place = None        # after_place(order) — a scenario step between the two legs (another bot · a jump)
+        self.vis_delay = 0.0           # ⚡ v3.36.98: an order query this soon after placing does not see the final order yet (real OKX: ms)
+        self.vis_mode = "live"         # … "live" = state live with nothing filled · "none" = 51603 (OKX does not know it yet)
 
     def add(self, inst, px, spread="0.0002", tick="0.0001", lot="0.000001", mn="1", depth=None):
         self.ins[inst] = {"px": D(px), "sp": D(spread), "tick": D(tick), "lot": D(lot), "mn": D(mn), "depth": D(depth) if depth else None}
@@ -251,6 +253,8 @@ class PEx:
         if isinstance(f, tuple) and f[0] == "late":
             self.late.append([self.clock.t + f[1], op, dict(p)])
             raise TimeoutError(f"{op}: timed out (reaches OKX later)")
+        if isinstance(f, tuple) and f[0] == "rej":         # a refusal with OKX's own words: ("rej", sCode, sMsg)
+            return {"code": "1", "msg": "Operation failed.", "data": [{"clOrdId": str(p.get("clOrdId") or ""), "ordId": "", "sCode": str(f[1]), "sMsg": str(f[2])}]}
         if isinstance(f, tuple) and f[0] == "code":
             return {"code": str(f[1]), "msg": "injected", "data": [{"sCode": str(f[1]), "sMsg": "injected"}]}
         if isinstance(f, tuple) and f[0] == "ambig":
@@ -326,6 +330,10 @@ class _Requests:
                 o = ex.orders.get(str(oid)) if oid else None
                 if o and o["inst"] != q.get("instId"):
                     o = None
+                if o and ex.clock.t - o["t"] < ex.vis_delay:   # ⚡ just placed: OKX's query does not show the final order yet
+                    if ex.vis_mode == "none":
+                        return {"code": "51603", "msg": "Order does not exist", "data": []}
+                    return {"code": "0", "msg": "", "data": [dict(ex.rec(o), state="live", accFillSz="0", avgPx="", fee="0")]}
                 return {"code": "0", "msg": "", "data": [ex.rec(o)]} if o else {"code": "51603", "msg": "Order does not exist", "data": []}
             return _Resp(ex.call("order", q, act))
         if u.path.endswith("/public/instruments"):
