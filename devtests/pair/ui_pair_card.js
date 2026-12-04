@@ -6,6 +6,7 @@
 //   ⑤ the skins ج · ب · OKX: the card reads its own data (LINK/XRP · XRP · the next buy) · ⑥ the compact row: today in XRP
 //   ⑧ v3.36.92: a swap stuck 25 minutes — the card, ⚙ its details and a skin say since when and why · the skins' «اليوم» by the choice
 //   ⑨ v3.36.93: «الربح يذهب إلى: الدولار» — the card, ⚙ its details, a skin and the compact row in USDT
+//   ⑩ v3.36.95: the big white profit by «الربح يذهب إلى» — نصفان ⇒ both coins (skins ج · ب · OKX · ⚙ details · a phone) · one coin ⇒ that one
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -176,6 +177,46 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   if (SHOTS) { await sleep(1300); await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_usd_390.png') }) }
   await ctx.close();
   fs.writeFileSync(SP, S0);
+  // ⑩ 💎 p192 (v3.36.95 · the owner: «الكتابة البيضاء خليها فيها العملتين»): the big white profit by «الربح يذهب إلى» like «اليوم» —
+  //   نصفان ⇒ both coins in the big number of every skin (it was XRP only) · one coin ⇒ that coin only · ⚙ its details the same
+  const BIG = { c: '.sk-big .v', b: '.sk-kpi>div:first-child>b', o: '.ok-pnl .v' };
+  const bigOf = sk => pg.evaluate(q => { const el = document.querySelector('.card.pair[data-dir]'), n = el && el.querySelector(q), s = el && el.querySelector('.skin');
+    return { v: n ? n.innerText.replace(/\s+/g, ' ').trim() : '', t: s ? s.innerText.replace(/\s+/g, ' ') : '', fit: n ? n.scrollWidth - n.clientWidth : 99 } }, BIG[sk]);
+  const setTot = async (pt, m, o) => { await sleep(1200); const J = JSON.parse(S0); J.pair.pt = pt; J.op = null; J.usd_booked = 0; J.total_profit = m; J.profit_other = o;
+    fs.writeFileSync(SP, JSON.stringify(J)) };
+  await setTot('half', 0.287018, 0.215929);
+  for (const [sk, nm] of [['c', 'ج'], ['b', 'ب'], ['o', 'OKX']]) {
+    ({ ctx, pg } = await page(br, errs, { skin: sk }));
+    const k = await bigOf(sk);
+    ok(`⑩ skin ${nm} · نصفان: the big profit holds both coins «${k.v}» · «💎 الربح بالعملتين»`,
+       (sk === 'o' ? /^0\.287018 ?XRP 0\.215929 ?LINK$/ : /^0\.287018 ?XRP · 0\.215929 ?LINK$/).test(k.v) && /💎 الربح بالعملتين/.test(k.t) && !/الربح بالعملة الرئيسية/.test(k.t), k);
+    if (sk === 'c') {
+      await pg.evaluate(() => pairDetails(botOf(document.querySelector('.card.pair[data-dir]').dataset.dir))); await sleep(700);
+      const dT = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
+      ok('⑩ ⚙ its details: «💎 الربح +0.287018 XRP · +0.215929 LINK»', /💎 الربح \+0\.287018 XRP · \+0\.215929 LINK/.test(dT), dT.slice(0, 400)) }
+    await ctx.close() }
+  ({ ctx, pg } = await page(br, errs, { skin: 'c', vp: { width: 390, height: 840 } }));
+  { const k = await bigOf('c'), ovB = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(`⑩ a phone (390), skin ج: both coins fit — nothing cut, no sideways scroll (big ${k.fit} · page ${ovB})`, /0\.215929 ?LINK/.test(k.v) && k.fit <= 1 && ovB <= 1, { k, ovB });
+    if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
+      await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_c_half_390.png') }) } }
+  await ctx.close();
+  ({ ctx, pg } = await page(br, errs, { skin: 'o', vp: { width: 390, height: 840 } }));
+  { const k = await bigOf('o'), ovO = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(`⑩ a phone (390), skin OKX: both coins fit — one coin per line (big ${k.fit} · page ${ovO})`, /0\.215929 ?LINK/.test(k.v) && k.fit <= 1 && ovO <= 1, { k, ovO });
+    if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
+      await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_o_half_390.png') }) } }
+  await ctx.close();
+  await setTot('other', 0, 0.8);
+  ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
+  { const k = await bigOf('c');
+    ok(`⑩ the second coin only ⇒ the big profit «${k.v}» in LINK only · «💎 الربح بالعملة الثانية»`, /^0\.8 ?LINK$/.test(k.v) && /💎 الربح بالعملة الثانية/.test(k.t), k) }
+  await ctx.close();
+  fs.writeFileSync(SP, S0); await sleep(1200);
+  ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
+  { const k = await bigOf('c');
+    ok(`⑩ the main coin ⇒ the big profit «${k.v}» in XRP only · «💎 الربح بالعملة الرئيسية» (as before)`, /^1\.2 ?XRP$/.test(k.v) && /💎 الربح بالعملة الرئيسية/.test(k.t), k) }
+  await ctx.close();
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
   const ov = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

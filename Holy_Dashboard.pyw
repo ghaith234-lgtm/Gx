@@ -32041,6 +32041,7 @@ body.btopen{overflow:hidden}
 .sk-big{margin-top:11px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sk-big .v{font-size:25px;font-weight:600;letter-spacing:-.3px;line-height:1.15}
 .sk-big .v small{font-size:13px;color:var(--mut);font-weight:500;margin-inline-start:3px}
+.sk-big .v.two{font-size:21px}.sk-big .v .v2{white-space:nowrap}
 .sk-pill{font-size:11px;padding:2px 8px;border-radius:999px;background:rgb(var(--green-rgb)/.12);color:var(--green);white-space:nowrap}
 .sk-pill.n{background:rgb(var(--red-rgb)/.12);color:var(--red)}.sk-pill.z{background:rgb(var(--mut-rgb,155 147 201)/.12);color:var(--mut)}
 .sk-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin-top:3px}
@@ -32099,6 +32100,7 @@ body.btopen{overflow:hidden}
 .ok-pnl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr);align-items:end;gap:10px;margin:12px 0 10px}
 .ok-pnl small{display:block;font-size:10.5px;line-height:1.35;color:var(--mut);overflow-wrap:anywhere}
 .ok-pnl .v{display:block;font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.3px}.ok-pnl .r{text-align:end;min-width:0}
+.ok-pnl .v.two{font-size:19px}.ok-pnl .v small{display:inline;font-size:12px;font-weight:500;color:var(--mut);margin-inline-start:3px}.ok-pnl .v.two .v2{display:block}.ok-pnl .v.two .sk-dot{display:none}
 .ok-pnl .r b{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--tx);overflow-wrap:anywhere}
 .ok-pnl .up{color:var(--green)!important}.ok-pnl .dn{color:var(--red)!important}
 .ok-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -34603,6 +34605,11 @@ function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main'
   if(pt==='usd'){const u=+P.today_usd||0;return {v:u+m*(+P.px_main||0),s:[pairU(u)].concat(Math.abs(m)>1e-12?[f(m,MN)]:[]).join(' · ')}}   // 💵 v3.36.93
   const parts=pt==='half'?[f(m,MN),f(o,O)]:pt==='other'?(m&&o?[f(m,MN),f(o,O)]:m?[f(m,MN)]:[f(o,O)]):(o?[f(m,MN),f(o,O)]:[f(m,MN)]);
   return {v:m+o*(+P.ratio||0),s:parts.join(' · ')}}
+/* 💎 p192 (المالك 04-12: «الكتابة البيضاء خليها فيها العملتين»): الربح الكلي حسب «الربح يذهب إلى» — مثل «اليوم» (pairDay):
+   نصفان ⇒ العملتان · عملة واحدة ⇒ هي وحدها (والأخرى إن كان لها ربح) · [[المبلغ, العملة], …] — الدولار يبقى بمكانه (USDT) */
+function pairTot(P,MN,O){const m=+P.profit||0,o=+P.profit_other||0,pt=P.pt||'main',A=[m,MN],B=[o,O];
+  return pt==='half'?[A,B]:pt==='other'?(m&&o?[A,B]:m?[A]:[B]):(o?[A,B]:[A])}
+function skBig2(M){return M.big2!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big2)}<small>${SKE(M.unit2||'')}</small></span>`:''}
 function buildPairCard(b,i){
   const el=document.createElement('div');el.className='card dca pair';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
   const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase(),UPT=(b.pair||{}).pt==='usd';     // 💵 v3.36.93: الربح بالدولار
@@ -34724,7 +34731,7 @@ function pairDetails(b){if(!b)return;
   showModal(`<h2 style="color:var(--blue)">⚙ تفاصيل «شبكة عملتين» — ${O}/${MN}</h2>
     <div class="dnsum" style="margin-bottom:14px">
       <div class="dnstat"><span>الحالة</span><b style="font-size:13px">${P.destructing?'💣 ينسحب':(b.alive?'🟢 نشط':'○ متوقف')}</b></div>
-      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${P.pt==='usd'?gEsc(pairU(P.usd_profit))+(Math.abs(+P.profit||0)>1e-12?' · '+pairS(P.profit)+' '+MN:''):pairS(P.profit)+' '+MN}</b></div>
+      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${P.pt==='usd'?gEsc(pairU(P.usd_profit))+(Math.abs(+P.profit||0)>1e-12?' · '+pairS(P.profit)+' '+MN:''):pairTot(P,MN,O).map(x=>pairS(x[0])+' '+x[1]).join(' · ')}</b></div>
       <div class="dnstat"><span>اليوم</span><b dir="ltr">${gEsc(pairDay(P,pairMN(b),pairON(b)).s)}</b></div>
     </div>
     <div class="dnsum" style="margin-bottom:14px">
@@ -40813,7 +40820,9 @@ function skModel(el,b,kd){
     M.st=!b.alive?'متوقف':(P.destructing?'ينسحب':(pbz&&psz?'الشراء والبيع موقوفان':pbz?'الشراء موقوف':psz?'البيع موقوف':'نشط'));
     M.stc=!b.alive?'off':((pbz||psz||P.destructing)?'wait':'');
     if(P.pt==='usd'){M.big=(+P.usd_profit||0).toFixed(4);M.unit='USDT';M.lbl='💎 الربح بالدولار'}    // 💵 v3.36.93
-    else{M.big=pairQ(+P.profit||0);M.unit=MN;M.lbl='💎 الربح بالعملة الرئيسية'}
+    else{const T_=pairTot(P,MN,O);M.big=pairQ(T_[0][0]);M.unit=T_[0][1];   // 💎 p192: الكتابة البيضاء حسب «الربح يذهب إلى» — نصفان ⇒ العملتان
+      if(T_[1]){M.big2=pairQ(T_[1][0]);M.unit2=T_[1][1]}
+      M.lbl=T_[1]?'💎 الربح بالعملتين':T_[0][1]===MN?'💎 الربح بالعملة الرئيسية':'💎 الربح بالعملة الثانية'}
     {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.s];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
     M.px=+((window.JPX&&JPX[b.symbol])||P.ratio||0);
     const L=P.levels||[];
@@ -40866,7 +40875,7 @@ function skShort(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=t.match(/
 function skMainCls(M){const m=M.main||{};return 'main'+(m.go?' go':'')+(m.loss?' loss':'')}
 function skC(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
-  return skHead(el,M)+`<div class="sk-big"><span class="v num">${SKE(M.big)}${M.unit?`<small>${SKE(M.unit)}</small>`:''}</span><span class="sk-pill ${M.pc}">${SKE(M.pl[0])} ${SKN(M.pl[1])}</span></div>
+  return skHead(el,M)+`<div class="sk-big"><span class="v num${M.big2!=null?' two':''}">${SKE(M.big)}${M.unit?`<small>${SKE(M.unit)}</small>`:''}${skBig2(M)}</span><span class="sk-pill ${M.pc}">${SKE(M.pl[0])} ${SKN(M.pl[1])}</span></div>
   <div class="sk-sub"><span>${SKE(M.lbl)}</span><span>السعر <b class="num px ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></span></div>
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
   ${M.chips?`<div class="sk-chips">${M.chips}</div>`:''}
@@ -40875,7 +40884,7 @@ function skC(el,M){
   ${M.note?`<div class="sk-note">${M.kd==='va'||M.kd==='hyb'?M.note:SKN(M.note)}</div>`:''}`}
 function skB(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
-  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}</b></div>
+  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}${M.big2!=null?' · '+SKE(M.big2)+' '+SKE(M.unit2||''):''}</b></div>
     <div><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dcaloss':(M.pc==='z'?'':'dcacoin')}">${SKN(M.pl[1]||'—')}</b></div>
     <div><small>السعر</small><b class="num ${M.dn===1?'dcaloss':(M.dn===0?'dcacoin':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></div></div>
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
@@ -40889,7 +40898,7 @@ function skO(el,M){
   return `<div class="ok-hd">${M.img}<div class="t"><b>${SKE(M.sym)}</b>${M.ex?exBadge(M.ex,1):''}<span class="ok-tag">${SKE(M.kind)}</span></div>
     ${M.hb?`<span class="sk-hb" data-sk="hb" title="صحة البوت">${SKE(M.hb)}</span>`:''}<span class="ok-st ${M.stc}"><i></i>${SKE(M.st)}</span><button type="button" class="lkbtn" data-sk="lock" style="display:none">🔒</button></div>
   ${M.sub?`<div class="ok-sub">${SKN(M.sub)}</div>`:''}
-  <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}">${SKE(M.big)}</span></div>
+  <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit&&M.big2==null?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}${M.big2!=null?' two':''}">${SKE(M.big)}${M.big2!=null?`<small>${SKE(M.unit)}</small>`+skBig2(M):''}</span></div>
     <div class="r"><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dn':(M.pc==='z'?'':'up')}">${SKN(M.pl[1]||'—')}</b></div>
     <div class="r"><small>السعر</small><b class="num ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}</b></div></div>
   <div class="ok-g">${M.m.map(x=>`<div title="${SKE(x[0]+': '+x[1])}"><small>${SKE(x[0])}</small><b>${SKN(x[1]||'—')}</b></div>`).join('')}</div>
