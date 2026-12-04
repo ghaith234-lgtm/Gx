@@ -48,6 +48,7 @@ CAP_DEF = 0.002            # سقف سعر الرجل الأول (البيع): �
 CAP_B_DEF = 0.0005         # سقف الرجل الثاني (الشراء بالدولار) ضيّق: كميته = الدولار ÷ سعر السقف ⇒ الباقي كسور (0.05%) · ما نفّذ ⇒ يعيد بسعر جديد
 RETRY = (2, 5, 10, 20, 30, 60)
 CLOSE_WAIT = 600.0         # بيعة رجلها الثاني صار بخسارة (قفزة بين الرجلين) ⇒ ينتظر سعراً أحسن حتى 10 دقائق ثم يكمل
+FAST_N, FAST_GAP = 8, 0.2  # ⚡ v3.36.98: أمر IOC يُحسم بالمنصة بأجزاء من الثانية ⇒ نسأل عنه حتى 8 مرات كل 0.2 ثانية قبل انتظار الدورة الجاية
 HIST_N = 300
 
 
@@ -474,6 +475,21 @@ def _rej_ar(sc, msg, side):
     return f"رفضت المنصة الأمر (الرمز {sc})" if sc else "رفضت المنصة الأمر لسبب غير معروف"
 
 
+def _fast_final(leg):
+    """⚡ v3.36.98 (المالك 05-12: بانهيار XRP انشرى SOL بعد ثوانٍ من بيع XRP ⇒ نسبة أغلى بـ2.3%): الرجل وصل المنصة للتو وأمر IOC يُحسم
+    بأجزاء من الثانية ⇒ نسأل عنه بنفس اللحظة (حتى 8 مرات كل 0.2 ثانية) بدل انتظار الدورة الجاية (ثانيتين) · بيانات الأمر إذا انحسم ·
+    وإلا None ⇒ الطريق العادي بالدورة الجاية (بلا أي عدّ لـ«المنصة لا تعرفه» هنا)"""
+    if not leg or not leg.get("id"):
+        return None
+    for i in range(FAST_N):
+        if i:
+            time.sleep(FAST_GAP)
+        d = _check(leg)
+        if d and _final(d):
+            return d
+    return None
+
+
 def _rejected(order):
     """رفض **أكيد** (الأمر ما انفّذ)؟ مهلة/انشغال/خطأ نظام أو رد مجهول = مبهم (ممكن وصل) ⇒ ينحسم بالسؤال بمعرّفنا."""
     try:
@@ -896,7 +912,11 @@ def _op_step(state, Q):
         return True
     pr = state["pair"]
     if op.get("a") and op["a"].get("st") != "done":
-        if not _resolve(state, op, "a"):
+        if op["a"].get("st") == "live" and time.time() - _f(op["a"].get("ts")) < 30:
+            d = _fast_final(op["a"])                           # ⚡ v3.36.98: الرجل الأول ينحسم بنفس اللحظة ⇒ الثاني فوراً
+            if d:
+                _apply(state, op, "a", d)
+        if op["a"].get("st") != "done" and not _resolve(state, op, "a"):
             return False
         if op.get("a") is None:                                # الرجل الأول ما وصل المنصة ⇒ التبديل ما صار
             state["op"] = None
@@ -906,6 +926,7 @@ def _op_step(state, Q):
             state["op"] = None
             save_json(STATE_FILE, state)
             return True
+        Q = _quotes() or Q                                     # ⚡ v3.36.98: الرجل الثاني بأسعار هذي اللحظة (لا أسعار ما قبل الرجل الأول)
     if op.get("b"):
         if not _resolve(state, op, "b"):
             return False
@@ -968,7 +989,7 @@ def _op_step(state, Q):
         save_json(STATE_FILE, state)
         return False
     save_json(STATE_FILE, state)
-    d = _check(op["b"])
+    d = _fast_final(op["b"])                                     # ⚡ v3.36.98: ينحسم بنفس اللحظة (لا ثانيتين لكل محاولة)
     if d and _final(d):
         _apply(state, op, "b", d)
         return True
