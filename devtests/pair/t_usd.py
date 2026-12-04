@@ -20,14 +20,15 @@
 #        written as it is) · the dollar of the bot's orders = its books + the dollar profit · the dollar profit = Σ of the 🔴 lines
 #     ⑧ a sale whose dollar cannot buy the smallest XRP order while the leftover dollar of an earlier swap rides with it: that
 #        leftover's cost stays with the bot (v3.36.92 dropped it — the next sale then showed it as profit)
-#   python3 devtests/pair/t_usd.py [--only=N] [-q]
-import math, os, random, sys
+#   python3 devtests/pair/t_usd.py [--only=N] [--salt=X] [-q]        (--salt: ③ on another market path · the same path every run without it)
+import math, os, random, sys, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pairsim as P
 
 D = P.D
 ONLY = next((a[7:] for a in sys.argv[1:] if a.startswith("--only=")), None)
 Q_ = "-q" in sys.argv
+SALT = next((a[7:] for a in sys.argv[1:] if a.startswith("--salt=")), "")      # ③ another market path on purpose (the same path every run without it)
 RES = []
 
 
@@ -74,7 +75,16 @@ class UBot(P.PBot):
                 rec["short"] = D(str(m._pu_left(state, op)))
                 rec["tol"] = D(str(m._pu_tol()))
             me.swaps.append(rec)
-            r = close0(state, op)
+            try:
+                r = close0(state, op)
+            except P.Cut:
+                # ⚡ the power went inside the close: it happened only if its one save reached the disk (the swap gone from the saved state) ·
+                #    else the restart closes the same swap again ⇒ a new record (this one never happened)
+                if (me.state().get("op") or None) is not None:
+                    me.swaps.remove(rec)
+                else:
+                    rec["pu_got"] = D(str(state.get("profit_usd") or 0)) - pu0
+                raise
             rec["pu_got"] = D(str(state.get("profit_usd") or 0)) - pu0
             return r
         m._close_op = _close_op
@@ -197,7 +207,7 @@ def walk(ex, other, n, seed, dt=10, vol=0.004, mvol=0.003, rev=0.02):
 if T(3):
     for other in ("SOL", "BTC", "XLM"):
         for pt in ("main", "other", "half", "usd"):
-            seed = hash((other, pt)) % 10007
+            seed = zlib.crc32(f"{other}|{pt}|{SALT}".encode()) % 10007          # not hash(): it changes every run
             ex = mk_market(other, seed=seed)
             ex.ins[f"{other}-USDT"]["depth"] = D(SPECS[other]["mn"]) * 40           # thin book ⇒ partial fills
             ex.ins["XRP-USDT"]["depth"] = D("60")
