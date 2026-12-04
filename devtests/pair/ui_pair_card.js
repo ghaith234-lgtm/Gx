@@ -89,6 +89,23 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ({ ctx, pg } = await page(br, errs, { cmp: true }));
   const cm = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); const r = el && el._cmr; return r ? r.innerText.replace(/\s+/g, ' ') : '' });
   ok('⑥ the compact row: «🔀 شبكة عملتين» · today +0.4 XRP (not dollars)', /شبكة عملتين/.test(cm) && /\+0\.4 XRP/.test(cm), cm);
+  // 🔀 v3.36.91: «الربح يذهب إلى» نصفان ⇒ الربحان · الثانية ⇒ الثانية (المالك: «الكرت المختصر يبين الربحين يعني حسب الاختيار»)
+  const S0 = fs.readFileSync(SP, 'utf8'), day = Object.keys(JSON.parse(S0).daily)[0];
+  const setPt = async (pt, m, o) => { await sleep(1200);          // (the server re-reads the state when its time changes — a new second)
+    const J = JSON.parse(fs.readFileSync(SP, 'utf8')); J.pair.pt = pt; J.daily = { [day]: m }; J.daily_other = { [day]: o };
+    fs.writeFileSync(SP, JSON.stringify(J)); await pg.evaluate(() => tick()); await sleep(1800);
+    return pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._cmr ? el._cmr.innerText.replace(/\s+/g, ' ') : '' }) };
+  const cH = await setPt('half', 0.2, 0.4), cO = await setPt('other', 0, 0.8);
+  ok(`⑥ half and half ⇒ both profits in the row («${(cH.match(/[+−][^ ]+ XRP · [+−][^ ]+ LINK/) || [''])[0]}») · the second coin ⇒ that one only («${(cO.match(/[+−][^ ]+ LINK/) || [''])[0]}»)`,
+     /\+0\.2 XRP · \+0\.4 LINK/.test(cH) && /\+0\.8 LINK/.test(cO) && !/XRP ·/.test(cO), { cH, cO });
+  await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); el._cmr.click() }); await sleep(900);
+  const full = await pg.evaluate(() => (document.querySelector('.card.pair[data-dir]') || {}).innerText || '');
+  ok('⑥ … and the full card says the same (today +0.8 LINK)', /\+0\.8 LINK/.test(full), full.slice(0, 300));
+  await pg.setViewportSize({ width: 390, height: 840 }); await setPt('half', 0.2345, 0.4567);
+  const ovc = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); el.classList.remove('cmpo'); const r = el._cmr;
+    return { ov: document.documentElement.scrollWidth - innerWidth, rw: r.scrollWidth - r.clientWidth } });
+  ok(`⑥ a phone (390): the row with both profits fits (page ${ovc.ov} · row ${ovc.rw})`, ovc.ov <= 1 && ovc.rw <= 1, ovc);
+  fs.writeFileSync(SP, S0);
   await ctx.close();
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));

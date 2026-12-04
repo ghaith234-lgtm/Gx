@@ -1361,6 +1361,7 @@ def _pair_snapshot(b, st):
             "main_book": f(st.get("main_book")), "other_book": f(st.get("other_book")), "usd_booked": f(st.get("usd_booked")),
             "profit": tp, "profit_usd": round(tp * pm, 6) if pm > 0 else None, "profit_other": f(st.get("profit_other")),
             "today": f((st.get("daily") or {}).get(time.strftime("%Y-%m-%d"))),
+            "today_other": f((st.get("daily_other") or {}).get(time.strftime("%Y-%m-%d"))),     # 🔀 v3.36.91: ما بقي اليوم بالعملة الثانية
             "per_day": round(tp / age, 10) if age >= 0.5 else None, "age_days": round(age, 3),
             "days": [[k, v] for k, v in days[-31:]], "swaps": (st.get("swaps") or [])[-12:], "in_flight": bool(st.get("op")),
             "levels": lv, "n_levels": len(_sl), "sales": sum(int(s.get("n") or 0) for s in _sl),
@@ -33371,7 +33372,8 @@ function cmpState(b){const d=b.dca||{},r=b.rec||{};
   if(b.pause_buy||d.paused||r.paused||(b.pair&&(+b.pair.bf>0||b.pair.pb)))return ['⏸ موقوف الشراء','tp'];
   return ['نشط','on']}
 function cmpToday(b){const t=b.bot_type||'grid',v=+b.today||0,a=Math.abs(v),sg=v>0?'+':v<0?'−':'';
-  const coin=t==='dca'?((b.dca||{}).base_coin||b.symbol.split('-')[0]):t==='rec_sell'?((b.rec||{}).base||b.symbol.split('-')[0]):t==='grid_pair'?((b.pair||{}).main||b.symbol.split('-')[1]||''):'';
+  if(t==='grid_pair')return pairDay(b.pair||{},pairMN(b),pairON(b));      // 🔀 v3.36.91: الربحان حسب الاختيار
+  const coin=t==='dca'?((b.dca||{}).base_coin||b.symbol.split('-')[0]):t==='rec_sell'?((b.rec||{}).base||b.symbol.split('-')[0]):'';
   return {v,s:coin?`${sg}${a?+a.toPrecision(4):0} ${coin}`:`${sg}${a?a.toFixed(a>=1?2:4):'0.00'}$`}}
 function cmpBot(b){const [st,sc]=cmpState(b),td=cmpToday(b);
   return {sym:b.symbol+(b.demo?' 🧪':''),typ:cmpType(b),st,sc,pl:'اليوم',pv:td.v,ps:td.s,cp:(window.JPX&&JPX[b.symbol])||b.cp||(b.rec||{}).cp||(b.dca||{}).cp,
@@ -34423,6 +34425,10 @@ function pairON(b){const P=(b&&b.pair)||{};return P.other||String((b&&b.symbol)|
 function pairQ(v,d){v=+v||0;if(!v)return '0';const a=Math.abs(v);if(a>=1e5)return v.toFixed(2);
   const t=v.toPrecision(d||6);return t.indexOf('e')>=0?v.toFixed(10).replace(/0+$/,'').replace(/[.]$/,''):String(+t)}
 function pairS(v,d){v=+v||0;return (v>0?'+':v<0?'−':'')+pairQ(Math.abs(v),d)}
+/* 🔀 v3.36.91: ربح اليوم حسب «الربح يذهب إلى» — الرئيسية · الثانية · نصفان (المالك: «الكرت المختصر يبين الربحين يعني حسب الاختيار») */
+function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main',f=(x,c)=>`${pairS(x)} ${c}`;
+  const parts=pt==='half'?[f(m,MN),f(o,O)]:pt==='other'?(m&&o?[f(m,MN),f(o,O)]:m?[f(m,MN)]:[f(o,O)]):(o?[f(m,MN),f(o,O)]:[f(m,MN)]);
+  return {v:m+o*(+P.ratio||0),s:parts.join(' · ')}}
 function buildPairCard(b,i){
   const el=document.createElement('div');el.className='card dca pair';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
   const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase();
@@ -34490,7 +34496,7 @@ function updPairCard(el,b){
   R.nsell.innerHTML=psz?'⏸ موقوف':(ns?`<span dir="ltr">${pairQ(ns.ratio,7)}</span>${dist(+ns.ratio)}`:'—');
   R.nbuy.title=nb?`يدفع ${pairQ(nb.main)} ${MN} حين تنزل النسبة إلى ${pairQ(nb.ratio,8)}`:'';
   R.nsell.title=ns?`يبيع ${pairQ(ns.qty)} ${O} حين تصعد النسبة إلى ${pairQ(ns.ratio,8)}`:'';
-  R.today.innerHTML=`<span dir="ltr">${pairS(P.today)}</span>`;R.today.className='num '+((+P.today||0)>0?'dcacoin':((+P.today||0)<0?'dcaloss':''));R.today.style.fontSize='12.5px';
+  {const D=pairDay(P,MN,O);R.today.innerHTML=`<span dir="ltr">${gEsc(D.s)}</span>`;R.today.className='num '+(D.v>0?'dcacoin':(D.v<0?'dcaloss':''));R.today.style.fontSize='12.5px'}
   R.lv.innerHTML=`${P.n_buy||0} شراء · ${P.n_sell||0} بيع${P.sales?` · ${P.sales} بيعة مكتملة`:''}`;
   R.books.innerHTML=`<span dir="ltr">${pairQ(P.main_book)} ${gEsc(MN)} · ${pairQ(P.other_book)} ${gEsc(O)}</span>`+((+P.usd_booked||0)>0?` · <span dir="ltr">${(+P.usd_booked).toFixed(4)} USDT</span>`:'');
   R.wal.innerHTML=(+P.wallet_main||0)>0?`<span dir="ltr">${pairQ(P.wallet_main)} ${gEsc(MN)}</span>`+(P.wallet_pct!=null?` <small dir="ltr">· ${(+P.wallet_pct)>=0?'+':''}${(+P.wallet_pct).toFixed(2)}%</small>`:''):'—';
@@ -34541,7 +34547,7 @@ function pairDetails(b){if(!b)return;
     <div class="dnsum" style="margin-bottom:14px">
       <div class="dnstat"><span>الحالة</span><b style="font-size:13px">${P.destructing?'💣 ينسحب':(b.alive?'🟢 نشط':'○ متوقف')}</b></div>
       <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${pairS(P.profit)} ${MN}</b></div>
-      <div class="dnstat"><span>اليوم</span><b dir="ltr">${pairS(P.today)} ${MN}</b></div>
+      <div class="dnstat"><span>اليوم</span><b dir="ltr">${gEsc(pairDay(P,pairMN(b),pairON(b)).s)}</b></div>
     </div>
     <div class="dnsum" style="margin-bottom:14px">
       <div class="dnstat"><span>⚖️ النسبة الآن</span><b dir="ltr">${pairQ(P.ratio,8)}</b></div>
