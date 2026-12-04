@@ -1,14 +1,14 @@
 # 🔎 XRP price-limit probe (the owner 05-12: «⚠️ [رفض أمر] بيع 5 XRP (المستوى -3): The lowest price limit for the sell leg is 0.7045»)
-#   What did the market do at that minute? XRP-USDT minute candles (trades) + the index minute candles (the reference OKX uses)
-#   around 2026-12-04 22:48 UTC (the owner's clock UTC+3) and 2026-12-05 01:48 UTC (if his clock were UTC) · then OKX's live
-#   price limit vs the live bid and index (how wide the band is). Public data only — no keys, no orders.
-#   python3 ci/xrp_limit_probe.py
+#   Run 1 (done): the owner's clock is UTC+3 · XRP fell 0.7605 → 0.6954 between 22:45 and 22:49 UTC · OKX's sell limit ≈ 0.6% under the bid.
+#   Run 2 (this): second by second, the real trades of XRP-USDT and SOL-USDT around each SOL-XRP log line of that crash
+#   (the owner's log: 01:47:51 buy -2 at 79.826 [its level 78.003] · 01:48:53 the refusal · 01:49:37 buy -3 at 76.993 [77.040] ·
+#   01:52:54 buy -4 at 76.745 [76.089] · 01:54:11 sell -4) ⇒ what the SOL/XRP ratio did between the two legs of each swap.
+#   Public data only — no keys, no orders.  python3 ci/xrp_limit_probe.py
 import json, time, datetime as dt
 import requests
 
 H = {"User-Agent": "Mozilla/5.0 (compatible; price-probe/1.0)"}
 B = "https://www.okx.com"
-LIM, CAP = 0.7045, 0.002
 
 
 def get(path):
@@ -26,64 +26,61 @@ def get(path):
 
 
 def ts(s):
-    return int(dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+    return int(dt.datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
 
 
-def utc(ms):
-    return dt.datetime.fromtimestamp(int(ms) / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
+def hms(ms):
+    return dt.datetime.fromtimestamp(int(ms) / 1000, dt.timezone.utc).strftime("%H:%M:%S")
 
 
-def candles(kind, t0, t1):
-    out, after = {}, t1
-    for _ in range(12):
-        d = get(f"/api/v5/market/{kind}?instId=XRP-USDT&bar=1m&after={after}&limit=100")
+def trades(inst, t0, t1):
+    """every trade in [t0, t1) — newest first pages (type=2 ⇒ by time)"""
+    out, after = [], t1
+    for _ in range(80):
+        d = get(f"/api/v5/market/history-trades?instId={inst}&type=2&after={after}&limit=100")
         if not d:
             break
         for r in d:
-            out[int(r[0])] = [float(x) for x in r[1:5]]
-        after = min(int(r[0]) for r in d)
+            out.append((int(r["ts"]), float(r["px"]), float(r["sz"]), r["side"]))
+        after = min(int(r["ts"]) for r in d)
         if after <= t0:
             break
-        time.sleep(0.3)
-    return {k: v for k, v in out.items() if t0 <= k < t1}
+        time.sleep(0.25)
+    return sorted({x for x in out if t0 <= x[0] < t1})
 
 
-t0, t1 = ts("2026-12-04 21:30"), ts("2026-12-05 02:10")
-tr = candles("history-candles", t0, t1)
-ix = candles("history-index-candles", t0, t1)
-print(f"trade minutes {len(tr)} · index minutes {len(ix)}")
-res = {"windows": {}, "hits": [], "live": []}
-for lab, a, b in (("UTC+3 → 22:48 UTC", "2026-12-04 22:38", "2026-12-04 22:58"), ("UTC → 01:48 UTC", "2026-12-05 01:38", "2026-12-05 01:58")):
-    print(f"\n=== {lab} ===  (o h l c · index o h l c · trade low ÷ index close)")
+def secs(tr):
+    """per second: (low, high, last)"""
+    o = {}
+    for t, p, _, _ in tr:
+        k = t // 1000
+        lo, hi, _l = o.get(k, (p, p, p))
+        o[k] = (min(lo, p), max(hi, p), p)
+    return o
+
+
+res = {}
+for lab, a, b in (("buy -2 (log 01:47:51 · ratio 79.826 · level 78.003)", "2026-12-04 22:47:10", "2026-12-04 22:47:55"),
+                  ("refusal (log 01:48:53 · sell limit 0.7045)", "2026-12-04 22:48:35", "2026-12-04 22:48:57"),
+                  ("buy -3 (log 01:49:37 · ratio 76.993 · level 77.040)", "2026-12-04 22:49:10", "2026-12-04 22:49:40"),
+                  ("buy -4 (log 01:52:54 · ratio 76.745 · level 76.089)", "2026-12-04 22:52:20", "2026-12-04 22:52:58"),
+                  ("sell -4 (log 01:54:11 · its sell 77.040)", "2026-12-04 22:53:40", "2026-12-04 22:54:14")):
+    t0, t1 = ts(a), ts(b)
+    X, S = secs(trades("XRP-USDT", t0, t1)), secs(trades("SOL-USDT", t0, t1))
+    print(f"\n=== {lab} ===   UTC · XRP low/high/last · SOL low/high/last · ratio SOL÷XRP (last)  · best for a buy (SOL low ÷ XRP high) · worst (SOL high ÷ XRP low)")
     rows = []
-    for k in range(ts(a), ts(b), 60000):
-        t, i = tr.get(k), ix.get(k)
-        line = f"{utc(k)}  trade {t if t else '—'}  index {i if i else '—'}"
-        if t and i and i[3] > 0:
-            line += f"  low/idx {t[2] / i[3]:.5f}"
-        print(line)
-        rows.append({"t": utc(k), "trade": t, "index": i})
-    res["windows"][lab] = rows
-print(f"\n=== minutes where our sell price (bid × {1 - CAP}) could be under {LIM} ⇒ trade low ≤ {LIM / (1 - CAP):.5f} ===")
-for k in sorted(tr):
-    t = tr[k]
-    if t[2] <= LIM / (1 - CAP):
-        i = ix.get(k)
-        print(f"{utc(k)}  trade {t}  index {i}")
-        res["hits"].append({"t": utc(k), "trade": t, "index": i})
-lo = min(tr.items(), key=lambda kv: kv[1][2]) if tr else None
-if lo:
-    print(f"\nlowest trade in the whole window: {utc(lo[0])} low {lo[1][2]} (index that minute {ix.get(lo[0])})")
-print("\n=== live: OKX price limit vs bid / index (6 samples) ===")
-for _ in range(6):
-    pl, tk, ii = get("/api/v5/public/price-limit?instId=XRP-USDT"), get("/api/v5/market/ticker?instId=XRP-USDT"), get("/api/v5/market/index-tickers?instId=XRP-USDT")
-    if pl and tk and ii:
-        sl, bl = float(pl[0].get("sellLmt") or 0), float(pl[0].get("buyLmt") or 0)
-        bid, ask, last, idx = float(tk[0]["bidPx"]), float(tk[0]["askPx"]), float(tk[0]["last"]), float(ii[0]["idxPx"])
-        row = {"t": utc(tk[0]["ts"]), "sellLmt": sl, "buyLmt": bl, "bid": bid, "ask": ask, "last": last, "idx": idx,
-               "sell_vs_idx": round(sl / idx, 5), "sell_vs_bid": round(sl / bid, 5), "buy_vs_idx": round(bl / idx, 5), "our_px_vs_lim": round(bid * (1 - CAP) / sl, 5)}
-        print(row)
-        res["live"].append(row)
-    time.sleep(5)
+    lx = ls = None
+    for k in range(t0 // 1000, t1 // 1000):
+        x, s = X.get(k), S.get(k)
+        lx = x[2] if x else lx
+        ls = s[2] if s else ls
+        if not (x or s):
+            continue
+        r = (ls / lx) if (lx and ls) else None
+        best = (s[0] / x[1]) if (x and s) else None
+        worst = (s[1] / x[0]) if (x and s) else None
+        print(f"{hms(k * 1000)}  XRP {x if x else '—'}  SOL {s if s else '—'}  ratio {r and round(r, 3)}  best {best and round(best, 3)}  worst {worst and round(worst, 3)}")
+        rows.append({"t": hms(k * 1000), "xrp": x, "sol": s, "ratio": r})
+    res[lab] = rows
 json.dump(res, open("/tmp/holyxlim.json", "w"), ensure_ascii=False, indent=1)
 print("\nREADY")
