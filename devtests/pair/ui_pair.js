@@ -54,6 +54,17 @@ async function planText(pg) { await sleep(900); return await pg.evaluate(() => (
      notesN === 2 && /تكفي 10 مستوى تحت من 15/.test(t) && /تكفي 3 مستوى فوق من 5/.test(t) && await pg.locator('#pa_plan .sterr').count() === 0, { notesN, t: t.slice(0, 500) });
   await pg.fill('#pa_dn', ''); await pg.fill('#pa_up', '');
   await planText(pg);
+  // ④c 💵 v3.36.93: «الربح يذهب إلى: الدولار» — the 4th choice · the preview says the cycle profit in dollars and that the XRP comes back as it was
+  const opts = await pg.evaluate(() => [...document.querySelectorAll('#pa_pt option')].map(o => o.value + ':' + o.innerText));
+  await pg.selectOption('#pa_pt', 'usd');
+  t = await planText(pg);
+  const bodyU = await pg.evaluate(() => paBody().profit_to);
+  ok('④c the profit choice «الدولار (USDT)» (4 choices) · the preview: the cycle profit ≈ 0.60$ in dollars — the XRP it paid comes back as it was · sent with the form',
+     opts.length === 4 && opts.includes('usd:الدولار (USDT)') && /≈ 0\.6\d*\$ بالدولار — يعود ما دفعه من XRP كما كان، ويبقى الربح USDT حرّاً في محفظتك/.test(t) && bodyU === 'usd',
+     { opts, bodyU, t: t.slice(0, 500) });
+  if (SHOTS) await pg.locator('#pa_plan .stsum').screenshot({ path: path.join(SHOTS, 'pair_form_usd.png') });
+  await pg.selectOption('#pa_pt', 'main');
+  await planText(pg);
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'pair_form.png'), fullPage: false });
   await pg.click('#pa_go');
   await sleep(1500);

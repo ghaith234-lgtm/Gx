@@ -5,6 +5,7 @@
 //   ③ 🪜 the levels window (the ratio row between them) · ④ ⚙ its own details window
 //   ⑤ the skins ج · ب · OKX: the card reads its own data (LINK/XRP · XRP · the next buy) · ⑥ the compact row: today in XRP
 //   ⑧ v3.36.92: a swap stuck 25 minutes — the card, ⚙ its details and a skin say since when and why · the skins' «اليوم» by the choice
+//   ⑨ v3.36.93: «الربح يذهب إلى: الدولار» — the card, ⚙ its details, a skin and the compact row in USDT
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -132,6 +133,43 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
     await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_stuck_390.png') }) }
   await ctx.close();
+  fs.writeFileSync(SP, S0);
+  // ⑨ 💵 v3.36.93: «الربح يذهب إلى: الدولار» — the profit in USDT everywhere (the XRP rounding beside it), its value in XRP, the rates in USDT
+  { await sleep(1200);
+    const J = JSON.parse(S0); J.pair.pt = 'usd'; J.op = null; J.usd_booked = 0.01; J.total_profit = -0.010009; J.profit_usd = 2.75;
+    J.daily = { [day]: -0.000009 }; J.daily_usd = { [day]: 0.62 };
+    J.swaps = J.swaps.concat([{ t: Date.now() / 1000 - 60, kind: 'sell', j: 0, sold: 2.6, got: 19.999991, profit: -0.000009, usd: 0.55 }]);
+    fs.writeFileSync(SP, JSON.stringify(J)) }
+  ({ ctx, pg } = await page(br, errs));
+  const tU = await cardText(pg);
+  const pU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? { p: el._r.profit.innerText.replace(/\s+/g, ' '),
+    u: el._r.usd.innerText, lb: el._r.profit.parentNode.querySelector('.dl').innerText, ul: el._r.usd.parentNode.querySelector('.dl').innerText,
+    td: el._r.today.innerText, rt: el._r.rates.innerText, md: el._r.mode.innerText } : {} });
+  ok('⑨ the card: «💎 الربح (USDT)» +2.7500 USDT (its XRP rounding −0.010009 beside it) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · «💎 إلى الدولار»',
+     /الربح \(USDT\)/.test(pU.lb) && /\+2\.7500 USDT/.test(pU.p) && /−0\.010009 XRP/.test(pU.p) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
+     && /💎 إلى الدولار/.test(pU.md), pU);
+  ok('⑨ today +0.6200 USDT · −0.000009 XRP · the rates per day / month / year in USDT · the last sale «الربح +0.5500 USDT»',
+     /\+0\.6200 USDT · −0\.000009 XRP/.test(pU.td) && /USDT/.test(pU.rt) && !/XRP/.test(pU.rt) && /الربح \+0\.5500 USDT · −0\.000009 XRP/.test(tU), { pU, s: tU.slice(-220) });
+  await pg.evaluate(() => pairDetails(botOf(document.querySelector('.card.pair[data-dir]').dataset.dir))); await sleep(700);
+  const dU = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
+  ok('⑨ ⚙ its details: the profit +2.7500 USDT · «الربح يذهب إلى الدولار (USDT) — حرّ في محفظتك»', /\+2\.7500 USDT/.test(dU) && /الربح يذهب إلى الدولار \(USDT\) — حرّ في محفظتك/.test(dU),
+     dU.slice(0, 900));
+  await ctx.close();
+  ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
+  const kU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); return sk ? sk.innerText.replace(/\s+/g, ' ') : '' });
+  ok('⑨ the skin: «💎 الربح بالدولار» 2.7500 USDT · today +0.6200 USDT · «🔁 الربح محسوباً بالرئيسية»',
+     /الربح بالدولار/.test(kU) && /2\.7500/.test(kU) && /USDT/.test(kU) && /\+0\.6200 USDT/.test(kU) && /الربح محسوباً بالرئيسية/.test(kU), kU.slice(0, 700));
+  if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
+    await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_c_usd.png') }) }
+  await ctx.close();
+  ({ ctx, pg } = await page(br, errs, { cmp: true, vp: { width: 390, height: 840 } }));
+  const cU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); const r = el && el._cmr; return r ? r.innerText.replace(/\s+/g, ' ') : '' });
+  const ovU = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(`⑨ the compact row: today +0.6200 USDT · a phone (390) fits (${ovU})`, /\+0\.6200 USDT/.test(cU) && ovU <= 1, { cU, ovU });
+  await ctx.close();
+  if (SHOTS) { ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
+    await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
+    await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_usd_390.png') }); await ctx.close() }
   fs.writeFileSync(SP, S0);
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));

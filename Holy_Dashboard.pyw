@@ -1328,11 +1328,69 @@ def _pair_coin_events(st):
     out = []
     for s in (st.get("swaps") or []):
         try:
-            if isinstance(s, dict) and s.get("kind") == "sell":
+            if isinstance(s, dict) and s.get("kind") == "sell" and not (float(s.get("usd") or 0) > 0 and abs(float(s.get("profit") or 0)) < 1e-12):
                 out.append((f"pair:{int(round(float(s.get('t') or 0) * 10))}:{int(s.get('j') or 0)}", float(s.get("profit") or 0), float(s.get("t") or 0), "pair"))
         except Exception:
             continue
     return out
+
+
+def _pair_usd_book(b, st, led):
+    """💵 v3.36.93 («الربح يذهب إلى: الدولار»): ربح كل بيعة USDT حرّ ⇒ الدفتر الدولاري مرة واحدة بمعرّفها، في يومها (مثل DCA الشرائي) ·
+    ما فات سجلَّ البوت (أقدم من آخر 300 تبديل) يُقيَّد اليوم من إجمالي المحرك (`profit_usd`) فلا يضيع شيء · فرق الرئيسية يبقى في دفتر العملات"""
+    key = os.path.relpath(b["dir"], ROOT)
+    ent = led.get(key) if isinstance(led.get(key), dict) else None
+    tot = float(st.get("profit_usd") or 0)
+    if ent is None and tot <= 0:
+        return False
+    ch = False
+    if ent is None:
+        ent = {"symbol": b["symbol"], "dca": True, "type": "grid_pair", "daily": {}, "monthly": {}, "trades_daily": {}, "hourly": {},
+               "dca_seen": [], "pair_usd": 0.0}
+        ch = True
+    _w = _gd_wid(b["cfg"].get("api_key")) if str(b["cfg"].get("api_key") or "").strip() else ""
+    if _w and ent.get("w") != _w:                 # 👛 محفظة البوت بسطره (المُراكِم يأخذ من محفظته فقط)
+        ent["w"] = _w
+        ch = True
+    o, mn = _pair_parts(b)
+    seen = list(ent.get("dca_seen") or [])
+    sset = set(seen)
+    booked = float(ent.get("pair_usd") or 0)
+
+    def _book(day, v, sid, txt, n=1):
+        ent.setdefault("daily", {})[day] = round(float(ent["daily"].get(day, 0.0)) + v, 6)
+        if n:
+            ent.setdefault("trades_daily", {})[day] = int(ent["trades_daily"].get(day, 0)) + n
+        journal("profit", txt, "ok", bot=key, sym=b["symbol"], cycle=sid, day=day, profit=v)
+    for s in (st.get("swaps") or []):
+        try:
+            if not isinstance(s, dict) or s.get("kind") != "sell" or float(s.get("usd") or 0) <= 0:
+                continue
+            ts, u, j = float(s.get("t") or 0), float(s.get("usd") or 0), int(s.get("j") or 0)
+        except Exception:
+            continue
+        sid = f"pair:{int(round(ts * 10))}:{j}"
+        if sid in sset:
+            continue
+        day = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+        _book(day, u, sid, f"💵 شبكة عملتين {o}/{mn} — بيعة المستوى {j}: +{u:.4f}$ ربح بالدولار (USDT حرّ) — يوم {day}")
+        booked += u
+        seen.append(sid)
+        sset.add(sid)
+        ch = True
+    gap = tot - booked
+    if gap > 1e-6:                                # بيعات أقدم من سجل البوت لم تُرَ ⇒ اليوم (لا يضيع منها شيء)
+        day = datetime.now().strftime("%Y-%m-%d")
+        _book(day, gap, f"pair:gap:{int(time.time())}", f"💵 شبكة عملتين {o}/{mn}: +{gap:.4f}$ ربح بالدولار من بيعات أقدم من سجل البوت — قُيّد اليوم", n=0)
+        pg = ent.setdefault("pair_gap", {})        # (سطر في «🧾 سجل اليوم» حتى يجمع السجل رقمه)
+        pg[day] = round(float(pg.get(day) or 0) + gap, 10)
+        booked += gap
+        ch = True
+    if abs(booked - float(ent.get("pair_usd") or 0)) > 1e-12:
+        ent["pair_usd"] = round(booked, 10)
+    ent["dca_seen"] = seen[-600:]
+    led[key] = ent
+    return ch
 
 
 def _pair_op(st, now=None):
@@ -1362,7 +1420,8 @@ def _pair_snapshot(b, st):
     _up = sorted((s for s in _sl if s.get("side") == "sell"), key=lambda s: f(s.get("sp")))[:30]     # أقرب 30 بيع فوق
     _dn = sorted((s for s in _sl if s.get("side") == "buy"), key=lambda s: -f(s.get("bp")))[:30]     # أقرب 30 شراء تحت
     lv = sorted((_lv(s) for s in _up + _dn), key=lambda x: int(x["j"] or 0))
-    w_now = f(st.get("main_book")) + f(st.get("other_book")) * r + (f(st.get("usd_booked")) / pm if pm > 0 else 0.0)
+    w_now = f(st.get("main_book")) + f(st.get("other_book")) * r + (f(st.get("usd_booked")) / pm if pm > 0 else 0.0) \
+        + (f(st.get("profit_usd")) / pm if pm > 0 else 0.0)        # 💵 v3.36.93: ربح الدولار خرج من دفاتره حرّاً ⇒ يُحسب بالرئيسية هنا
     w0 = f(st.get("main_start")) + f(st.get("other_start")) * f(pr.get("r0"))
     days = sorted((st.get("daily") or {}).items())
     return {"main": pr.get("main") or mn, "other": pr.get("other") or oth, "ratio": r, "r0": pr.get("r0"), "g": pr.get("g"), "mv": pr.get("mv"),
@@ -1372,6 +1431,9 @@ def _pair_snapshot(b, st):
             "profit": tp, "profit_usd": round(tp * pm, 6) if pm > 0 else None, "profit_other": f(st.get("profit_other")),
             "today": f((st.get("daily") or {}).get(time.strftime("%Y-%m-%d"))),
             "today_other": f((st.get("daily_other") or {}).get(time.strftime("%Y-%m-%d"))),     # 🔀 v3.36.91: ما بقي اليوم بالعملة الثانية
+            "usd_profit": round(f(st.get("profit_usd")), 10),                                    # 💵 v3.36.93: الربح بالدولار (USDT حرّ)
+            "today_usd": f((st.get("daily_usd") or {}).get(time.strftime("%Y-%m-%d"))),
+            "per_day_usd": round(f(st.get("profit_usd")) / age, 10) if age >= 0.5 else None,
             "per_day": round(tp / age, 10) if age >= 0.5 else None, "age_days": round(age, 3),
             "days": [[k, v] for k, v in days[-31:]], "swaps": (st.get("swaps") or [])[-12:], "in_flight": bool(st.get("op")), "op": _pair_op(st),
             "levels": lv, "n_levels": len(_sl), "sales": sum(int(s.get("n") or 0) for s in _sl),
@@ -1816,6 +1878,9 @@ def export_md(days=30):
         elif bt == "grid_pair":                              # 🔀 v3.36.79: بالعملة الرئيسية
             pr = float(st.get("total_profit") or 0)
             unit = _pair_parts(b)[1]
+            if float(st.get("profit_usd") or 0) > 0:          # 💵 v3.36.93: الربح بالدولار (وفرق الرئيسية بعده إن وُجد)
+                unit = "USDT" + (f" · {pr:+.8g} {unit}" if abs(pr) > 1e-12 else "")
+                pr = float(st.get("profit_usd") or 0)
         else:
             pr = float(st.get("total_profit") or 0); unit = "USDT"
             if not b["cfg"].get("is_demo"): tot += pr
@@ -8598,10 +8663,14 @@ def ledger_tick():
         #   • الديمو معزول تماماً (لا يلوّث الأرقام الحقيقية)
         #   • DCA ربحه بالعملة (total_coin_profit) ولا يكتب total_profit إطلاقاً،
         #     فإدخاله يقرأ صفراً ويصفّر خط الأساس → تضخّم لا نهائي بالسجل
-        if b["cfg"].get("is_demo") or b["cfg"].get("bot_type") in ("dca", "grid_pair"):     # 🔀 v3.36.79: ربحه XRP ⇒ دفتر العملات (لا الدولار)
+        if b["cfg"].get("is_demo") or b["cfg"].get("bot_type") == "dca":
             continue
         sp, _, _ = paths_of(b)
         st = load_json(sp) or {}
+        if b["cfg"].get("bot_type") == "grid_pair":       # 🔀 v3.36.79: ربحه بالرئيسية ⇒ دفتر العملات · 💵 v3.36.93: ربحه بالدولار ⇒ هنا (كل بيعة مرة)
+            if _safe(_pair_usd_book, b, st, led, default=False):
+                changed = True
+            continue
         if b["cfg"].get("bot_type") in _REC_T:            # 🔁 v3.25.0: الدوري بمعرّفات صفقاته وسحوباته
             if _rec_ledger_book(b, st, led, now_t):
                 changed = True
@@ -11654,7 +11723,7 @@ def link_audit(force=False):
         nb = 0
         for k, b in live.items():
             bt = str((b.get("cfg") or {}).get("bot_type") or "grid")
-            if bt not in _REC_T + ("dca_buy", "grid", "grid_range", "grid_plus", "grid_step"):
+            if bt not in _REC_T + ("dca_buy", "grid", "grid_range", "grid_plus", "grid_step", "grid_pair"):
                 continue
             st = _safe(load_json, paths_of(b)[0], default={}) or {}
             le = led.get(k) if isinstance(led.get(k), dict) else {}
@@ -11683,6 +11752,13 @@ def link_audit(force=False):
                 if wd or abs(dl) > 1e-12:
                     nb += 1
                     add(S5, nm(b, k), near(dl, wd, rt(nwd)) or fresh, f"الدفتر {dl:.6f} = سحب الدولار اليوم {wd:.6f} (ربح صفقاته عملة)")
+            elif bt == "grid_pair":                          # 💵 v3.36.93: ربحه بالدولار — بيعات اليوم = سطره في الدفتر = دفتر المحرك
+                ep = sum(e["n"] for e in ev)
+                if ev or abs(dl) > 1e-12:
+                    nb += 1
+                    ok = near(dl, ep, rt(len(ev))) or near(dl, float((st.get("daily_usd") or {}).get(today) or 0), rt(len(ev)))
+                    add(S5, nm(b, k), ok or fresh, f"بيعات اليوم بالدولار {ep:.6f} · الدفتر {dl:.6f}" + (" · بيعة جديدة تنتظر الدفتر" if (fresh and not ok) else ""),
+                        None if ok else ("info" if fresh else "err"))
             elif bt == "dca_buy":
                 nb += 1
                 ep = sum(e["n"] for e in ev)
@@ -12465,7 +12541,7 @@ def profit_view(days=30, tick=True, start_hint=None, end=None):
         le0 = led.get(k)
         if isinstance(le0, dict) and le0.get("rec") and le0.get("type"):
             return str(le0["type"])
-        return "dca_buy" if isinstance(le0, dict) and le0.get("dca") else "grid"
+        return str(le0.get("type") or "dca_buy") if isinstance(le0, dict) and le0.get("dca") else "grid"     # 💵 v3.36.93: + شبكة عملتين
     types = {k: _typ(k) for k in keys}
     if _RI_LEGACY_K in types:
         types[_RI_LEGACY_K] = "ri_legacy"                       # بلا اسم نوع (مو بوت)
@@ -15039,6 +15115,8 @@ def alltime_view():
             continue
         st = _safe(load_json, paths_of(b)[0], default={}) or {}
         bt = c0.get("bot_type") or "grid"
+        if bt == "grid_pair":
+            card += float(st.get("profit_usd") or 0)    # 💵 v3.36.93: ربحه بالدولار (فرق الرئيسية في دفتر العملات)
         if bt in ("dca", "grid_pair"):
             continue                                   # 🔀 v3.36.79: شبكة عملتين ربحها بالرئيسية · 📒 v3.22.6: ربح عملة DCA البيعي من دفتر العملات (مصدر واحد — يشمل المحذوف وما يتكرر)
         if bt == "dca_buy":
@@ -15185,7 +15263,7 @@ def _bot_label(key):
     le = (load_json(LEDGER) or {}).get(key) or {}
     if le.get("rec") and le.get("type"):
         return _PV_TYPE_ALL.get(le["type"], "دوري"), False
-    return ("DCA شرائي" if le.get("dca") else "جرد"), False
+    return (_PV_TYPE_ALL.get(str(le.get("type") or "dca_buy"), "DCA شرائي") if le.get("dca") else "جرد"), False
 
 
 def trade_now():
@@ -15417,6 +15495,28 @@ def bot_day_events(b, day):
     sym = b["symbol"]
     base = sym.split("-")[0].upper()
     out = []
+    if bt == "grid_pair":                                   # 💵 v3.36.93: بيعاته بالدولار (الربح يذهب إلى: الدولار) — من سجل تبديلاته نفسه
+        st = _safe(load_json, paths_of(b)[0], default={}) or {}
+        for s in (st.get("swaps") or []):
+            try:
+                if not isinstance(s, dict) or s.get("kind") != "sell" or float(s.get("usd") or 0) <= 0:
+                    continue
+                ts = float(s.get("t") or 0)
+                if datetime.fromtimestamp(ts).strftime("%Y-%m-%d") != day:
+                    continue
+                out.append({"t": datetime.fromtimestamp(ts).strftime("%H:%M:%S"), "ts": ts, "bot": key, "sym": sym, "type": bt, "px": 0.0,
+                            "n": float(s.get("usd") or 0), "r": 0.0, "q": 0.0, "qr": 0.0, "ccy": "USDT", "pct": None,
+                            "what": f"بيعة · المستوى {int(s.get('j') or 0)}", "manual": False})
+            except Exception:
+                continue
+        try:                                                # ما قيّده الدفتر من بيعات أقدم من سجل البوت (بيومه)
+            g_ = float((((_safe(load_json, LEDGER, default={}) or {}).get(key) or {}).get("pair_gap") or {}).get(day) or 0)
+        except Exception:
+            g_ = 0.0
+        if g_ > 0:
+            out.append({"t": "00:00:00", "ts": datetime.strptime(day, "%Y-%m-%d").timestamp(), "bot": key, "sym": sym, "type": bt, "px": 0.0, "n": g_,
+                        "r": 0.0, "q": 0.0, "qr": 0.0, "ccy": "USDT", "pct": None, "what": "بيعات أقدم من سجل البوت", "manual": False})
+        return out
     if K["src"] == "hist":
         _, hp, _ = paths_of(b)
         nfv = _safe(net_factor, b, default=1.0)
@@ -15501,7 +15601,7 @@ def trade_log(day=None):
         for e in (_safe(bot_day_events, b, day, default=[]) or []):
             for f in ("n", "r", "q", "qr"):
                 e[f] = round(e[f], 10)
-            (crows if K["cur"] == "coin" else rows).append(e)
+            (crows if K["cur"] == "coin" and e.get("ccy") != "USDT" else rows).append(e)     # 💵 v3.36.93: بيعة شبكة عملتين بالدولار
     rows.sort(key=lambda r: (r["ts"], r["t"]), reverse=True)
     crows.sort(key=lambda r: (r["ts"], r["t"]), reverse=True)
     # 🔑 الملخص من `trade_period` — نفس مصدر بطاقة الشريط بالضبط، فالسجل يجمع للرقم اللي ضغطت عليه.
@@ -24412,7 +24512,7 @@ def _pair_args(data):
     pt = str(data.get("profit_to") or "main")
     return {"main": mn, "other": oth, "sym": f"{oth}-{mn}", "g": g, "mv": mv, "am": am, "ao": ao, "r0": r0,
             "upx": None if upx is None else int(upx), "dnx": None if dnx is None else int(dnx),
-            "pt": pt if pt in ("main", "other", "half") else "main"}, None
+            "pt": pt if pt in ("main", "other", "half", "usd") else "main"}, None
 
 
 def _pair_min_step(fee=PAIR_FEE, cap=PAIR_CAP):
@@ -24632,7 +24732,8 @@ def deploy_pair(data):
     if ok:
         tg_send(f"🔀 *تم نشر شبكة عملتين*\nالزوج: `{a['other']}/{a['main']}` (الرئيسية `{a['main']}`)\nالبداية: `1 {a['other']} = {float(P['r0']):.8g} {a['main']}`\n"
                 f"الخطوة `{a['g'] * 100:g}%` · كل شراء `{a['mv']:g} {a['main']}` · `{P['dn']}` شراء تحت · `{P['up']}` بيع فوق\n"
-                f"ربح الدورة ≈ `{P['cycle_main']:.6g} {a['main']}` بعد العمولات الأربع")
+                + (f"ربح الدورة ≈ `{P['cycle_usd']:.4f}` USDT بعد العمولات الأربع — الربح يذهب إلى الدولار" if a["pt"] == "usd" else
+                   f"ربح الدورة ≈ `{P['cycle_main']:.6g} {a['main']}` بعد العمولات الأربع"))
     return {"ok": ok, "msg": (f"🔀 انتشرت «شبكة عملتين» وانطلقت — {a['other']}/{a['main']} · البداية {float(P['r0']):.8g} · {P['dn']} تحت · {P['up']} فوق"
                               + (" · ⚠️ " + " · ".join(capped) + " — يتوقف البوت عند آخر مستوى يكفيه" if capped else "")) if ok else msg,
             "dir": folder, "dn": P["dn"], "up": P["up"]}
@@ -24981,6 +25082,7 @@ def _gone_archive(b):
         e["coin"] = {base: round(float(st.get("total_coin_profit") or 0), 10)}
     elif bt == "grid_pair":                                # 🔀 v3.36.79: ربحه عملة (الرئيسية)
         e["coin"] = {_pair_parts(b)[1]: round(float(st.get("total_profit") or 0), 10)}
+        e["rel"] = round(float(st.get("profit_usd") or 0), 8)          # 💵 v3.36.93: وربحه بالدولار
     elif bt == "dca_buy":
         e["rel"] = round(float(st.get("total_coin_profit") or 0), 8)
     elif bt in _REC_T:                                     # 🔁 الدوري: المحرر بالدولار · 💠 الشرائي اللي بقى داخله (العملات بدفتر العملات)
@@ -25080,6 +25182,7 @@ def archive_view():
                 stx = _safe(load_json, os.path.join(d, f"grid_state_{cfg.get('symbol')}.json"), default={}) or {}
                 if str(cfg.get("bot_type") or "") == "grid_pair":     # 🔀 v3.36.79: ربحه عملة
                     it["coin"] = {_pair_parts({"symbol": cfg.get("symbol")})[1]: round(float(stx.get("total_profit") or 0), 10)}
+                    it["rel"] = round(float(stx.get("profit_usd") or 0), 8)     # 💵 v3.36.93
                 else:
                     it["rel"] = round(float(stx.get("total_profit") or 0), 8)
         bt = str(cfg.get("bot_type") or "grid")
@@ -29372,14 +29475,19 @@ def notifier_loop():
                         if _lt.get("side") == "sell":
                             _p, _pm, _tp = float(_lt.get("profit") or 0), float(st.get("px_main") or 0), float(st.get("total_profit") or 0)
                             _kp = float(_lt.get("kept") or 0)
-                            tg_send(f"🔀 *ربح محقّق — شبكة عملتين `{_o}/{_mn}`* 🤑\n"
+                            _pu, _put = float(_lt.get("usd") or 0), float(st.get("profit_usd") or 0)     # 💵 v3.36.93: الربح بالدولار
+                            _pl = ((f"💎 ربح الدورة: `{_pu:+.4f}` USDT — حرّ في محفظتك" + (f" · `{_p:+.8g}` {_mn}" if abs(_p) > 1e-12 else "")) if _pu > 0 else
+                                   (f"💎 ربح الدورة: `{_p:+.8g}` {_mn}" + (f" + `{_kp:.8g}` {_o}" if _kp > 0 else "") + (f" (≈ `{_p * _pm:.4f}$`)" if _pm > 0 else "")))
+                            _tl = ((f"📊 إجمالي الربح: `{_put:.4f}` USDT" + (f" · `{_tp:+.8g}` {_mn}" if abs(_tp) > 1e-12 else "")) if _put > 0 else
+                                   (f"📊 إجمالي الربح: `{_tp:.8g}` {_mn}" + (f" (≈ `{_tp * _pm:.2f}$`)" if _pm > 0 else "")))
+                            _hd = "ربح محقّق — شبكة عملتين" if (_pu > 0 or _p >= 0) else "بيعة اكتملت بفرق سالب — شبكة عملتين"
+                            tg_send(f"🔀 *{_hd} `{_o}/{_mn}`* {'🤑' if (_pu > 0 or _p >= 0) else '⚠️'}\n"
                                     f"━━━━━━━━━━━━━\n"
                                     f"🔴 باع: `{float(_lt.get('qty') or 0):.8g}` {_o} ⇐ `{float(_lt.get('main') or 0):.8g}` {_mn}\n"
                                     f"⚖️ النسبة: `{float(_lt.get('ratio') or 0):.8g}` {_mn} لكل {_o}\n"
-                                    f"💎 ربح الدورة: `{_p:+.8g}` {_mn}" + (f" + `{_kp:.8g}` {_o}" if _kp > 0 else "")
-                                    + (f" (≈ `{_p * _pm:.4f}$`)" if _pm > 0 else "") + "\n"
+                                    + _pl + "\n"
                                     f"━━━━━━━━━━━━━\n"
-                                    f"📊 إجمالي الربح: `{_tp:.8g}` {_mn}" + (f" (≈ `{_tp * _pm:.2f}$`)" if _pm > 0 else ""))
+                                    + _tl)
                         prev["pair_n"] = _n
                     _safe(_pair_stuck_tick, b, st, prev, default=None)     # 🔀 v3.36.92: تبديل لم يكتمل ⇒ إشعار واحد + إشعار اكتماله
                     continue                                       # 🔀 لا يستعمل منطق الدولار أدناه
@@ -33904,7 +34012,7 @@ const TUT={
         'نزلت النسبة إلى 73.53 ⇐ باع 20 XRP بالدولار واشترى بها نحو 0.272 SOL في اللحظة نفسها.',
         'عادت النسبة إلى 75 ⇐ باع 0.272 SOL واشترى نحو 20.30 XRP ⇐ ربح الدورة نحو 0.30 XRP بعد العمولات الأربع وفرق السعر، ويعود المستوى إلى الشراء.'],
     btns:['pw','ab','as','hist','cset','del'],
-    faq:[['لماذا الربح بالرئيسية لا بالدولار؟','لأن الرئيسية هي «الدولار» هنا: كل دورة تعيدها أكثر. ويمكنك عند النشر أن تجعل الربح في الثانية أو نصفين.'],
+    faq:[['لماذا الربح بالرئيسية لا بالدولار؟','لأن الرئيسية هي «الدولار» هنا: كل دورة تعيدها أكثر. ويمكنك عند النشر أن تجعل الربح في الثانية أو نصفين، أو بالدولار (USDT): يشتري البوت عند كل بيعة ما دفعه من الرئيسية فقط، ويبقى الربح دولاراً حرّاً في محفظتك.'],
          ['هل يحمي من نزول السوق كله؟','لا — العملتان تتحركان مع السوق. البوت يزيد عدد العملة الرئيسية من تذبذب النسبة بين العملتين.'],
          ['هل فيه خسارة؟','لا يبيع بخسارة أبداً. الخسارة الممكنة على الورق فقط: إن نزلت الثانية مقابل الرئيسية ولم تعد، يبقى معك منها أكثر بقيمة أقل — وعدد المستويات تحت يحدّ أقصاها. وإن صعدت ولم تعد، يكون قد باعها في الطريق بربح فيزيد عدد الرئيسية، لكن يفوتك جزء من صعودها.'],
          ['لماذا لا أوامر على المنصة؟','لا يوجد في المنصة زوج يسعّر الثانية بالرئيسية مباشرة؛ لذلك يحفظ البوت الأمرين التاليين ويراقب، ثم ينفذ الرجلين لحظياً.'],
@@ -34480,6 +34588,7 @@ function pairON(b){const P=(b&&b.pair)||{};return P.other||String((b&&b.symbol)|
 function pairQ(v,d){v=+v||0;if(!v)return '0';const a=Math.abs(v);if(a>=1e5)return v.toFixed(2);
   const t=v.toPrecision(d||6);return t.indexOf('e')>=0?v.toFixed(10).replace(/0+$/,'').replace(/[.]$/,''):String(+t)}
 function pairS(v,d){v=+v||0;return (v>0?'+':v<0?'−':'')+pairQ(Math.abs(v),d)}
+function pairU(v){v=+v||0;const a=Math.abs(v);return (v>0?'+':v<0?'−':'')+a.toFixed(a>=100?2:4)+' USDT'}     /* 💵 v3.36.93: الربح بالدولار */
 /* 🔀 v3.36.91: ربح اليوم حسب «الربح يذهب إلى» — الرئيسية · الثانية · نصفان (المالك: «الكرت المختصر يبين الربحين يعني حسب الاختيار») */
 /* 🔀 v3.36.92: التبديل الجاري — بعد دقيقتين: منذ متى ولماذا لم يكتمل (المالك: «اريد تفحص كل شيء حتى ما يضيع شي») */
 function pairOpLate(P){return !!P.in_flight&&(+((P.op||{}).age)||0)>=120}
@@ -34491,11 +34600,12 @@ function pairOpTxt(P,MN,O,alive){const q=P.op||{},u=(+P.usd_booked||0)>0?` (⁦$
   const why=q.wait_px?`ينتظر سعراً لا يخسر لشراء ${bc} (حتى 10 دقائق)`:(n>0?`رفضت المنصة شراء ${bc} ${tt} — يعيد المحاولة تلقائياً`:`ينتظر الاتصال بالمنصة لشراء ${bc}`);
   return `⚠️ تبديل لم يكتمل منذ ${appAgo(Date.now()/1000-(+q.age||0))}: ${why} · الدولار${u} محجوز للبوت ولا يُحسب لغيره`}
 function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main',f=(x,c)=>`${pairS(x)} ${c}`;
+  if(pt==='usd'){const u=+P.today_usd||0;return {v:u+m*(+P.px_main||0),s:[pairU(u)].concat(Math.abs(m)>1e-12?[f(m,MN)]:[]).join(' · ')}}   // 💵 v3.36.93
   const parts=pt==='half'?[f(m,MN),f(o,O)]:pt==='other'?(m&&o?[f(m,MN),f(o,O)]:m?[f(m,MN)]:[f(o,O)]):(o?[f(m,MN),f(o,O)]:[f(m,MN)]);
   return {v:m+o*(+P.ratio||0),s:parts.join(' · ')}}
 function buildPairCard(b,i){
   const el=document.createElement('div');el.className='card dca pair';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
-  const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase();
+  const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase(),UPT=(b.pair||{}).pt==='usd';     // 💵 v3.36.93: الربح بالدولار
   el.innerHTML=`
   <div class="dcahead">
     <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${ol}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${ol}.png" onerror="cfb(this,'${O}')"> ${O}/${MN}</span>${b.demo?'':exBadge(b.ex,1)}
@@ -34504,7 +34614,7 @@ function buildPairCard(b,i){
     <span class="rcmode" data-k="mode">—</span></div>
   <div class="dcabody">
     <div class="dcatop">
-      <div class="dcacell"><span class="dl" title="الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر">💎 الربح (${MN})</span><b class="num dcacoin" data-k="profit">—</b></div>
+      <div class="dcacell"><span class="dl" title="الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر${UPT?' — دولار حرّ في محفظتك':''}">💎 الربح (${UPT?'USDT':MN})</span><b class="num dcacoin" data-k="profit">—</b></div>
       <div class="dcacell"><span class="dl" title="كم ${MN} يساوي ${O} واحد الآن — من سعري العملتين بالدولار">⚖️ النسبة الآن</span><b class="num dcaprice" data-k="cp">—</b></div>
     </div>
     <div class="dcatop" style="grid-template-columns:1fr 1fr 1fr">
@@ -34513,7 +34623,7 @@ function buildPairCard(b,i){
       <div class="dcacell"><span class="dl">📅 اليوم</span><b class="num" data-k="today" style="font-size:12.5px">—</b></div>
     </div>
     <div class="rcrow"><span class="dl" title="مستويات تنتظر الشراء · مستويات تنتظر البيع (اشترت ولم تبع بعد) · البيعات المكتملة">📦 المستويات</span><b data-k="lv">—</b></div>
-    <div class="rcrow"><span class="dl" title="الربح محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه بالعملة الرئيسية">💵 الربح بالدولار الآن</span><b data-k="usd">—</b></div>
+    <div class="rcrow">${UPT?`<span class="dl" title="ربح الدولار محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه دولار حرّ في محفظتك">🔁 الربح محسوباً بـ${MN}</span>`:`<span class="dl" title="الربح محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه بالعملة الرئيسية">💵 الربح بالدولار الآن</span>`}<b data-k="usd">—</b></div>
     <div class="rcrow"><span class="dl" title="ما يحسبه البوت له من محفظتك: الرئيسية والثانية، والدولار بين رجلي تبديل جارٍ (لا يحسبه أي بوت آخر حراً)">💰 ما يملكه البوت</span><b class="num" data-k="books">—</b></div>
     <div class="rcrow"><span class="dl" title="ما يملكه البوت محسوباً كله بالعملة الرئيسية بالنسبة الآن — مقارنة ببدايته (الربح وتذبذب النسبة معاً)">👛 قيمته بالرئيسية</span><b class="num" data-k="wal">—</b></div>
     <div class="rcrow"><span class="dl" title="منذ تاريخ تشغيل البوت">⏱️ التشغيل</span><b data-k="age" style="font-size:11.5px">—</b></div>
@@ -34549,10 +34659,13 @@ function updPairCard(el,b){
     else if(H.state==='warn'){s='⚠️';c='warn';t=`${H.fails_1h} رفض آخر ساعة`}
     if(s){R.hb.style.display='';R.hb.textContent=s;R.hb.className='hbadge '+c;R.hb.title=t;R.hb.onclick=(ev)=>{ev.stopPropagation();showHealth(b)}}
     else R.hb.style.display='none'}
-  const PT={main:MN,other:O,half:'نصفان'};
+  const PT={main:MN,other:O,half:'نصفان',usd:'الدولار'},UPT=P.pt==='usd';
   R.mode.textContent=`📏 ${pairQ((+P.g||0)*100)}% · ${pairQ(P.mv)} ${MN} لكل شراء · 💎 إلى ${PT[P.pt]||MN}`;
-  R.profit.innerHTML=`<span dir="ltr">${pairS(P.profit)} ${gEsc(MN)}</span>`;R.profit.className='num '+((+P.profit||0)>=0?'dcacoin':'dcaloss');
-  R.usd.innerHTML=P.profit_usd!=null?`<span dir="ltr">≈ ${(+P.profit_usd).toFixed(2)}$${(+P.profit_other||0)>0?` + ${pairQ(P.profit_other)} ${gEsc(O)}`:''}</span>`:'—';
+  if(UPT){const u=+P.usd_profit||0,m=+P.profit||0,pm=+P.px_main||0;      // 💵 v3.36.93: الربح بالدولار — وفرق الرئيسية بجانبه إن وُجد
+    R.profit.innerHTML=`<span dir="ltr">${gEsc(pairU(u))}</span>`+(Math.abs(m)>1e-12?` <small dir="ltr">· ${pairS(m)} ${gEsc(MN)}</small>`:'');R.profit.className='num '+((u>0||m>=0)?'dcacoin':'dcaloss');
+    R.usd.innerHTML=pm>0?`<span dir="ltr">≈ ${pairQ(u/pm+m)} ${gEsc(MN)}</span>`:'—'}
+  else{R.profit.innerHTML=`<span dir="ltr">${pairS(P.profit)} ${gEsc(MN)}</span>`;R.profit.className='num '+((+P.profit||0)>=0?'dcacoin':'dcaloss');
+  R.usd.innerHTML=P.profit_usd!=null?`<span dir="ltr">≈ ${(+P.profit_usd).toFixed(2)}$${(+P.profit_other||0)>0?` + ${pairQ(P.profit_other)} ${gEsc(O)}`:''}</span>`:'—'}
   R.cp.textContent=cp?pairQ(cp,8):'—';R.cp.title=cp?`${O} واحد = ${pairQ(cp,8)} ${MN}`+((+P.px_other||0)>0&&(+P.px_main||0)>0?` · ${O} ${f4(+P.px_other)}$ · ${MN} ${f4(+P.px_main)}$`:''):'';
   const dist=r=>cp>0&&r>0?` <small dir="ltr">${((r/cp-1)*100>0?'+':'')}${((r/cp-1)*100).toFixed(2)}%</small>`:'';
   const nb=P.next_buy,ns=P.next_sell;
@@ -34565,7 +34678,7 @@ function updPairCard(el,b){
   R.books.innerHTML=`<span dir="ltr">${pairQ(P.main_book)} ${gEsc(MN)} · ${pairQ(P.other_book)} ${gEsc(O)}</span>`+((+P.usd_booked||0)>0?` · <span dir="ltr">${(+P.usd_booked).toFixed(4)} USDT</span>`:'');
   R.wal.innerHTML=(+P.wallet_main||0)>0?`<span dir="ltr">${pairQ(P.wallet_main)} ${gEsc(MN)}</span>`+(P.wallet_pct!=null?` <small dir="ltr">· ${(+P.wallet_pct)>=0?'+':''}${(+P.wallet_pct).toFixed(2)}%</small>`:''):'—';
   {const t=stAge(b);if(R.age.textContent!==t)R.age.textContent=t;R.age.title=stAgeT(b)}
-  {const pd=P.per_day;R.rates.innerHTML=pd!=null?`<span dir="ltr">${pairS(pd)} / ${pairS(pd*30)} / ${pairS(pd*365)}</span> ${gEsc(MN)}`:'— <small>(بعد نصف يوم)</small>'}
+  {const pd=UPT?P.per_day_usd:P.per_day;R.rates.innerHTML=pd!=null?`<span dir="ltr">${pairS(pd)} / ${pairS(pd*30)} / ${pairS(pd*365)}</span> ${gEsc(UPT?'USDT':MN)}`:'— <small>(بعد نصف يوم)</small>'}
   R.ab.textContent=pbz?'▶️ استئناف الشراء':'⏸ إيقاف الشراء';R.ab.className='dcashield'+(pbz?' on':'');
   R.ab.title=pbz?'يعود للشراء — المستويات التي نزلت إليها النسبة تُشترى مستوى بعد مستوى':'لا شراء تحت النسبة الآن — المستويات تبقى كما هي';
   R.as.textContent=psz?'▶️ استئناف البيع':'⏸ إيقاف البيع';R.as.className='dcalast'+(psz?' on':'');
@@ -34577,7 +34690,7 @@ function updPairCard(el,b){
   else if(P.in_flight)st=pairOpTxt(P,MN,O,b.alive);                  // 🔀 v3.36.92: منذ متى ولماذا
   else{const e=(P.swaps||[]).slice(-1)[0];
     if(e){const w=new Date((+e.t||0)*1000),p=n=>String(n).padStart(2,'0'),ts=`${p(w.getMonth()+1)}-${p(w.getDate())} ${p(w.getHours())}:${p(w.getMinutes())}`;
-      st=e.kind==='sell'?`🔴 باع ${pairQ(e.sold)} ${O} ⇐ ${pairQ(e.got)} ${MN} · الربح ${pairS(e.profit)} ${MN} · المستوى ${e.j} · ${ts}`
+      st=e.kind==='sell'?`🔴 باع ${pairQ(e.sold)} ${O} ⇐ ${pairQ(e.got)} ${MN} · الربح ${(+e.usd||0)>0?pairU(e.usd)+(Math.abs(+e.profit||0)>1e-12?' · '+pairS(e.profit)+' '+MN:''):pairS(e.profit)+' '+MN} · المستوى ${e.j} · ${ts}`
         :`🟢 اشترى ${pairQ(e.got)} ${O} بـ ${pairQ(e.sold)} ${MN} · المستوى ${e.j} · ${ts}`}
     else st=b.alive?'🔀 يراقب النسبة — ينتظر أول مستوى':'○ متوقف'}
   if(R.status.textContent!==st)R.status.textContent=st}
@@ -34606,11 +34719,11 @@ function pairLevels(b){if(!b)return;const P=b.pair||{},MN=gEsc(pairMN(b)),O=gEsc
     <tbody>${h||'<tr><td colspan="5">لا مستويات بعد</td></tr>'}</tbody></table></div>
     <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`)}
 function pairDetails(b){if(!b)return;
-  const P=b.pair||{},MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),pbz=+P.bf>0||!!P.pb,psz=+P.sc>0||!!P.ps,PT={main:MN,other:O,half:'نصفان بين العملتين'};
+  const P=b.pair||{},MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),pbz=+P.bf>0||!!P.pb,psz=+P.sc>0||!!P.ps,PT={main:MN,other:O,half:'نصفان بين العملتين',usd:'الدولار (USDT) — حرّ في محفظتك'};
   showModal(`<h2 style="color:var(--blue)">⚙ تفاصيل «شبكة عملتين» — ${O}/${MN}</h2>
     <div class="dnsum" style="margin-bottom:14px">
       <div class="dnstat"><span>الحالة</span><b style="font-size:13px">${P.destructing?'💣 ينسحب':(b.alive?'🟢 نشط':'○ متوقف')}</b></div>
-      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${pairS(P.profit)} ${MN}</b></div>
+      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${P.pt==='usd'?gEsc(pairU(P.usd_profit))+(Math.abs(+P.profit||0)>1e-12?' · '+pairS(P.profit)+' '+MN:''):pairS(P.profit)+' '+MN}</b></div>
       <div class="dnstat"><span>اليوم</span><b dir="ltr">${gEsc(pairDay(P,pairMN(b),pairON(b)).s)}</b></div>
     </div>
     <div class="dnsum" style="margin-bottom:14px">
@@ -39952,7 +40065,7 @@ async function openDeployPair(pre){pre=pre||{};      // 🔀 v3.36.79: «شبك�
     <div class="fld"><label title="كمية الرئيسية للشراءات تحت نسبة البداية — فارغ مع عدد المستويات = ما تحتاجه المستويات من الحر في محفظتك">⬇️ كمية الرئيسية للشراءات تحت (اختياري)</label><input id="pa_am" class="num" value="${v('main_amount','')}" oninput="paPreview()"></div>
     <div class="fld"><label title="كمية الثانية من محفظتك للبيعات فوق نسبة البداية — كل مستوى يبيع ما يساوي كمية شراء بنسبته · فارغ مع عدد المستويات = ما تحتاجه من الحر في محفظتك">⬆️ كمية الثانية للبيعات فوق (اختياري)</label><input id="pa_ao" class="num" value="${v('other_amount','')}" oninput="paPreview()"></div>
     <div class="fld"><label title="فارغ = النسبة لحظة النشر">🎯 نسبة البداية (اختياري)</label><input id="pa_r0" class="num" value="${+v('forced_ratio',0)||''}" oninput="paPreview()"></div>
-    <div class="fld"><label title="الافتراضي: الربح كله يعود بالرئيسية">💎 الربح يذهب إلى</label><select id="pa_pt" onchange="paPreview()"><option value="main">العملة الرئيسية</option><option value="other">العملة الثانية</option><option value="half">نصفان</option></select></div>
+    <div class="fld"><label title="الافتراضي: الربح كله يعود بالرئيسية · الدولار: يشتري عند كل بيعة ما دفعه من الرئيسية فقط، ويبقى الربح USDT حرّاً في محفظتك">💎 الربح يذهب إلى</label><select id="pa_pt" onchange="paPreview()"><option value="main">العملة الرئيسية</option><option value="other">العملة الثانية</option><option value="half">نصفان</option><option value="usd">الدولار (USDT)</option></select></div>
     <div class="fld"><label>المحفظة</label><select id="pa_wallet">${ws.map(w=>`<option value="${gEsc(w.name)}">${gEsc(w.name)}${exOpt(w,ws)}</option>`).join('')||'<option value="">— أضف محفظة أولاً —</option>'}</select></div>
   </div>
   <div class="cklist" style="margin-top:10px"><label class="ck"><input type="checkbox" id="pa_auto" checked>🤖 يشمله الحارس</label>
@@ -39961,7 +40074,7 @@ async function openDeployPair(pre){pre=pre||{};      // 🔀 v3.36.79: «شبك�
   <div class="dnsec" style="margin-top:12px">📋 الجدول قبل النشر — كل مستوى بنسبة شرائه وبيعه، وربح الدورة صافياً بعد العمولات الأربع</div>
   <div id="pa_plan"><div class="vach0">…</div></div>
   <div class="mbtns" style="margin-top:14px"><button class="primary" id="pa_go" style="background:linear-gradient(94deg,var(--green),rgb(var(--green-rgb)/.8))">🚀 انشر وشغّل</button><button onclick="hideModal()">إلغاء</button></div>`);
-  const pt=$('#pa_pt');if(pt)pt.value=['main','other','half'].includes(pre.profit_to)?pre.profit_to:'main';paDemo();
+  const pt=$('#pa_pt');if(pt)pt.value=['main','other','half','usd'].includes(pre.profit_to)?pre.profit_to:'main';paDemo();
   $('#pa_go').onclick=async()=>{const body=paBody();
     if(!body.other){toast('اكتب رمز العملة الثانية مثل SOL',false);return}
     $('#pa_go').disabled=true;
@@ -39989,7 +40102,8 @@ function paPlanHtml(P){
    <span>⚖️ الآن: 1 ${O} = <b dir="ltr">${stN(P.r_now)}</b> ${M}</span><span>🎯 البداية <b dir="ltr">${stN(P.r0)}</b></span>
    <span>⬇️ ${P.dn} شراء تحت حتى <b dir="ltr">${stN(P.lo)}</b> — يحتاج <b dir="ltr">${stN(P.main_need)}</b> ${M}</span>
    <span>⬆️ ${P.up} بيع فوق حتى <b dir="ltr">${stN(P.hi)}</b> — من عملاتك <b dir="ltr">${stN(P.other_need)}</b> ${O}</span>
-   <span>💎 ربح كل دورة صافياً (العمولات الأربع ${pc(P.fee)} لكل أمر وفرق السعر) <b dir="ltr">${stN(P.cycle_main)}</b> ${M} ≈ <b>${vaD(P.cycle_usd)}$</b></span>
+   ${A.pt==='usd'?`<span>💎 ربح كل دورة صافياً (العمولات الأربع ${pc(P.fee)} لكل أمر وفرق السعر) ≈ <b>${vaD(P.cycle_usd)}$</b> بالدولار — يعود ما دفعه من ${M} كما كان، ويبقى الربح USDT حرّاً في محفظتك</span>`
+     :`<span>💎 ربح كل دورة صافياً (العمولات الأربع ${pc(P.fee)} لكل أمر وفرق السعر) <b dir="ltr">${stN(P.cycle_main)}</b> ${M} ≈ <b>${vaD(P.cycle_usd)}$</b></span>`}
    <span>🛡️ حتى بأسوأ سعر يسمح به سقف الأمر: <b dir="ltr">${stN(P.worst_main)}</b> ${M} · أقل خطوة تربح ≈ ${pc(P.min_step)}</span>
    <span>💵 قيمة كل أمر ≈ ${vaD(P.usd_order)}$ · التحويل عبر الدولار لحظي — لا أوامر تبقى على المنصة</span>
    ${(+P.main_left>0||+P.other_left>0)?`<span>ℹ️ يبقى خارج البوت: <b dir="ltr">${stN(P.main_left)}</b> ${M} · <b dir="ltr">${stN(P.other_left)}</b> ${O}</span>`:''}</div>`;
@@ -40697,7 +40811,8 @@ function skModel(el,b,kd){
     M.sym=O+'/'+MN;M.kind='🔀 شبكة عملتين';M.sub=skText(el,'mode');
     M.st=!b.alive?'متوقف':(P.destructing?'ينسحب':(pbz&&psz?'الشراء والبيع موقوفان':pbz?'الشراء موقوف':psz?'البيع موقوف':'نشط'));
     M.stc=!b.alive?'off':((pbz||psz||P.destructing)?'wait':'');
-    M.big=pairQ(+P.profit||0);M.unit=MN;M.lbl='💎 الربح بالعملة الرئيسية';
+    if(P.pt==='usd'){M.big=(+P.usd_profit||0).toFixed(4);M.unit='USDT';M.lbl='💎 الربح بالدولار'}    // 💵 v3.36.93
+    else{M.big=pairQ(+P.profit||0);M.unit=MN;M.lbl='💎 الربح بالعملة الرئيسية'}
     {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.s];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
     M.px=+((window.JPX&&JPX[b.symbol])||P.ratio||0);
     const L=P.levels||[];
@@ -40707,7 +40822,7 @@ function skModel(el,b,kd){
     M.chips=(P.in_flight?(pairOpLate(P)?`<span class="chip">⚠️ تبديل لم يكتمل منذ ${appAgo(Date.now()/1000-(+(P.op||{}).age||0))}</span>`:'<span class="chip gOn">⏳ تبديل جارٍ عبر الدولار</span>'):'')+(pbz?`<span class="chip">⏸ لا شراء تحت ${pairQ(+P.bf||+P.ratio||0,7)}</span>`:'')
       +(psz?`<span class="chip">⏸ لا بيع فوق ${pairQ(+P.sc||+P.ratio||0,7)}</span>`:'')+(P.sales?`<span class="chip">🔴 ${P.sales} بيعة</span>`:'');
     M.m=[['🟢 الشراء القادم',skText(el,'nbuy')],['🔴 البيع القادم',skText(el,'nsell')],['💰 ما يملكه البوت',skText(el,'books')],['👛 قيمته بالرئيسية',skText(el,'wal')],
-      ['💵 الربح بالدولار الآن',skText(el,'usd')],['التشغيل',skText(el,'age')],['المعدل يومي / شهري / سنوي',skText(el,'rates')]];
+      [P.pt==='usd'?'🔁 الربح محسوباً بالرئيسية':'💵 الربح بالدولار الآن',skText(el,'usd')],['التشغيل',skText(el,'age')],['المعدل يومي / شهري / سنوي',skText(el,'rates')]];
     M.main=pw();M.ic=[skBtn(el,'ab'),skBtn(el,'as'),skBtn(el,'hist','📜 السجل')];
     M.menu=[ME('🪜 المستويات','lddr'),{k:'drawer',t:'⚙ تفاصيل البوت'},ME('🗑 حذف نهائي','del',1)];
     M.note=skText(el,'status')}
@@ -44449,180 +44564,190 @@ GRIDS_VERSION = _eng_fp(GRIDS_SRC)
 # 🔀 v3.36.79: محرك «شبكة عملتين» (جديد — عملة رئيسية مثل الدولار · رجلان عبر الدولار بأمر فوري · ولا أمر قاعد على المنصة) — يُكتب
 #   بمجلد البوت باسم main.py · المصدر devtests/pair/eng/main_pair.py · يتغيّر بـ devtests/step/embed_engine.py … --var=_GRIDX_B64 فقط
 _GRIDX_B64 = (
-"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"
-"DPSSa/z+X37hXBrUgGiLXfk/Wk+RUg=="
+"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"
 )
 GRIDX_SRC = _zlib.decompress(_b64.b64decode(_GRIDX_B64)).decode("utf-8")
 GRIDX_VERSION = _eng_fp(GRIDX_SRC)
