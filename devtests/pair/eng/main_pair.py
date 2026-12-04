@@ -1060,6 +1060,11 @@ def _close_op(state, op):
             else:
                 s.update(q=left, dq=0.0, c=cleft)
         r_eff = got / sold if sold > 0 else 0.0
+        _a, _bl = op.get("a") or {}, op.get("bl") or []
+        _us = _f(_a.get("acc")) * _f(_a.get("avg")) - _f(_a.get("fee"))           # دولار البيع صافياً
+        _bq, _bv = sum(_f(x.get("acc")) - _f(x.get("fee")) for x in _bl), sum(_f(x.get("acc")) * _f(x.get("avg")) for x in _bl)
+        if sold > 0 and _us > 0 and _bq > 0 and _bv > 0:
+            r_eff = _us * _bq / _bv / sold    # 🧾 v3.36.98 (المالك 05-12): النسبة الحقيقية = دولار البيعة بسعر شراء الرئيسية ÷ الكمية — كانت «الرئيسية الراجعة ÷ الكمية» (مع الربح بالدولار = الكلفة فقط)
         sgn = "+" if profit >= 0 else "-"
         if pu > 0:                                              # 💵 الربح بالدولار أولاً (وفرق الرئيسية بعده إن وُجد — من تقريب خطوة المنصة)
             txt = (f"🔴 [بيع] {OTHER} مقابل {MAIN}: النسبة {_n(r_eff)} | الكمية: {_n(sold)} {OTHER} -> {_n(got)} {MAIN} | الربح: +{_n(pu)} {BRIDGE}"
