@@ -34662,7 +34662,8 @@ function updPairCard(el,b){
   const PT={main:MN,other:O,half:'نصفان',usd:'الدولار'},UPT=P.pt==='usd';
   R.mode.textContent=`📏 ${pairQ((+P.g||0)*100)}% · ${pairQ(P.mv)} ${MN} لكل شراء · 💎 إلى ${PT[P.pt]||MN}`;
   if(UPT){const u=+P.usd_profit||0,m=+P.profit||0,pm=+P.px_main||0;      // 💵 v3.36.93: الربح بالدولار — وفرق الرئيسية بجانبه إن وُجد
-    R.profit.innerHTML=`<span dir="ltr">${gEsc(pairU(u))}</span>`+(Math.abs(m)>1e-12?` <small dir="ltr">· ${pairS(m)} ${gEsc(MN)}</small>`:'');R.profit.className='num '+((u>0||m>=0)?'dcacoin':'dcaloss');
+    R.profit.innerHTML=`<span dir="ltr">${gEsc(pairU(u).replace(' USDT','$'))}</span>`+(Math.abs(m)>1e-12?`<small dir="ltr" style="white-space:normal">${pairS(m)} ${gEsc(MN)}</small>`:'');   /* 📱 p189: يتسع للهاتف — اللافتة فوقه تقول USDT */
+    R.profit.title=pairU(u)+(Math.abs(m)>1e-12?` · ${pairS(m)} ${MN}`:'');R.profit.className='num '+((u>0||m>=0)?'dcacoin':'dcaloss');
     R.usd.innerHTML=pm>0?`<span dir="ltr">≈ ${pairQ(u/pm+m)} ${gEsc(MN)}</span>`:'—'}
   else{R.profit.innerHTML=`<span dir="ltr">${pairS(P.profit)} ${gEsc(MN)}</span>`;R.profit.className='num '+((+P.profit||0)>=0?'dcacoin':'dcaloss');
   R.usd.innerHTML=P.profit_usd!=null?`<span dir="ltr">≈ ${(+P.profit_usd).toFixed(2)}$${(+P.profit_other||0)>0?` + ${pairQ(P.profit_other)} ${gEsc(O)}`:''}</span>`:'—'}

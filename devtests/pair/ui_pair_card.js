@@ -144,9 +144,9 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   const tU = await cardText(pg);
   const pU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? { p: el._r.profit.innerText.replace(/\s+/g, ' '),
     u: el._r.usd.innerText, lb: el._r.profit.parentNode.querySelector('.dl').innerText, ul: el._r.usd.parentNode.querySelector('.dl').innerText,
-    td: el._r.today.innerText, rt: el._r.rates.innerText, md: el._r.mode.innerText } : {} });
-  ok('⑨ the card: «💎 الربح (USDT)» +2.7500 USDT (its XRP rounding −0.010009 beside it) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · «💎 إلى الدولار»',
-     /الربح \(USDT\)/.test(pU.lb) && /\+2\.7500 USDT/.test(pU.p) && /−0\.010009 XRP/.test(pU.p) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
+    td: el._r.today.innerText, rt: el._r.rates.innerText, md: el._r.mode.innerText, ti: el._r.profit.title } : {} });
+  ok('⑨ the card: «💎 الربح (USDT)» +2.7500$ (the whole «+2.7500 USDT» in its title · its XRP rounding −0.010009 under it) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · «💎 إلى الدولار»',
+     /الربح \(USDT\)/.test(pU.lb) && /\+2\.7500\$/.test(pU.p) && /−0\.010009 XRP/.test(pU.p) && /^\+2\.7500 USDT · −0\.010009 XRP$/.test(pU.ti) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
      && /💎 إلى الدولار/.test(pU.md), pU);
   ok('⑨ today +0.6200 USDT · −0.000009 XRP · the rates per day / month / year in USDT · the last sale «الربح +0.5500 USDT»',
      /\+0\.6200 USDT · −0\.000009 XRP/.test(pU.td) && /USDT/.test(pU.rt) && !/XRP/.test(pU.rt) && /الربح \+0\.5500 USDT · −0\.000009 XRP/.test(tU), { pU, s: tU.slice(-220) });
@@ -167,9 +167,14 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   const ovU = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(`⑨ the compact row: today +0.6200 USDT · a phone (390) fits (${ovU})`, /\+0\.6200 USDT/.test(cU) && ovU <= 1, { cU, ovU });
   await ctx.close();
-  if (SHOTS) { ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
-    await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
-    await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_usd_390.png') }); await ctx.close() }
+  ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
+  await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(1200);
+  const cutU = await pg.evaluate(() => [...document.querySelectorAll('.card.pair[data-dir] .dcacell b')].filter(b => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
+    .map(b => `${(b.parentNode.querySelector('.dl') || {}).innerText || '?'}: ${b.innerText.replace(/\s+/g, ' ')} (${b.scrollWidth} > ${b.clientWidth})`));
+  const pW = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? el._r.profit.innerText.replace(/\s+/g, ' ') : '' });
+  ok(`⑨ a phone (390): every number box of the card shows its whole number — none cut with «…» (the profit ${pW})`, !cutU.length && /\+2\.7500/.test(pW) && /−0\.010009 XRP/.test(pW), cutU);
+  if (SHOTS) { await sleep(1300); await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_usd_390.png') }) }
+  await ctx.close();
   fs.writeFileSync(SP, S0);
   // ⑦ the phone
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
