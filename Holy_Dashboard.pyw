@@ -1359,13 +1359,12 @@ def _pair_other_inc(st, booked, since=""):
 
 
 def _pair_day_parts(m, x, mn, o, pt):
-    """🔀 p193: ربح اليوم حسب «الربح يذهب إلى» — قاعدة الواجهة نفسها (pairDay): نصفان ⇒ العملتان · عملة ⇒ هي (والأخرى إن كان لها ربح)"""
+    """🔀 p193 + 💎 v3.37.2: ربح اليوم بالعملتين — قاعدة الواجهة نفسها (pairBk مع cu): الوجهة الحالية أولاً (نصفان ⇒ العملتان، ولو صفراً)
+    ثم كل عملة بقي لها ربح من قبل («الربح يذهب إلى» يتغيّر والبوت يعمل) · «الدولار» ⇒ العملتان إن كان لهما ربح فقط (الدولار بسطره)"""
     A, B = (m, mn), (x, o)
-    if pt == "half":
-        return [A, B]
-    if pt == "other":
-        return [A, B] if (m and x) else ([A] if m else [B])
-    return [A, B] if x else [A]
+    order = [B, A] if pt == "other" else [A, B]
+    must = [A, B] if pt == "half" else ([] if pt == "usd" else [order[0]])
+    return [p for p in order if p in must or abs(float(p[0] or 0)) > 1e-12]
 
 
 def _pair_usd_book(b, st, led):
@@ -13028,9 +13027,13 @@ def _rep_map_svg(fv):
             pos[b["id"]] = (XB, y + RH / 2)
             sub = (f'اليوم {L("+%.4f$" % float(b.get("u_today") or 0))}' if b.get("usd") else "")
             _P = b.get("pair") or {}
-            if _P and _P.get("pt") != "usd":           # 🔀 p193: شبكة عملتين — ربح اليوم بعملته حسب «الربح يذهب إلى»
-                sub = "اليوم " + " · ".join(L(f"{float(v or 0):+.4g} {c}") for v, c in
-                                            _pair_day_parts(float(_P.get("m") or 0), float(_P.get("x") or 0), _P.get("mn"), _P.get("o"), _P.get("pt")))
+            _pp = (_pair_day_parts(float(_P.get("m") or 0), float(_P.get("x") or 0), _P.get("mn"), _P.get("o"), _P.get("pt"))
+                   if _P else [])
+            if _pp:                                    # 🔀 p193 + 💎 v3.37.2: شبكة عملتين — ربح اليوم بعملاته · الدولار معه إن وُجد (الوجهة أولاً)
+                _cs = [L(f"{float(v or 0):+.4g} {c}") for v, c in _pp]
+                _us = ([L("%+.4f$" % float(b.get("u_today") or 0))] if b.get("usd") and (_P.get("pt") == "usd" or abs(float(b.get("u_today") or 0)) > 1e-12)
+                       else [])
+                sub = "اليوم " + " · ".join(_us + _cs if _P.get("pt") == "usd" else _cs + _us)
             if b.get("coin") and float(b.get("c_today") or 0):
                 sub = (sub + " · " if sub else "") + "🪙 " + L(f'+{float(b["c_today"]):.6g} {E(b.get("base"))}')
             g.append(f'<rect x="{XB}" y="{y}" width="{WB}" height="{RH}" rx="10" fill="#fff" stroke="#cfcbdc"/>'
@@ -32834,6 +32837,17 @@ body.btopen{overflow:hidden}
 .sk-cap{font-size:10.5px;color:var(--mut);margin-top:4px;line-height:1.6}
 .sk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .sk-chips .chip{font-size:10.5px}
+/* 💎 v3.37.2: «الربح يذهب إلى» على بطاقة «شبكة عملتين» — الحالية مضاءة · ⏳ تنتظر المحرك */
+.ptrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 2px}
+.ptrow:empty{display:none}
+.ptrow.sk{margin:4px 0 10px}
+.ptrow .ptl{font-size:11px;color:var(--mut)}
+.ptrow .ptc{width:auto;margin:0;font:inherit;font-size:11px;font-weight:500;padding:4px 11px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;line-height:1.4;min-height:0;box-shadow:none}
+.ptrow .ptc:hover:not(:disabled){border-color:var(--line2);color:var(--tx)}
+.ptrow .ptc.on{color:var(--green);border-color:rgb(var(--green-rgb)/.55);background:rgb(var(--green-rgb)/.09);font-weight:700;cursor:default}
+.ptrow .ptc.wt{color:var(--amber);border-color:rgb(var(--amber-rgb)/.5);background:rgb(var(--amber-rgb)/.07)}
+.ptrow .ptc:disabled{opacity:.5;cursor:default}
+.ptrow .ptc.on:hover,.ptrow .ptc:disabled:hover{transform:none;box-shadow:none}
 .sk-m3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:9px;column-gap:8px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .sk-m3 small{display:block;font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sk-m3 b{display:block;font-size:12.5px;font-weight:500;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -35387,15 +35401,42 @@ function pairOpTxt(P,MN,O,alive){const q=P.op||{},u=(+P.usd_booked||0)>0?` (⁦$
   const n=+q.tries||0,tt=n===1?'مرة واحدة':n===2?'مرتين':(n%100>=3&&n%100<=10?n+' مرات':n+' مرة');
   const why=q.wait_px?`ينتظر سعراً لا يخسر لشراء ${bc} (حتى 10 دقائق)`:(n>0?`رفضت المنصة شراء ${bc} ${tt} — يعيد المحاولة تلقائياً`:`ينتظر الاتصال بالمنصة لشراء ${bc}`);
   return `⚠️ تبديل لم يكتمل منذ ${appAgo(Date.now()/1000-(+q.age||0))}: ${why} · الدولار${u} محجوز للبوت ولا يُحسب لغيره`}
-function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main',f=(x,c)=>`${pairS(x)} ${c}`;
-  if(pt==='usd'){const u=+P.today_usd||0;return {v:u+m*(+P.px_main||0),s:[pairU(u)].concat(Math.abs(m)>1e-12?[f(m,MN)]:[]).join(' · ')}}   // 💵 v3.36.93
-  const parts=pt==='half'?[f(m,MN),f(o,O)]:pt==='other'?(m&&o?[f(m,MN),f(o,O)]:m?[f(m,MN)]:[f(o,O)]):(o?[f(m,MN),f(o,O)]:[f(m,MN)]);
-  return {v:m+o*(+P.ratio||0),s:parts.join(' · ')}}
-/* 💎 p192 (المالك 04-12: «الكتابة البيضاء خليها فيها العملتين»): الربح الكلي حسب «الربح يذهب إلى» — مثل «اليوم» (pairDay):
-   نصفان ⇒ العملتان · عملة واحدة ⇒ هي وحدها (والأخرى إن كان لها ربح) · [[المبلغ, العملة], …] — الدولار يبقى بمكانه (USDT) */
-function pairTot(P,MN,O){const m=+P.profit||0,o=+P.profit_other||0,pt=P.pt||'main',A=[m,MN],B=[o,O];
-  return pt==='half'?[A,B]:pt==='other'?(m&&o?[A,B]:m?[A]:[B]):(o?[A,B]:[A])}
-function skBig2(M){return M.big2!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big2)}<small>${SKE(M.unit2||'')}</small></span>`:''}
+/* 💎 v3.37.2 (المالك 05-12: «خلي الكرت مباشر موجود فيه الثلاث، العملتين والدولار والربح اليومي الي بالاخضر كذلك حسب الربح»):
+   «الربح يذهب إلى» يتغيّر والبوت يعمل ⇒ لكل عملة دفترها ولا تحويل — الوجهة الحالية أولاً (نصفان ⇒ العملتان، وتظهر ولو صفراً)
+   ثم كل عملة بقي لها ربح من قبل · [[المبلغ, العملة, 'm'|'o'|'u'], …] · cu ⇒ العملتان فقط (الخريطة: الدولار بسطره) */
+function pairBk(m,o,u,pt,MN,O,cu){m=+m||0;o=+o||0;u=+u||0;pt=pt||'main';const z=x=>Math.abs(x)>1e-12,M=[m,MN,'m'],X=[o,O,'o'],U=[u,'USDT','u'];
+  const ord=pt==='usd'?[U,M,X]:pt==='other'?[X,M,U]:[M,X,U],must=pt==='half'?[M,X]:[ord[0]];
+  return ord.filter(x=>(!cu||x!==U)&&(must.includes(x)||z(x[0])))}
+function pairBkS(x){return x[2]==='u'?pairU(x[0]):`${pairS(x[0])} ${x[1]}`}
+function pairBkV(m,o,u,P){const pm=+P.px_main||0,v=(+m||0)+(+o||0)*(+P.ratio||0);return pm>0?(+u||0)+v*pm:v+(+u||0)}   // الإشارة فقط (أخضر/أحمر)
+function pairDay(P,MN,O){const L=pairBk(P.today,P.today_other,P.today_usd,P.pt,MN,O);
+  return {v:pairBkV(P.today,P.today_other,P.today_usd,P),s:L.map(pairBkS).join(' · '),L}}
+/* 💎 p192 (المالك 04-12: «الكتابة البيضاء خليها فيها العملتين»): الربح الكلي بالقاعدة نفسها — [[المبلغ, العملة, النوع], …] */
+function pairTot(P,MN,O){return pairBk(P.profit,P.profit_other,P.usd_profit,P.pt,MN,O)}
+function pairPtNm(pt,MN,O){return ({main:`${MN} (العملة الرئيسية)`,other:`${O} (العملة الثانية)`,half:`نصفان بين ${MN} و${O}`,usd:'الدولار (USDT)'})[pt]||MN}
+/* أزرار «💎 الربح إلى» — البطاقة القديمة (data-pt) والأشكال C/B/OKX (data-sk) · الحالية مضاءة · ⏳ طلب ينتظر المحرك · لا تغيير أثناء الانسحاب */
+function pairPtRow(b,sk){const P=b.pair||{},MN=pairMN(b),O=pairON(b),cur=P.pt||'main',W=P.pt_wait||null,dis=!!P.destructing;
+  const it=[['main',MN],['other',O],['half','نصفان'],['usd','💵 الدولار']];
+  return `<span class="ptl">💎 الربح إلى</span>`+it.map(([k,t])=>{const on=k===cur,wt=!!W&&W.pt===k&&!on;
+    const tt=on?`الربح يذهب إلى ${pairPtNm(k,MN,O)} الآن`:wt?(b.alive?'⏳ ينتظر البوت — يطبّقه خلال ثوانٍ':'⏳ البوت متوقف — يطبّقه حين تشغّله'):`اجعل الربح يذهب إلى ${pairPtNm(k,MN,O)} من البيعة القادمة`;
+    return `<button type="button" class="ptc${on?' on':''}${wt?' wt':''}" ${sk?'data-sk':'data-pt'}="${sk?'pt:':''}${k}" aria-pressed="${on}" title="${gEsc(tt)}"${dis?' disabled':''}>${wt?'⏳ ':''}${gEsc(t)}</button>`}).join('')}
+function pairPtAsk(dir,pt){const b=botOf(dir);if(!b)return;const P=b.pair||{},MN=pairMN(b),O=pairON(b),cur=P.pt||'main',W=P.pt_wait||null,nm=pairPtNm(pt,MN,O);
+  if(P.destructing){toast('البوت قيد الحذف — لا تغيير',false);return}
+  if(pt===(W?W.pt:cur)){toast(`💎 الربح يذهب إلى ${nm} الآن`,true);return}
+  const P2='style="color:var(--mut);font-size:13px;line-height:1.9;margin-bottom:12px"',e=gEsc;
+  if(b.eng_old){showDialog(`<h2>🧬 حدّث محرك البوت أولاً</h2><p ${P2}>محرك هذا البوت أقدم من ميزة تغيير «الربح يذهب إلى» فلا يطبّقها. حدّث المحرك ثم اختر من جديد — الذاكرة والمستويات والإعدادات لا تُلمس.</p>
+      <div class="mbtns"><button class="primary" id="pt_up">🧬 تحديث محرك البوت</button><button onclick="hideModal()">إلغاء</button></div>`);
+    $('#pt_up').onclick=()=>{hideModal();engUp(dir)};return}
+  const how={main:`يبيع البوت كل ما اشتراه من ${e(O)} ويعيد ${e(MN)} مع الربح.`,
+    other:`يبيع البوت من ${e(O)} ما يعيد كلفة ${e(MN)} فقط، والزائد يبقى ${e(O)}. وقد يبقى جزء صغير من الربح بـ${e(MN)} من هامش الأمان في سعر البيع.`,
+    half:`نصف الربح ${e(MN)} ونصفه ${e(O)}. وقد يزيد نصيب ${e(MN)} قليلاً من هامش الأمان في سعر البيع.`,
+    usd:`يعيد البوت كلفة ${e(MN)} فقط، والربح يبقى دولاراً (USDT) حرّاً في محفظتك.`}[pt]||'';
+  showDialog(`<h2>💎 الربح يذهب إلى ${e(nm)}؟</h2>
+    <p ${P2}>من البيعة القادمة في «${e(O)}/${e(MN)}»: ${how}</p>
+    <p ${P2}>الربح الذي جمعه البوت حتى الآن يبقى بعملته كما هو، ولا يتغيّر شيء آخر: المستويات والكميات وما يملكه البوت نفسها.${b.alive?'':' البوت متوقف الآن: يطبّق اختيارك حين تشغّله.'}</p>
+    <div class="mbtns"><button class="primary" id="pt_ok">✅ نعم، غيّره</button><button onclick="hideModal()">إلغاء</button></div>`);
+  $('#pt_ok').onclick=()=>{hideModal();ctl(dir,'pair_pt',pt)}}
+function skBig2(M){return (M.big2!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big2)}<small>${SKE(M.unit2||'')}</small></span>`:'')+(M.big3!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big3)}<small>${SKE(M.unit3||'')}</small></span>`:'')}
 /* 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود في مجلده ⇒ سطر واضح على البطاقة
    وزر يحدّث محرك هذا البوت وحده · طلب تمديد «شبكة عملتين» ينتظر يُقال سببه (محرك قديم · بوت متوقف) */
 function engWarnHtml(b){const W=((b.pair||{}).ext_wait)||null,btn=`<button class="primary" style="margin-top:6px;padding:5px 12px;font-size:12px" onclick="event.stopPropagation();engUp('${b.dir}')">🧬 تحديث محرك البوت</button>`;
@@ -35411,7 +35452,7 @@ function engWarnSet(el,b){if(!el)return;const w=engWarnHtml(b),h=w?w[0]+'|'+w[1]
 function engUp(dir){const b=botOf(dir)||{};askConfirm('🧬 تحديث محرك البوت؟',`يكتب المحرك الأحدث في مجلد ${gEsc(b.symbol||'')} مع نسخة احتياطية من القديم، ويعيد تشغيله إن كان يعمل. الذاكرة والمستويات والإعدادات لا تُلمس.`,()=>ctl(dir,'eng_up'))}
 function buildPairCard(b,i){
   const el=document.createElement('div');el.className='card dca pair';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
-  const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase(),UPT=(b.pair||{}).pt==='usd';     // 💵 v3.36.93: الربح بالدولار
+  const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase();     // 💎 v3.37.2: عناوين الربح تتبع «الربح يذهب إلى» في updPairCard
   el.innerHTML=`
   <div class="dcahead">
     <span class="sym"><img class="coin" src="https://assets.coincap.io/assets/icons/${ol}@2x.png" data-alt="https://static.okx.com/cdn/oksupport/asset/currency/icon/${ol}.png" onerror="cfb(this,'${O}')"> ${O}/${MN}</span>${b.demo?'':exBadge(b.ex,1)}
@@ -35420,7 +35461,7 @@ function buildPairCard(b,i){
     <span class="rcmode" data-k="mode">—</span></div>
   <div class="dcabody">
     <div class="dcatop">
-      <div class="dcacell"><span class="dl" title="الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر${UPT?' — دولار حرّ في محفظتك':''}">💎 الربح (${UPT?'USDT':MN})</span><b class="num dcacoin" data-k="profit">—</b></div>
+      <div class="dcacell"><span class="dl" title="الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر">💎 الربح (${MN})</span><b class="num dcacoin" data-k="profit">—</b></div>
       <div class="dcacell"><span class="dl" title="كم ${MN} يساوي ${O} واحد الآن — من سعري العملتين بالدولار">⚖️ النسبة الآن</span><b class="num dcaprice" data-k="cp">—</b></div>
     </div>
     <div class="dcatop" style="grid-template-columns:1fr 1fr 1fr">
@@ -35428,8 +35469,9 @@ function buildPairCard(b,i){
       <div class="dcacell"><span class="dl" title="أقرب مستوى بيع فوق النسبة — حين تصعد إليه يبيع ما اشتراه ويعيد ${MN} مع الربح">🔴 البيع القادم</span><b class="num" data-k="nsell" style="font-size:12.5px">—</b></div>
       <div class="dcacell"><span class="dl">📅 اليوم</span><b class="num" data-k="today" style="font-size:12.5px">—</b></div>
     </div>
+    <div class="ptrow" data-k="ptrow"></div>
     <div class="rcrow"><span class="dl" title="مستويات تنتظر الشراء · مستويات تنتظر البيع (اشترت ولم تبع بعد) · البيعات المكتملة">📦 المستويات</span><b data-k="lv">—</b></div>
-    <div class="rcrow">${UPT?`<span class="dl" title="ربح الدولار محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه دولار حرّ في محفظتك">🔁 الربح محسوباً بـ${MN}</span>`:`<span class="dl" title="الربح محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه بالعملة الرئيسية">💵 الربح بالدولار الآن</span>`}<b data-k="usd">—</b></div>
+    <div class="rcrow"><span class="dl">💵 الربح بالدولار الآن</span><b data-k="usd">—</b></div>
     <div class="rcrow"><span class="dl" title="ما يحسبه البوت له من محفظتك: الرئيسية والثانية، والدولار بين رجلي تبديل جارٍ (لا يحسبه أي بوت آخر حراً)">💰 ما يملكه البوت</span><b class="num" data-k="books">—</b></div>
     <div class="rcrow"><span class="dl" title="ما يملكه البوت محسوباً كله بالعملة الرئيسية بالنسبة الآن — مقارنة ببدايته (الربح وتذبذب النسبة معاً)">👛 قيمته بالرئيسية</span><b class="num" data-k="wal">—</b></div>
     <div class="rcrow"><span class="dl" title="منذ تاريخ تشغيل البوت">⏱️ التشغيل</span><b data-k="age" style="font-size:11.5px">—</b></div>
@@ -35453,6 +35495,7 @@ function buildPairCard(b,i){
   R.lddr.onclick=()=>pairLevels(cur());
   R.pw.onclick=()=>ctl(b.dir,el._alive?'stop':'start');
   R.del.onclick=()=>confirmPurge(b.dir);
+  R.ptrow.onclick=e=>{const t=e.target.closest('[data-pt]');if(!t||t.disabled)return;e.stopPropagation();pairPtAsk(b.dir,t.dataset.pt)};   // 💎 v3.37.2
   return el}
 function updPairCard(el,b){
   const R=el._r,P=b.pair||{},MN=pairMN(b),O=pairON(b);el._alive=b.alive;
@@ -35467,14 +35510,18 @@ function updPairCard(el,b){
     else if(H.state==='warn'){s='⚠️';c='warn';t=`${H.fails_1h} رفض آخر ساعة`}
     if(s){R.hb.style.display='';R.hb.textContent=s;R.hb.className='hbadge '+c;R.hb.title=t;R.hb.onclick=(ev)=>{ev.stopPropagation();showHealth(b)}}
     else R.hb.style.display='none'}
-  const PT={main:MN,other:O,half:'نصفان',usd:'الدولار'},UPT=P.pt==='usd';
-  R.mode.textContent=`📏 ${pairQ((+P.g||0)*100)}% · ${pairQ(P.mv)} ${MN} لكل شراء · 💎 إلى ${PT[P.pt]||MN}`;
-  if(UPT){const u=+P.usd_profit||0,m=+P.profit||0,pm=+P.px_main||0;      // 💵 v3.36.93: الربح بالدولار — وفرق الرئيسية بجانبه إن وُجد
-    R.profit.innerHTML=`<span dir="ltr">${gEsc(pairU(u).replace(' USDT','$'))}</span>`+(Math.abs(m)>1e-12?`<small dir="ltr" style="white-space:normal">${pairS(m)} ${gEsc(MN)}</small>`:'');   /* 📱 p189: يتسع للهاتف — اللافتة فوقه تقول USDT */
-    R.profit.title=pairU(u)+(Math.abs(m)>1e-12?` · ${pairS(m)} ${MN}`:'');R.profit.className='num '+((u>0||m>=0)?'dcacoin':'dcaloss');
-    R.usd.innerHTML=pm>0?`<span dir="ltr">≈ ${pairQ(u/pm+m)} ${gEsc(MN)}</span>`:'—'}
-  else{R.profit.innerHTML=`<span dir="ltr">${pairS(P.profit)} ${gEsc(MN)}</span>`;R.profit.className='num '+((+P.profit||0)>=0?'dcacoin':'dcaloss');
-  R.usd.innerHTML=P.profit_usd!=null?`<span dir="ltr">≈ ${(+P.profit_usd).toFixed(2)}$${(+P.profit_other||0)>0?` + ${pairQ(P.profit_other)} ${gEsc(O)}`:''}</span>`:'—'}
+  const UPT=P.pt==='usd',T=pairTot(P,MN,O),t0=T[0],tu=x=>x[2]==='u'?'USDT':x[1];
+  R.mode.textContent=`📏 ${pairQ((+P.g||0)*100)}% · ${pairQ(P.mv)} ${MN} لكل شراء`;
+  {const h=pairPtRow(b);if(R.ptrow._h!==h){R.ptrow._h=h;R.ptrow.innerHTML=h}}       // 💎 v3.37.2: «الربح يذهب إلى» على البطاقة
+  {const d=R.profit.parentElement.querySelector('.dl'),t=T.length>1?'💎 الربح':`💎 الربح (${tu(t0)})`;if(d&&d.textContent!==t){d.textContent=t;
+    d.title='الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر'+(T.length>1?' · الوجهة الحالية أولاً، وما قبلها يبقى بعملته':'')+(t0[2]==='u'?' — دولار حرّ في محفظتك':'')}}
+  R.profit.innerHTML=`<span dir="ltr">${gEsc(t0[2]==='u'?pairU(t0[0]).replace(' USDT','$'):pairBkS(t0))}</span>`+T.slice(1).map(x=>`<small dir="ltr" style="white-space:normal">${gEsc(pairBkS(x))}</small>`).join('');   /* 📱 p189: يتسع للهاتف */
+  R.profit.title=T.map(pairBkS).join(' · ');R.profit.className='num '+(pairBkV(P.profit,P.profit_other,P.usd_profit,P)>=0?'dcacoin':'dcaloss');
+  {const u=+P.usd_profit||0,m=+P.profit||0,o=+P.profit_other||0,pm=+P.px_main||0,d=R.usd.parentElement.querySelector('.dl');
+    const t=UPT?`🔁 الربح محسوباً بـ${MN}`:'💵 الربح بالدولار الآن';
+    if(d&&d.textContent!==t){d.textContent=t;d.title=UPT?`ربح الدولار محسوباً بسعر ${MN} الآن — للعرض فقط: الربح نفسه دولار حرّ في محفظتك`:`الربح محسوباً بالدولار بسعر ${MN} الآن — للعرض فقط: الربح نفسه بعملته`}
+    R.usd.innerHTML=UPT?(pm>0?`<span dir="ltr">≈ ${pairQ(u/pm+m+o*(+P.ratio||0))} ${gEsc(MN)}</span>`:'—')            // 💵 v3.36.93
+      :(P.profit_usd!=null?`<span dir="ltr">≈ ${(+P.profit_usd+u).toFixed(2)}$${o>0?` + ${pairQ(o)} ${gEsc(O)}`:''}</span>`:'—')}
   R.cp.textContent=cp?pairQ(cp,8):'—';R.cp.title=cp?`${O} واحد = ${pairQ(cp,8)} ${MN}`+((+P.px_other||0)>0&&(+P.px_main||0)>0?` · ${O} ${f4(+P.px_other)}$ · ${MN} ${f4(+P.px_main)}$`:''):'';
   const dist=r=>cp>0&&r>0?` <small dir="ltr">${((r/cp-1)*100>0?'+':'')}${((r/cp-1)*100).toFixed(2)}%</small>`:'';
   const nb=P.next_buy,ns=P.next_sell;
@@ -35482,12 +35529,13 @@ function updPairCard(el,b){
   R.nsell.innerHTML=psz?'⏸ موقوف':(ns?`<span dir="ltr">${pairQ(ns.ratio,7)}</span>${dist(+ns.ratio)}`:'—');
   R.nbuy.title=nb?`يدفع ${pairQ(nb.main)} ${MN} حين تنزل النسبة إلى ${pairQ(nb.ratio,8)}`:'';
   R.nsell.title=ns?`يبيع ${pairQ(ns.qty)} ${O} حين تصعد النسبة إلى ${pairQ(ns.ratio,8)}`:'';
-  {const D=pairDay(P,MN,O);R.today.innerHTML=`<span dir="ltr">${gEsc(D.s)}</span>`;R.today.className='num '+(D.v>0?'dcacoin':(D.v<0?'dcaloss':''));R.today.style.fontSize='12.5px'}
+  {const D=pairDay(P,MN,O);R.today.innerHTML=`<span dir="ltr">${D.L.map(x=>`<span style="white-space:nowrap">${gEsc(pairBkS(x))}</span>`).join(' · ')}</span>`;   // 💎 v3.37.2: كل عملة لا تنقسم · العملات الثلاث تنزل سطراً
+    R.today.className='num '+(D.v>0?'dcacoin':(D.v<0?'dcaloss':''));R.today.style.fontSize='12.5px';R.today.style.whiteSpace='normal';R.today.style.lineHeight='1.45'}
   R.lv.innerHTML=`${P.n_buy||0} شراء · ${P.n_sell||0} بيع${P.sales?` · ${P.sales} بيعة مكتملة`:''}`;
   R.books.innerHTML=`<span dir="ltr">${pairQ(P.main_book)} ${gEsc(MN)} · ${pairQ(P.other_book)} ${gEsc(O)}</span>`+((+P.usd_booked||0)>0?` · <span dir="ltr">${(+P.usd_booked).toFixed(4)} USDT</span>`:'');
   R.wal.innerHTML=(+P.wallet_main||0)>0?`<span dir="ltr">${pairQ(P.wallet_main)} ${gEsc(MN)}</span>`+(P.wallet_pct!=null?` <small dir="ltr">· ${(+P.wallet_pct)>=0?'+':''}${(+P.wallet_pct).toFixed(2)}%</small>`:''):'—';
   {const t=stAge(b);if(R.age.textContent!==t)R.age.textContent=t;R.age.title=stAgeT(b)}
-  {const pd=UPT?P.per_day_usd:P.per_day;R.rates.innerHTML=pd!=null?`<span dir="ltr">${pairS(pd)} / ${pairS(pd*30)} / ${pairS(pd*365)}</span> ${gEsc(UPT?'USDT':MN)}`:'— <small>(بعد نصف يوم)</small>'}
+  {const ag=+P.age_days||0,pd=t0[2]==='m'?P.per_day:t0[2]==='u'?P.per_day_usd:(ag>=0.5?(+t0[0]||0)/ag:null);R.rates.innerHTML=pd!=null?`<span dir="ltr">${pairS(pd)} / ${pairS(pd*30)} / ${pairS(pd*365)}</span> ${gEsc(tu(t0))}`:'— <small>(بعد نصف يوم)</small>'}   // 💎 v3.37.2: بعملة الوجهة
   R.ab.textContent=pbz?'▶️ استئناف الشراء':'⏸ إيقاف الشراء';R.ab.className='dcashield'+(pbz?' on':'');
   R.ab.title=pbz?'يعود للشراء — المستويات التي نزلت إليها النسبة تُشترى مستوى بعد مستوى':'لا شراء تحت النسبة الآن — المستويات تبقى كما هي';
   R.as.textContent=psz?'▶️ استئناف البيع':'⏸ إيقاف البيع';R.as.className='dcalast'+(psz?' on':'');
@@ -35532,7 +35580,7 @@ function pairDetails(b){if(!b)return;
   showModal(`<h2 style="color:var(--blue)">⚙ تفاصيل «شبكة عملتين» — ${O}/${MN}</h2>
     <div class="dnsum" style="margin-bottom:14px">
       <div class="dnstat"><span>الحالة</span><b style="font-size:13px">${P.destructing?'💣 ينسحب':(b.alive?'🟢 نشط':'○ متوقف')}</b></div>
-      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${P.pt==='usd'?gEsc(pairU(P.usd_profit))+(Math.abs(+P.profit||0)>1e-12?' · '+pairS(P.profit)+' '+MN:''):pairTot(P,MN,O).map(x=>pairS(x[0])+' '+x[1]).join(' · ')}</b></div>
+      <div class="dnstat"><span>💎 الربح</span><b class="bidi" style="color:var(--green)" dir="ltr">${gEsc(pairTot(P,pairMN(b),pairON(b)).map(pairBkS).join(' · '))}</b></div>
       <div class="dnstat"><span>اليوم</span><b dir="ltr">${gEsc(pairDay(P,pairMN(b),pairON(b)).s)}</b></div>
     </div>
     <div class="dnsum" style="margin-bottom:14px">
@@ -35547,13 +35595,13 @@ function pairDetails(b){if(!b)return;
       <tr><td style="text-align:right">الخطوة</td><td class="num">${pairQ((+P.g||0)*100)}%</td></tr>
       <tr><td style="text-align:right">كمية كل شراء</td><td class="num">${pairQ(P.mv)} ${MN}</td></tr>
       <tr><td style="text-align:right">مستويات تحت · فوق (من محفظتك)</td><td class="num">${P.dn||0} · ${P.up||0}</td></tr>
-      <tr><td style="text-align:right">الربح يذهب إلى</td><td>${PT[P.pt]||MN}</td></tr>
+      <tr><td style="text-align:right">الربح يذهب إلى</td><td>${PT[P.pt]||MN}${P.pt_wait?` · ⏳ ${gEsc(pairPtNm(P.pt_wait.pt,pairMN(b),pairON(b)))} ينتظر البوت`:''} <small style="color:var(--mut2)">(يتغيّر من أزرار البطاقة — من البيعة القادمة)</small></td></tr>
       <tr><td style="text-align:right">💰 ما يملكه البوت</td><td class="num" dir="ltr">${pairQ(P.main_book)} ${MN} · ${pairQ(P.other_book)} ${O}${(+P.usd_booked||0)>0?' · '+(+P.usd_booked).toFixed(4)+' USDT':''}</td></tr>
 ${P.in_flight?`      <tr><td style="text-align:right">⏳ التبديل الجاري</td><td>${gEsc(pairOpTxt(P,pairMN(b),pairON(b),b.alive))}</td></tr>`:''}
       <tr><td style="text-align:right">💲 السعران الآن</td><td class="num" dir="ltr">${O} ${f4(+P.px_other||0)}$ · ${MN} ${f4(+P.px_main||0)}$</td></tr>
       <tr><td style="text-align:right">👛 قيمته بالرئيسية</td><td class="num" dir="ltr">${pairQ(P.wallet_main)} ${MN}${P.wallet_pct!=null?' ('+((+P.wallet_pct)>=0?'+':'')+(+P.wallet_pct).toFixed(2)+'%)':''}</td></tr>
     </tbody></table>
-    <p style="font-size:11px;color:var(--mut2);margin-top:10px;line-height:1.8">لا يضع البوت أوامر قاعدة على المنصة: يحفظ الشراء والبيع التاليين ويراقب النسبة كل ثانيتين، ثم يبدّل عبر الدولار بأمرين فوريين. لتغيير إعداداته احذفه وانشره من جديد — 🗄️ الأرشيف يعبّئ إعداداته نفسها.</p>
+    <p style="font-size:11px;color:var(--mut2);margin-top:10px;line-height:1.8">لا يضع البوت أوامر قاعدة على المنصة: يحفظ الشراء والبيع التاليين ويراقب النسبة كل ثانيتين، ثم يبدّل عبر الدولار بأمرين فوريين. «الربح يذهب إلى» يتغيّر من أزرار البطاقة والبوت يعمل، والتمديد من هنا؛ ولتغيير غيرهما احذفه وانشره من جديد — 🗄️ الأرشيف يعبّئ إعداداته نفسها.</p>
     <div class="dnsec" style="margin-top:14px">🎛 التحكم</div>
     <div class="gdbtns">
       <button id="gd_auto" class="${b.auto?'on':''}">${b.auto?'🤖 الحارس: يشمله':'🤖 الحارس: مستثنى'}</button>
@@ -39372,9 +39420,12 @@ function flTickCd(){const r=FL.data;if(!r)return;const left=r.to_midnight-(Date.
 function flBot(b){
   const rows=[];
   const P_=b.pair;   // 🔀 p193: شبكة عملتين — ربحها عملة داخل البوت (حسب «الربح يذهب إلى») · الدولار يبقى بمكانه
-  if(P_&&P_.pt!=='usd'){pairDay({today:P_.m,today_other:P_.x,pt:P_.pt},P_.mn,P_.o).s.split(' · ').forEach((x,i)=>rows.push(`<div class="r"><span>${i?'':'🔀 اليوم'}</span><b class="c" dir="ltr">${flE(x)}</b></div>`));
+  const L_=P_?pairBk(P_.m,P_.x,0,P_.pt,P_.mn,P_.o,1):[];     // 💎 v3.37.2: «الربح يذهب إلى» يتغيّر والبوت يعمل
+  if(P_&&L_.length){const U_=b.usd&&(P_.pt==='usd'||Math.abs(+b.u_today||0)>1e-12)?`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`:'';
+    if(P_.pt==='usd'&&U_)rows.push(U_);
+    L_.forEach((x,i)=>rows.push(`<div class="r"><span>${i?'':'🔀 اليوم'}</span><b class="c" dir="ltr">${flE(pairBkS(x))}</b></div>`));
     rows.push(`<div class="r" title="ربح شبكة عملتين يبقى داخل البوت بعملته — لا يذهب إلى «📥 الربح المحرر» ولا إلى المُراكِمات"><span>📍 الربح</span><b>داخل البوت</b></div>`);
-    if(b.usd&&Math.abs(+b.u_today||0)>1e-12)rows.push(`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`)}
+    if(P_.pt!=='usd'&&U_)rows.push(U_)}
   else if(b.usd){rows.push(`<div class="r"><span>💵 اليوم</span><b class="u">+${fl$(b.u_today)}</b></div>`);
     if(b.u_wait>b.u_today+1e-9)rows.push(`<div class="r"><span>⏳ ينتظر التوزيع</span><b class="u">${fl$(b.u_wait)}</b></div>`)}
   else if(b.type!=='dca'&&b.type!=='rec_sell')rows.push(`<div class="r"><span>💵 الدولار</span><b>كله داخل الأوامر</b></div>`);
@@ -39553,13 +39604,18 @@ function flInfo(id){
   else{for(const w of r.wallets)for(const b of w.bots)if(b.id===id){title=`${flIco(b.type)} ${flE(b.name)} · ${flE(b.sym)} · ${flE(w.label)}`;
     const bb=botOf(b.key),R=bb&&bb.rec;botKey=b.key;
     const P_=b.pair;   // 🔀 p193
+    const Lt_=P_?pairBk(P_.tm,P_.tx,0,P_.pt,P_.mn,P_.o,1):[];      // 💎 v3.37.2: العملتان بالقاعدة نفسها · الدولار بجدوله
+    const pairTb=()=>`<table class="pf-tab"><tr><td>🔀 ربح اليوم</td><td class="n"><span dir="ltr">${flE(pairBk(P_.m,P_.x,0,P_.pt,P_.mn,P_.o,1).map(pairBkS).join(' · ')||'0')}</span></td></tr>
+      <tr><td>💎 الربح الكلي بالعملات</td><td class="n"><span dir="ltr">${flE(Lt_.map(pairBkS).join(' · '))}</span></td></tr></table>`;
     if(P_&&P_.pt!=='usd'){const ptl={main:'العملة الرئيسية ('+P_.mn+')',other:'العملة الثانية ('+P_.o+')',half:'نصفان بين العملتين'}[P_.pt]||P_.pt;
       h=`<p style="font-size:12.5px;color:var(--mut);line-height:1.9">📍 ربح «شبكة عملتين» عملةٌ تبقى داخل البوت — لا يذهب إلى «📥 الربح المحرر» ولا إلى المُراكِمات، ويُسجَّل يوماً بيوم بعملته في «🪙 ربح تداول العملات».</p>
       <table class="pf-tab"><tr><td>💎 الربح يذهب إلى</td><td class="n">${flE(ptl)}</td></tr><tr><td>🔀 ربح اليوم</td><td class="n"><span dir="ltr">${flE(pairDay({today:P_.m,today_other:P_.x,pt:P_.pt},P_.mn,P_.o).s)}</span></td></tr>
-      <tr><td>💎 الربح الكلي</td><td class="n"><span dir="ltr">${flE(pairTot({profit:P_.tm,profit_other:P_.tx,pt:P_.pt},P_.mn,P_.o).map(x=>pairS(x[0])+' '+x[1]).join(' · '))}</span></td></tr></table>`}
+      <tr><td>💎 الربح الكلي</td><td class="n"><span dir="ltr">${flE(pairTot({profit:P_.tm,profit_other:P_.tx,pt:P_.pt},P_.mn,P_.o).map(pairBkS).join(' · '))}</span></td></tr></table>`
+        +(b.usd?`<p style="font-size:12px;color:var(--mut);margin:10px 0 4px">💵 ربحه بالدولار — يذهب إلى «📥 الربح المحرر»:</p><table class="pf-tab"><tr><td>💵 ربح اليوم</td><td class="n">${fl$(b.u_today)}</td></tr><tr><td>💵 منذ ${flE(r.since)}</td><td class="n">${fl$(b.u_tot)}</td></tr></table>`:'')}
     else h=(R?flRec(bb,R):'')+`<table class="pf-tab"><tr><td>💵 ربح اليوم</td><td class="n">${fl$(b.u_today)}</td></tr><tr><td>⏳ لم يُقيَّد بعد (يُوزَّع في نهاية اليوم)</td><td class="n">${fl$(b.u_wait)}</td></tr>
     <tr><td>💵 منذ ${flE(r.since)}</td><td class="n">${fl$(b.u_tot)}</td></tr>${b.ri?`<tr><td>💠 داخل الأوامر (${b.ri.on?'إعادة استثمار '+b.ri.pct+'%':'موقوفة'})</td><td class="n">${b.ri.c?flQ(b.ri.held,b.ri.c):fl$(b.ri.held)}</td></tr>`:''}
-    ${b.coin?`<tr><td>🪙 عملة اليوم</td><td class="n">${fmtQ(b.c_today)} ${flE(b.base)}</td></tr>`:''}</table>`}}
+    ${b.coin?`<tr><td>🪙 عملة اليوم</td><td class="n">${fmtQ(b.c_today)} ${flE(b.base)}</td></tr>`:''}</table>`
+      +(P_&&Lt_.length?`<p style="font-size:12px;color:var(--mut);margin:10px 0 4px">🔀 ربحه بالعملات — يبقى داخل البوت بعملته:</p>`+pairTb():'')}}
   if(outs.length)h+=`<h3 style="font-size:13px;margin:12px 0 4px">⬇️ ينزل إلى (المجموع منذ ${flE(r.since)})</h3><table class="pf-tab">${outs.map(row).join('')}</table>`;
   if(ins.length&&!id.startsWith('p:'))h+=`<h3 style="font-size:13px;margin:12px 0 4px">⬆️ يجيه من</h3><table class="pf-tab">${ins.map(row).join('')}</table>`;
   const why=outs.find(l=>l.why);if(why)h+=`<p style="font-size:11.5px;color:var(--amber);margin-top:8px">🪙 ${flE(why.why)}</p>`;
@@ -41504,6 +41560,7 @@ function skAct(el,k){
   if(k==='drawer'){skinUpd(el);openDrawer(el.dataset.dir);return}
   if(k==='hb'){const n=(el._r||{}).hb;skinUpd(el);if(n)n.click();return}
   if(k==='hgri'){skinUpd(el);vaHgRi(el.dataset.dir);return}
+  if(k.startsWith('pt:')){skinUpd(el);pairPtAsk(el.dataset.dir,k.slice(3));return}      // 💎 v3.37.2: «الربح يذهب إلى» من البطاقة
   if(k.startsWith('x:')){const w=k.slice(2);el._skxo=(el._skxe||'')===w?'':w;skinUpd(el);return}
   const n=(el._r||{})[k];skinUpd(el);if(n&&!n.disabled)n.click()}
 document.addEventListener('click',e=>{if(!e.target||!e.target.closest)return;if(e.target.closest('.sk-menu,[data-sk="menu"]'))return;
@@ -41765,10 +41822,10 @@ function skModel(el,b,kd){
     M.sym=O+'/'+MN;M.kind='🔀 شبكة عملتين';M.sub=skText(el,'mode');
     M.st=!b.alive?'متوقف':(P.destructing?'ينسحب':(pbz&&psz?'الشراء والبيع موقوفان':pbz?'الشراء موقوف':psz?'البيع موقوف':'نشط'));
     M.stc=!b.alive?'off':((pbz||psz||P.destructing)?'wait':'');
-    if(P.pt==='usd'){M.big=(+P.usd_profit||0).toFixed(4);M.unit='USDT';M.lbl='💎 الربح بالدولار'}    // 💵 v3.36.93
-    else{const T_=pairTot(P,MN,O);M.big=pairQ(T_[0][0]);M.unit=T_[0][1];   // 💎 p192: الكتابة البيضاء حسب «الربح يذهب إلى» — نصفان ⇒ العملتان
-      if(T_[1]){M.big2=pairQ(T_[1][0]);M.unit2=T_[1][1]}
-      M.lbl=T_[1]?'💎 الربح بالعملتين':T_[0][1]===MN?'💎 الربح بالعملة الرئيسية':'💎 الربح بالعملة الثانية'}
+    {const T_=pairTot(P,MN,O),q=x=>x[2]==='u'?(+x[0]||0).toFixed(4):pairQ(x[0]),un=x=>x[2]==='u'?'USDT':x[1];   // 💎 p192 + v3.37.2: الوجهة أولاً ثم ما بقي بعملته
+      M.big=q(T_[0]);M.unit=un(T_[0]);if(T_[1]){M.big2=q(T_[1]);M.unit2=un(T_[1])}if(T_[2]){M.big3=q(T_[2]);M.unit3=un(T_[2])}
+      M.lbl=T_.length>1?(T_.some(x=>x[2]==='u')?'💎 الربح بعملاته':'💎 الربح بالعملتين'):({m:'💎 الربح بالعملة الرئيسية',o:'💎 الربح بالعملة الثانية',u:'💎 الربح بالدولار'})[T_[0][2]];
+      M.pt=`<div class="ptrow sk">${pairPtRow(b,1)}</div>`}
     {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.s];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
     M.px=+((window.JPX&&JPX[b.symbol])||P.ratio||0);
     const L=P.levels||[];
@@ -41822,7 +41879,7 @@ function skMainCls(M){const m=M.main||{};return 'main'+(m.go?' go':'')+(m.loss?'
 function skC(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
   return skHead(el,M)+`<div class="sk-big"><span class="v num${M.big2!=null?' two':''}">${SKE(M.big)}${M.unit?`<small>${SKE(M.unit)}</small>`:''}${skBig2(M)}</span><span class="sk-pill ${M.pc}">${SKE(M.pl[0])} ${SKN(M.pl[1])}</span></div>
-  <div class="sk-sub"><span>${SKE(M.lbl)}</span><span>السعر <b class="num px ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></span></div>
+  <div class="sk-sub"><span>${SKE(M.lbl)}</span><span>السعر <b class="num px ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></span></div>${M.pt||''}
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
   ${M.chips?`<div class="sk-chips">${M.chips}</div>`:''}
   <div class="sk-m3">${M.m.map(x=>`<div title="${SKE(x[0]+': '+x[1])}"><small>${SKE(x[0])}</small><b>${SKN(x[1]||'—')}</b></div>`).join('')}</div>
@@ -41830,9 +41887,9 @@ function skC(el,M){
   ${M.note?`<div class="sk-note">${M.kd==='va'||M.kd==='hyb'?M.note:SKN(M.note)}</div>`:''}`}
 function skB(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
-  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}${M.big2!=null?' · '+SKE(M.big2)+' '+SKE(M.unit2||''):''}</b></div>
+  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}${M.big2!=null?' · '+SKE(M.big2)+' '+SKE(M.unit2||''):''}${M.big3!=null?' · '+SKE(M.big3)+' '+SKE(M.unit3||''):''}</b></div>
     <div><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dcaloss':(M.pc==='z'?'':'dcacoin')}">${SKN(M.pl[1]||'—')}</b></div>
-    <div><small>السعر</small><b class="num ${M.dn===1?'dcaloss':(M.dn===0?'dcacoin':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></div></div>
+    <div><small>السعر</small><b class="num ${M.dn===1?'dcaloss':(M.dn===0?'dcacoin':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></div></div>${M.pt||''}
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
   ${M.chips?`<div class="sk-chips">${M.chips}</div>`:''}
   <div class="sk-meta">${M.m.map(x=>`<span title="${SKE(x[0]+': '+x[1])}">${SKE(x[0])} <b>${SKN(x[1]||'—')}</b></span>`).join('')}</div>
@@ -41846,7 +41903,7 @@ function skO(el,M){
   ${M.sub?`<div class="ok-sub">${SKN(M.sub)}</div>`:''}
   <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit&&M.big2==null?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}${M.big2!=null?' two':''}">${SKE(M.big)}${M.big2!=null?`<small>${SKE(M.unit)}</small>`+skBig2(M):''}</span></div>
     <div class="r"><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dn':(M.pc==='z'?'':'up')}">${SKN(M.pl[1]||'—')}</b></div>
-    <div class="r"><small>السعر</small><b class="num ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}</b></div></div>
+    <div class="r"><small>السعر</small><b class="num ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}</b></div></div>${M.pt||''}
   <div class="ok-g">${M.m.map(x=>`<div title="${SKE(x[0]+': '+x[1])}"><small>${SKE(x[0])}</small><b>${SKN(x[1]||'—')}</b></div>`).join('')}</div>
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
   ${M.chips?`<div class="sk-chips">${M.chips}</div>`:''}

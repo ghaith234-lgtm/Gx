@@ -13,6 +13,7 @@
 #   ⑥ the dashboard's rules: the four choices only · an old engine ⇒ refused with the button's name · the bot being deleted · the same
 #      choice ⇒ nothing written · a waiting request is replaced by a newer one · a stopped bot ⇒ written, said it applies when it starts ·
 #      demo works the same · not born yet ⇒ written (the birth takes it) · the card data (pt_wait while the engine has not applied it)
+#   ⑦ the map's day parts after a change: the destination first, the coin made before kept (the card's rule · ui_pair_card ⑬)
 #   python3 devtests/pair/t_pt_pair.py [Holy_Dashboard.pyw] [-q]
 import importlib.machinery, importlib.util, json, os, shutil, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -324,6 +325,18 @@ r = m._pair_pt(dict(w.B, cfg=dict(w.b.cfg, bot_type="grid")), w.sp, "usd")
 ok(f"⑥ not a two-coin bot ⇒ refused («{str(r.get('msg'))[:60]}»)", not r.get("ok"), r)
 w.b.cleanup()
 ok(f"⑥ no Telegram for a profit change (the log line is the record · journal {len(JL)})", not any("💎" in t for t in TG), TG[:3])
+
+# ─────────────── ⑦ the map's day parts after a change (the same rule as the card: the destination first, the coin made before kept) ───────────────
+DP = m._pair_day_parts
+for args, want, why in [((0.4, 0.05, "XRP", "SOL", "other"), [(0.05, "SOL"), (0.4, "XRP")], "«other» after «main»: SOL first, the XRP of the morning after it"),
+                        ((0.4, 0.0, "XRP", "SOL", "other"), [(0.0, "SOL"), (0.4, "XRP")], "«other» with no SOL sale yet: SOL shown (0) then XRP"),
+                        ((0.0, 0.0, "XRP", "SOL", "half"), [(0.0, "XRP"), (0.0, "SOL")], "«half»: both coins, even at 0"),
+                        ((0.4, 0.0, "XRP", "SOL", "main"), [(0.4, "XRP")], "«main»: XRP only"),
+                        ((0.4, 0.05, "XRP", "SOL", "main"), [(0.4, "XRP"), (0.05, "SOL")], "«main» after «other»: XRP then the SOL kept"),
+                        ((0.0, 0.0, "XRP", "SOL", "usd"), [], "«usd» with no coin profit: nothing (the dollar has its own line)"),
+                        ((0.4, 0.05, "XRP", "SOL", "usd"), [(0.4, "XRP"), (0.05, "SOL")], "«usd» after the coins: both coins kept beside the dollar")]:
+    got = DP(*args)
+    ok(f"⑦ map day parts — {why}: {got}", got == want, (got, want))
 
 shutil.rmtree(R, ignore_errors=True)
 print(f"✅ t_pt_pair: {sum(RES)}/{len(RES)}" if RES and all(RES) else f"❌ t_pt_pair: {sum(RES)}/{len(RES)}")
