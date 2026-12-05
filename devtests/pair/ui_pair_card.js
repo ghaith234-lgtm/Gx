@@ -11,6 +11,9 @@
 //   ⑫ v3.36.97: 🛡️ the guard page — the coin audit row carries «🔀 شبكة عملتين» (its second coin) and its wait reason
 //   ⑬ v3.37.2: «الربح يذهب إلى» on the card (old card + every skin): ask → request → ⏳ → taken · the profit and the green «اليوم» keep every
 //     coin (the destination first) · three coins on a phone · an older engine asks for the update · 💣 disables the chips · the map node
+//   ⑭ v3.37.3 (the owner 05-12: «خليه يبدل حتى الي بالكرت مثل الي بالواجهة ربح العملات»): the profit rotates between its coins like the
+//     coin tiles on the main page — one coin at a time with «1/3» · the big profit and «اليوم» on the same coin · the compact row keeps its height
+//     (each list check above reads every coin a cell rotates through: __rl / __flat)
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -24,7 +27,11 @@ async function page(br, errs, o) {
   const ctx = await br.newContext({ viewport: o.vp || { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   await ctx.addInitScript(v => { try { localStorage.setItem('dash_stick', 'off'); localStorage.setItem('dash_anim', 'none');
     if (v.skin) localStorage.setItem('dash_skin', v.skin); else localStorage.removeItem('dash_skin');
-    if (v.cmp) localStorage.setItem('dash_cmp', 'on'); else localStorage.removeItem('dash_cmp') } catch (e) {} }, { skin: o.skin || '', cmp: !!o.cmp });
+    if (v.cmp) localStorage.setItem('dash_cmp', 'on'); else localStorage.removeItem('dash_cmp') } catch (e) {}
+    window.__rl = n => { if (!n) return null; const r = n._rh ? n : n.querySelector('.rotc'); if (!r || !r._rh) return null; const d = document.createElement('div');
+      return r._rh.map(h => { d.innerHTML = h; return d.innerText.replace(/\s+/g, ' ').trim() }) };
+    window.__flat = root => { if (!root) return; (root.matches && root.matches('.rotc') ? [root] : []).concat([...root.querySelectorAll('.rotc')])
+      .forEach(r => { if (r._rh && r._rh.length > 1) r.innerHTML = r._rh.join(' · ') }) } }, { skin: o.skin || '', cmp: !!o.cmp });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/*', rt => (/^https?:\/\/127\.0\.0\.1[:/]/.test(rt.request().url()) ? rt.continue() : rt.abort()));
@@ -101,17 +108,39 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   const setPt = async (pt, m, o) => { await sleep(1200);          // (the server re-reads the state when its time changes — a new second)
     const J = JSON.parse(fs.readFileSync(SP, 'utf8')); J.pair.pt = pt; J.daily = { [day]: m }; J.daily_other = { [day]: o };
     fs.writeFileSync(SP, JSON.stringify(J)); await pg.evaluate(() => tick()); await sleep(1800);
-    return pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._cmr ? el._cmr.innerText.replace(/\s+/g, ' ') : '' }) };
+    await pg.waitForFunction(([pt, m, o]) => { const el = document.querySelector('.card.pair[data-dir]'), b = el && botOf(el.dataset.dir), P = (b && b.pair) || {};   // (until the page has it)
+      if (P.pt === pt && Math.abs((+P.today || 0) - m) < 1e-12 && Math.abs((+P.today_other || 0) - o) < 1e-12) return true;
+      if (!window.__tk || Date.now() - window.__tk > 1500) { window.__tk = Date.now(); tick() } return false }, [pt, m, o], { timeout: 20000, polling: 300 }).catch(() => {});
+    await sleep(500);
+    return pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); if (!el || !el._cmr) return ''; __flat(el._cmr);
+      const t = el._cmr.innerText.replace(/\s+/g, ' '); ROT.forEach(rotDraw); return t }) };
   const cH = await setPt('half', 0.2, 0.4), cO = await setPt('other', 0, 0.8);
   ok(`⑥ half and half ⇒ both profits in the row («${(cH.match(/[+−][^ ]+ XRP · [+−][^ ]+ LINK/) || [''])[0]}») · the second coin ⇒ that one only («${(cO.match(/[+−][^ ]+ LINK/) || [''])[0]}»)`,
      /\+0\.2 XRP · \+0\.4 LINK/.test(cH) && /\+0\.8 LINK/.test(cO) && !/XRP ·/.test(cO), { cH, cO });
   await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); el._cmr.click() }); await sleep(900);
-  const full = await pg.evaluate(() => (document.querySelector('.card.pair[data-dir]') || {}).innerText || '');
+  const full = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); __flat(el); const t = el.innerText; ROT.forEach(rotDraw); return t });
   ok('⑥ … and the full card says the same (today +0.8 LINK)', /\+0\.8 LINK/.test(full), full.slice(0, 300));
   await pg.setViewportSize({ width: 390, height: 840 }); await setPt('half', 0.2345, 0.4567);
   const ovc = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); el.classList.remove('cmpo'); const r = el._cmr;
     return { ov: document.documentElement.scrollWidth - innerWidth, rw: r.scrollWidth - r.clientWidth } });
   ok(`⑥ a phone (390): the row with both profits fits (page ${ovc.ov} · row ${ovc.rw})`, ovc.ov <= 1 && ovc.rw <= 1, ovc);
+  // ⑭ the compact row on a phone: one coin at a time with «1/2» (the whole list in its title) · then the other · the row keeps one height
+  await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); el._cmO = 0; cmpAll() }); await sleep(400);   // the card back to its row
+  { const rs = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), r = el._cmr, pf = r.querySelector('.cm-pf b'), sy = r.querySelector('.cm-sym'),
+      ln = r.querySelector('.cm-ln'), one = () => ({ t: pf.innerText.replace(/\s+/g, ' '), h: r.offsetHeight, lnh: ln.offsetHeight, cut: sy.scrollWidth - sy.clientWidth });
+      ROTI = 0; ROT.forEach(rotDraw); const a = one(); ROTI = 1; ROT.forEach(rotDraw); const b = one(); return { a, b, ti: pf.title, l: __rl(pf) } });
+    ok(`⑭ the compact row (390): «${rs.a.t}» then «${rs.b.t}» — one coin at a time (the row is narrow: no «1/2» there) · the whole list in its title · the name whole · one height while it rotates (${rs.a.h} · ${rs.b.h})`,
+       /^\+0\.2345 XRP$/.test(rs.a.t) && /^\+0\.4567 LINK$/.test(rs.b.t) && /\+0\.2345 XRP · \+0\.4567 LINK/.test(rs.ti) && rs.a.h === rs.b.h && rs.a.cut <= 1, rs);
+    if (SHOTS) await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_cmp_half_390.png') }) }
+  // the owner's picture: «+0.0904919 SUI · +0.000007952 XRP» made the row taller than the rest — now as high as the same row with one coin
+  const cmpH = () => pg.evaluate(() => { const r = document.querySelector('.card.pair[data-dir]')._cmr, b = r.querySelector('.cm-pf b'), sy = r.querySelector('.cm-sym'), o = [];
+    for (let i = 0; i < 2; i++) { ROTI = i; ROT.forEach(rotDraw); o.push({ t: b.innerText.trim(), h: r.offsetHeight, cut: sy.scrollWidth - sy.clientWidth + b.scrollWidth - b.clientWidth }) } return o });
+  await setPt('main', 0.000007952, 0); const h1 = await cmpH();
+  await setPt('half', 0.000007952, 0.0904919); const h2 = await cmpH();
+  ok(`⑭ … tiny amounts as in the owner's picture: «${h2.map(x => x.t).join('» ⇄ «')}» — the row as high as with its widest coin alone «${h1[0].t}» (${h2.map(x => x.h).join(' · ')} = ${h1[0].h}) · nothing cut`,
+     /^\+0\.000007952 XRP$/.test(h2[0].t) && /^\+0\.09049 LINK$/.test(h2[1].t) && h2.every(x => x.h === h1[0].h && x.cut <= 1), { h1, h2 });
+  {
+    if (SHOTS) await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_cmp_rot_390.png') }) }
   fs.writeFileSync(SP, S0);
   await ctx.close();
   // ⑧ 🔀 v3.36.92: a swap whose second leg has not completed for 25 minutes (OKX refused it 12 times) — since when and why · the skins' today by the choice
@@ -128,7 +157,8 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ok('⑧ ⚙ its details: a row «⏳ التبديل الجاري» with the same words', /⏳ التبديل الجاري ⚠️ تبديل لم يكتمل منذ 25 دقيقة/.test(dS), dS.slice(0, 400));
   await ctx.close();
   ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
-  const kS = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); return sk ? sk.innerText.replace(/\s+/g, ' ') : '' });
+  const kS = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); if (!sk) return ''; __flat(sk);
+    const t = sk.innerText.replace(/\s+/g, ' '); ROT.forEach(rotDraw); return t });
   ok('⑧ the skin: the chip «⚠️ تبديل لم يكتمل منذ 25 دقيقة» · and «اليوم» by «الربح يذهب إلى» (half ⇒ +0.2 XRP · +0.4 LINK)',
      /⚠️ تبديل لم يكتمل منذ 25 دقيقة/.test(kS) && /\+0\.2 XRP · \+0\.4 LINK/.test(kS), kS.slice(0, 500));
   await ctx.close();
@@ -147,13 +177,13 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
     fs.writeFileSync(SP, JSON.stringify(J)) }
   ({ ctx, pg } = await page(br, errs));
   const tU = await cardText(pg);
-  const pU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? { p: el._r.profit.innerText.replace(/\s+/g, ' '),
+  const pU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); if (el) __flat(el); return el && el._r ? { p: el._r.profit.innerText.replace(/\s+/g, ' '),
     u: el._r.usd.innerText, lb: el._r.profit.parentNode.querySelector('.dl').innerText, ul: el._r.usd.parentNode.querySelector('.dl').innerText,
     td: el._r.today.innerText, rt: el._r.rates.innerText, md: el._r.mode.innerText, ti: el._r.profit.title,
     on: ((el._r.ptrow.querySelector('.ptc.on') || {}).innerText || '') } : {} });
   // v3.37.2: more than one coin ⇒ the label is «💎 الربح» (each number carries its coin — nothing cut on a phone) · «💎 إلى …» left the mode line — the chip «💵 الدولار» is lit instead
-  ok('⑨ the card: «💎 الربح» (each number with its coin) +2.7500$ (the whole «+2.7500 USDT» in its title · its XRP rounding −0.010009 under it) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · the lit chip «💵 الدولار»',
-     /^(💎 )?الربح$/.test(pU.lb.trim()) && /\+2\.7500\$/.test(pU.p) && /−0\.010009 XRP/.test(pU.p) && /^\+2\.7500 USDT · −0\.010009 XRP$/.test(pU.ti) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
+  ok('⑨ the card: «💎 الربح» (each number with its coin) +2.7500$ then its XRP rounding −0.010009 (v3.37.3: rotating — the whole «+2.7500 USDT» in its title) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · the lit chip «💵 الدولار»',
+     /^(💎 )?الربح$/.test(pU.lb.trim()) && /^\+2\.7500\$ · −0\.010009 XRP$/.test(pU.p) && /^\+2\.7500 USDT · −0\.010009 XRP$/.test(pU.ti) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
      && !/💎 إلى/.test(pU.md) && /الدولار/.test(pU.on), pU);
   ok('⑨ today +0.6200 USDT · −0.000009 XRP · the rates per day / month / year in USDT · the last sale «الربح +0.5500 USDT»',
      /\+0\.6200 USDT · −0\.000009 XRP/.test(pU.td) && /USDT/.test(pU.rt) && !/XRP/.test(pU.rt) && /الربح \+0\.5500 USDT · −0\.000009 XRP/.test(tU), { pU, s: tU.slice(-220) });
@@ -163,23 +193,29 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
      dU.slice(0, 900));
   await ctx.close();
   ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
-  const kU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); return sk ? sk.innerText.replace(/\s+/g, ' ') : '' });
+  const kU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); if (!sk) return ''; __flat(sk);
+    const t = sk.innerText.replace(/\s+/g, ' '); ROT.forEach(rotDraw); return t });
   ok('⑨ the skin: «💎 الربح بعملاته» 2.7500 USDT · −0.010009 XRP (v3.37.2: the rounding beside it, as on the card) · today +0.6200 USDT · «🔁 الربح محسوباً بالرئيسية»',
      /الربح بعملاته/.test(kU) && /2\.7500 ?USDT · -0\.010009 ?XRP/.test(kU) && /\+0\.6200 USDT/.test(kU) && /الربح محسوباً بالرئيسية/.test(kU), kU.slice(0, 700));
   if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
     await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_c_usd.png') }) }
   await ctx.close();
   ({ ctx, pg } = await page(br, errs, { cmp: true, vp: { width: 390, height: 840 } }));
-  const cU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); const r = el && el._cmr; return r ? r.innerText.replace(/\s+/g, ' ') : '' });
   const ovU = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  ok(`⑨ the compact row: today +0.6200 USDT · a phone (390) fits (${ovU})`, /\+0\.6200 USDT/.test(cU) && ovU <= 1, { cU, ovU });
+  const cU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); const r = el && el._cmr; if (!r) return ''; __flat(r); const t = r.innerText.replace(/\s+/g, ' '); ROT.forEach(rotDraw); return t });
+  ok(`⑨ the compact row: today +0.6200$ (in dollars like the other rows) · a phone (390) fits (${ovU})`, /\+0\.6200\$/.test(cU) && ovU <= 1, { cU, ovU });
   await ctx.close();
   ({ ctx, pg } = await page(br, errs, { vp: { width: 390, height: 840 } }));
   await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(1200);
   const cutU = await pg.evaluate(() => [...document.querySelectorAll('.card.pair[data-dir] .dcacell b')].filter(b => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
     .map(b => `${(b.parentNode.querySelector('.dl') || {}).innerText || '?'}: ${b.innerText.replace(/\s+/g, ' ')} (${b.scrollWidth} > ${b.clientWidth})`));
-  const pW = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? el._r.profit.innerText.replace(/\s+/g, ' ') : '' });
-  ok(`⑨ a phone (390): every number box of the card shows its whole number — none cut with «…» (the profit ${pW})`, !cutU.length && /\+2\.7500/.test(pW) && /−0\.010009 XRP/.test(pW), cutU);
+  const pW = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? (__rl(el._r.profit) || []).join(' · ') : '' });
+  const rW = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r, o = [];
+    for (let i = 0; i < 2; i++) { ROTI = i; ROT.forEach(rotDraw); const q = R.profit.querySelector('.rq');
+      o.push({ t: R.profit.innerText.trim(), cut: R.profit.scrollWidth - R.profit.clientWidth, c: q ? q.className : '', fs: getComputedStyle(R.profit).fontSize }) } return o });
+  ok(`⑭ a phone (390): each coin of the rotating profit shows whole — «${rW.map(x => `${x.t} (${x.fs})`).join('» ⇄ «')}» (a long one in a smaller font) · each in its own colour (the dollar green, the XRP rounding red)`,
+     /^\+2\.7500\$$/.test(rW[0].t) && /^−0\.010009 XRP$/.test(rW[1].t) && rW.every(x => x.cut <= 1) && /\bup\b/.test(rW[0].c) && /\bdn\b/.test(rW[1].c), rW);
+  ok(`⑨ a phone (390): every number box of the card shows its whole number — none cut with «…» (the profit rotates ${pW})`, !cutU.length && /\+2\.7500\$/.test(pW) && /−0\.010009 XRP/.test(pW), cutU);
   if (SHOTS) { await sleep(1300); await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_card_usd_390.png') }) }
   await ctx.close();
   fs.writeFileSync(SP, S0);
@@ -187,15 +223,16 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   //   نصفان ⇒ both coins in the big number of every skin (it was XRP only) · one coin ⇒ that coin only · ⚙ its details the same
   const BIG = { c: '.sk-big .v', b: '.sk-kpi>div:first-child>b', o: '.ok-pnl .v' };
   const bigOf = sk => pg.evaluate(q => { const el = document.querySelector('.card.pair[data-dir]'), n = el && el.querySelector(q), s = el && el.querySelector('.skin');
-    return { v: n ? n.innerText.replace(/\s+/g, ' ').trim() : '', t: s ? s.innerText.replace(/\s+/g, ' ') : '', fit: n ? n.scrollWidth - n.clientWidth : 99 } }, BIG[sk]);
+    const fit = n ? n.scrollWidth - n.clientWidth : 99, l = __rl(n), v = l ? l.join(' · ') : (n ? n.innerText.replace(/\s+/g, ' ').trim() : '');
+    __flat(s); const t = s ? s.innerText.replace(/\s+/g, ' ') : ''; ROT.forEach(rotDraw); return { v, t, fit, rot: !!l } }, BIG[sk]);
   const setTot = async (pt, m, o) => { await sleep(1200); const J = JSON.parse(S0); J.pair.pt = pt; J.op = null; J.usd_booked = 0; J.total_profit = m; J.profit_other = o;
-    fs.writeFileSync(SP, JSON.stringify(J)) };
+    J.daily = { [day]: 0 }; J.daily_other = {}; fs.writeFileSync(SP, JSON.stringify(J)) };      // (today 0: the big profit alone decides the coins)
   await setTot('half', 0.287018, 0.215929);
   for (const [sk, nm] of [['c', 'ج'], ['b', 'ب'], ['o', 'OKX']]) {
     ({ ctx, pg } = await page(br, errs, { skin: sk }));
     const k = await bigOf(sk);
-    ok(`⑩ skin ${nm} · نصفان: the big profit holds both coins «${k.v}» · «💎 الربح بالعملتين»`,
-       (sk === 'o' ? /^0\.287018 ?XRP 0\.215929 ?LINK$/ : /^0\.287018 ?XRP · 0\.215929 ?LINK$/).test(k.v) && /💎 الربح بالعملتين/.test(k.t) && !/الربح بالعملة الرئيسية/.test(k.t), k);
+    ok(`⑩ skin ${nm} · نصفان: the big profit rotates between both coins «${k.v}» · «💎 الربح بالعملتين»`,
+       k.rot && /^0\.287018 ?XRP · 0\.215929 ?LINK$/.test(k.v) && /💎 الربح بالعملتين/.test(k.t) && !/الربح بالعملة الرئيسية/.test(k.t), k);
     if (sk === 'c') {
       await pg.evaluate(() => pairDetails(botOf(document.querySelector('.card.pair[data-dir]').dataset.dir))); await sleep(700);
       const dT = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
@@ -209,7 +246,7 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   await ctx.close();
   ({ ctx, pg } = await page(br, errs, { skin: 'o', vp: { width: 390, height: 840 } }));
   { const k = await bigOf('o'), ovO = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    ok(`⑩ a phone (390), skin OKX: both coins fit — one coin per line (big ${k.fit} · page ${ovO})`, /0\.215929 ?LINK/.test(k.v) && k.fit <= 1 && ovO <= 1, { k, ovO });
+    ok(`⑩ a phone (390), skin OKX: both coins fit — one coin at a time (big ${k.fit} · page ${ovO})`, /0\.215929 ?LINK/.test(k.v) && k.fit <= 1 && ovO <= 1, { k, ovO });
     if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
       await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_o_half_390.png') }) } }
   await ctx.close();
@@ -317,17 +354,17 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   await plantMix('other');
   ({ ctx, pg } = await page(br, errs));
   { const c = await chips('.card.pair[data-dir] [data-k="ptrow"]');
-    const r = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r; return { p: R.profit.innerText.replace(/\s+/g, ' '),
-      lb: R.profit.parentNode.querySelector('.dl').innerText, td: R.today.innerText, tc: R.today.className, rt: R.rates.innerText } });
-    ok('⑬ taken ⇒ LINK lit, no ⏳ · the profit «+0.05 LINK» first, «+1.2 XRP» (made before) under it · the label «💎 الربح» (each number with its coin)',
-       c[1].on && !c.some(x => x.wt) && /^\+0\.05 LINK \+1\.2 XRP$/.test(r.p) && /^(💎 )?الربح$/.test(r.lb.trim()), { c, r });
+    const r = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r; return { p: (__rl(R.profit) || []).join(' · '),
+      lb: R.profit.parentNode.querySelector('.dl').innerText, td: (__rl(R.today) || []).join(' · '), tc: R.today.className, rt: R.rates.innerText } });
+    ok('⑬ taken ⇒ LINK lit, no ⏳ · the profit «+0.05 LINK» first, then «+1.2 XRP» (made before) · the label «💎 الربح» (each number with its coin)',
+       c[1].on && !c.some(x => x.wt) && /^\+0\.05 LINK · \+1\.2 XRP$/.test(r.p) && /^(💎 )?الربح$/.test(r.lb.trim()), { c, r });
     ok('⑬ the green «اليوم» follows: «+0.05 LINK · +0.4 XRP» (green) · the rates in LINK', /^\+0\.05 LINK · \+0\.4 XRP$/.test(r.td) && /dcacoin/.test(r.tc) && /LINK/.test(r.rt) && !/XRP/.test(r.rt), r) }
   await ctx.close();
   for (const [sk, nm] of [['c', 'ج'], ['b', 'ب'], ['o', 'OKX']]) {
     ({ ctx, pg } = await page(br, errs, { skin: sk }));
     const c = await chips('.card.pair[data-dir] .ptrow.sk'), k = await bigOf(sk);
     ok(`⑬ skin ${nm}: the four chips (LINK lit) · the big profit «${k.v}» LINK first then XRP · today «+0.05 LINK · +0.4 XRP»`,
-       c.length === 4 && c[1].on && c[1].k === 'pt:other' && (sk === 'o' ? /^0\.05 ?LINK 1\.2 ?XRP$/ : /^0\.05 ?LINK · 1\.2 ?XRP$/).test(k.v) && /\+0\.05 LINK · \+0\.4 XRP/.test(k.t)
+       c.length === 4 && c[1].on && c[1].k === 'pt:other' && k.rot && /^0\.05 ?LINK · 1\.2 ?XRP$/.test(k.v) && /\+0\.05 LINK · \+0\.4 XRP/.test(k.t)
        && /💎 الربح بالعملتين/.test(k.t), { c, k });
     if (sk === 'o') {
       await pg.click('.card.pair[data-dir] .ptrow.sk [data-sk="pt:usd"]'); await sleep(700);
@@ -345,12 +382,20 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   for (const vp of [null, { width: 390, height: 840 }]) {
     ({ ctx, pg } = await page(br, errs, vp ? { vp } : {}));
     const r = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), R = el._r, pr = R.ptrow;
-      return { p: R.profit.innerText.replace(/\s+/g, ' '), td: R.today.innerText, ov: document.documentElement.scrollWidth - window.innerWidth,
+      return { p: (__rl(R.profit) || []).join(' · '), td: (__rl(R.today) || []).join(' · '), ov: document.documentElement.scrollWidth - window.innerWidth,
         fit: pr.scrollWidth - pr.clientWidth, cut: [...el.querySelectorAll('.dcacell b')].filter(b => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
           .map(b => `${(b.parentNode.querySelector('.dl') || {}).innerText || '?'}: ${b.scrollWidth} > ${b.clientWidth} · ${getComputedStyle(b).whiteSpace} · ${getComputedStyle(b).overflow}`) } });
     const w = vp ? vp.width : 1280;
     ok(`⑬ three coins (${w}): the profit «+0.3000$» then «+1.2 XRP» and «+0.05 LINK» · today «+0.1000 USDT · +0.4 XRP · +0.05 LINK» · nothing cut, no sideways scroll`,
-       /^\+0\.3000\$ \+1\.2 XRP \+0\.05 LINK$/.test(r.p) && /^\+0\.1000 USDT · \+0\.4 XRP · \+0\.05 LINK$/.test(r.td) && r.ov <= 1 && r.fit <= 1 && !r.cut.length, r);
+       /^\+0\.3000\$ · \+1\.2 XRP · \+0\.05 LINK$/.test(r.p) && /^\+0\.1000 USDT · \+0\.4 XRP · \+0\.05 LINK$/.test(r.td) && r.ov <= 1 && r.fit <= 1 && !r.cut.length, r);
+    // ⑭ the card rotates: the big profit and the green «اليوم» on the same coin, «1/3 · 2/3 · 3/3», the box keeps its height · then back to the first
+    const rr = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r, o = [];
+      for (let i = 0; i < 4; i++) { ROTI = i; ROT.forEach(rotDraw); o.push({ p: R.profit.innerText.replace(/\s+/g, ' '), t: R.today.innerText.replace(/\s+/g, ' '),
+        h: R.profit.offsetHeight + R.today.offsetHeight, c: R.profit.scrollWidth - R.profit.clientWidth + R.today.scrollWidth - R.today.clientWidth }) }
+      return o });
+    ok(`⑭ the card (${w}) rotates like the main page: ${rr.slice(0, 3).map(x => `«${x.p}» + «${x.t}»`).join(' → ')} → back to the first · same coin in both («1/3» on «اليوم») · one height · nothing cut`,
+       /^\+0\.3000\$$/.test(rr[0].p) && /^\+0\.1000 USDT ?1\/3$/.test(rr[0].t) && /^\+1\.2 XRP$/.test(rr[1].p) && /^\+0\.4 XRP ?2\/3$/.test(rr[1].t)
+       && /^\+0\.05 LINK$/.test(rr[2].p) && /^\+0\.05 LINK ?3\/3$/.test(rr[2].t) && rr[3].p === rr[0].p && rr.every(x => x.h === rr[0].h && x.c <= 2), rr);
     if (SHOTS && vp) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(1500);
       await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_pt_three_390.png') }) }
     await ctx.close() }
