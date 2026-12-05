@@ -21,6 +21,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function open(br, errs, o) {
   const ctx = await br.newContext(o.ctx || { viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(ls => { try { localStorage.setItem('dash_stick', 'off'); for (const k in ls) ls[k] == null ? localStorage.removeItem(k) : localStorage.setItem(k, ls[k]) } catch (e) {} }, o.ls || {});
+  // a slow (loaded) machine: wait for a card's motion to really end (≤ 3 s more) instead of a fixed time · wait for a motion to exist before dropping it
+  await ctx.addInitScript(() => {
+    const W = ms => new Promise(r => setTimeout(r, ms));
+    window.__settle = async (el, min) => { await W(min == null ? 600 : min); for (let k = 0; k < 30 && (el.classList.contains('cmpa') || el.getAnimations().length); k++) await W(100) };
+    window.__anim = async el => { for (let k = 0; k < 50 && !el.getAnimations().length; k++) await W(20); await W(40) };
+  });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/*', rt => (/^https?:\/\/127\.0\.0\.1[:/]/.test(rt.request().url()) ? rt.continue() : rt.abort()));
@@ -173,10 +179,10 @@ const STATE = () => {
     return { midOpen, a, b } }, op.dir);
   ok(`④ fast taps: open·close·open ⇒ ends open and still (${Math.round(qk.a.h)} px · no animation left · clipped while moving) · close·open·… ⇒ each tap turns it the other way (${Math.round(qk.b.h)} px)`,
      qk.midOpen && qk.a.o && !qk.a.anim && !qk.a.cmpa && Math.abs(qk.a.h - op.h1) < 2 && qk.b.o && !qk.b.anim && Math.abs(qk.b.h - op.h1) < 2, qk);
-  await pg.evaluate(async d => { const el = CARDS.get(d); el._cmr.click(); await new Promise(r => setTimeout(r, 600)) }, op.dir);
-  const ac = await pg.evaluate(async () => { const el = [...ACARDS.values()][0], h0 = el.getBoundingClientRect().height; el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+  await pg.evaluate(async d => { const el = CARDS.get(d); el._cmr.click(); await __settle(el) }, op.dir);
+  const ac = await pg.evaluate(async () => { const el = [...ACARDS.values()][0], h0 = el.getBoundingClientRect().height; el._cmr.click(); await __settle(el);
     const h1 = el.getBoundingClientRect().height, btn = [...el.querySelectorAll('button[data-k]')].filter(b => getComputedStyle(b).display !== 'none' && b.getClientRects().length).length;
-    el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+    el._cmr.click(); await __settle(el);
     for (let k = 0; k < 30 && Math.abs(el.getBoundingClientRect().height - h0) >= 1.5; k++) await new Promise(r => setTimeout(r, 100));   // (a slow machine: wait for the motion to end, ≤ 3 s)
     return { h0, h1, h2: el.getBoundingClientRect().height, btn } });
   ok(`④ the 🏦 card opens the same way (${Math.round(ac.h0)} → ${Math.round(ac.h1)} px · its buttons back: ${ac.btn}) and closes`, ac.h1 > ac.h0 * 3 && ac.btn >= 3 && Math.abs(ac.h2 - ac.h0) < 1.5, ac);
@@ -220,12 +226,12 @@ const STATE = () => {
       setSkin(sk); await new Promise(r => setTimeout(r, 900));
       const els = [...document.querySelectorAll('#grid .card[data-dir],#grid .card[data-acc]')].filter(e => e.style.display !== 'none');
       const short = els.every(el => el.classList.contains('cmp') && el.firstElementChild === el._cmr && [...el.children].every(k => k === el._cmr || getComputedStyle(k).display === 'none'));
-      const el = els[0]; el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+      const el = els[0]; el._cmr.click(); await __settle(el);
       const xb = [...el.querySelectorAll('.exb')].filter(x => x.getClientRects().length && x.getBoundingClientRect().width > 0).map(x => ({ t: x.textContent.trim(), h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width) }));
       const sl = el.querySelector(':scope>.skin');
       const vis = sl ? getComputedStyle(sl).display !== 'none' && sl.getBoundingClientRect().height > 100 : null;
       const full = [...el.children].filter(k => getComputedStyle(k).display !== 'none' && k.getClientRects().length).length, h = el.getBoundingClientRect().height;
-      el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+      el._cmr.click(); await __settle(el);
       return { short, n: els.length, vis, full, h, back: el.getBoundingClientRect().height, sk: uiSkin(), first: el.firstElementChild === el._cmr, xb };
     }, sk);
     ok(`⑤ look «${nm}»: every card stays one row (${r.n}) · opened, the look draws the whole card (${sk === 'old' ? r.full + ' parts' : 'its layer shown'} · ${Math.round(r.h)} px) · closed again (${Math.round(r.back)} px)`,
@@ -238,9 +244,9 @@ const STATE = () => {
     const el = [...document.querySelectorAll('#grid .card[data-dir]')][0], n = document.createElement('div');
     n.className = 'skin-future'; n.style.cssText = 'height:200px;background:red'; n.textContent = 'شكل جديد'; el.appendChild(n);
     const hid = getComputedStyle(n).display === 'none';
-    el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+    el._cmr.click(); await __settle(el);
     const shown = getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().height === 200;
-    el._cmr.click(); await new Promise(r => setTimeout(r, 600));
+    el._cmr.click(); await __settle(el);
     const hid2 = getComputedStyle(n).display === 'none'; n.remove();
     return { hid, shown, hid2 };
   });
@@ -252,16 +258,16 @@ const STATE = () => {
     localStorage.setItem('dash_clock', 'on'); CLK.open.clear(); cardLockAll(); await W(300);
     const el = [...document.querySelectorAll('#grid .card[data-dir]')][4], k = cardKey(el), row = el._cmr;
     const r0 = { locked: cardLocked(el), cls: el.classList.contains('lk'), op: getComputedStyle(row).opacity, mark: getComputedStyle(row.querySelector('.cm-sym'), '::after').content };
-    row.click(); await W(600);
+    row.click(); await __settle(el);
     const r1 = { o: el.classList.contains('cmpo'), locked: cardLocked(el), timer: CLK.open.has(k), btn: el._lk ? el._lk.textContent : '' };
     let hit = 0; const t = document.createElement('button'); t.type = 'button'; t.textContent = 'x'; t.onclick = () => { hit++ }; el.appendChild(t);
     t.click(); t.remove();
     const r2 = { hit, locked: cardLocked(el), timer: CLK.open.has(k) };
-    row.click(); await W(600);
+    row.click(); await __settle(el);
     const r3 = { o: el.classList.contains('cmpo'), locked: cardLocked(el), timer: CLK.open.has(k) };
-    cardLockFlip(el); const until = CLK.open.get(k); await W(50); row.click(); await W(600);
-    const r4 = { o: el.classList.contains('cmpo'), open: !cardLocked(el), same: CLK.open.get(k) === until }; row.click(); await W(600);
-    const acc = [...ACARDS.values()][0]; acc._cmr.click(); await W(600); const r5 = { o: acc.classList.contains('cmpo'), locked: cardLocked(acc) }; acc._cmr.click(); await W(600);
+    cardLockFlip(el); const until = CLK.open.get(k); await W(50); row.click(); await __settle(el);
+    const r4 = { o: el.classList.contains('cmpo'), open: !cardLocked(el), same: CLK.open.get(k) === until }; row.click(); await __settle(el);
+    const acc = [...ACARDS.values()][0]; acc._cmr.click(); await __settle(acc); const r5 = { o: acc.classList.contains('cmpo'), locked: cardLocked(acc) }; acc._cmr.click(); await __settle(acc);
     localStorage.removeItem('dash_clock'); CLK.open.clear(); cardLockAll();
     return { r0, r1, r2, r3, r4, r5 };
   });
@@ -275,12 +281,12 @@ const STATE = () => {
   const en = await pg.evaluate(async () => {
     const W = ms => new Promise(r => setTimeout(r, ms));
     const el = [...document.querySelectorAll('#grid .card[data-dir]')][5], st = () => ({ o: el.classList.contains('cmpo'), a: el.classList.contains('cmpa'), c: el._cmC || 0, n: el.getAnimations().length });
-    const open = async () => { if (!el.classList.contains('cmpo')) { el._cmr.click(); await W(700) } };
-    await open(); el._cmr.click(); await W(60); el.getAnimations().forEach(x => x.cancel()); await W(150); const cancel = st();
-    await open(); el._cmr.click(); await W(60); { const p = el.parentNode, nx = el.nextSibling; p.appendChild(el); p.insertBefore(el, nx) } await W(900); const moved = st();
-    await open(); el._cmr.click(); el._cmA.onfinish = null; el._cmA.oncancel = null; await W(900); const silent = st();
-    el._cmr.click(); await W(60); el.getAnimations().forEach(x => x.cancel()); await W(150); const openCancel = st();
-    el._cmr.click(); await W(700);
+    const open = async () => { if (!el.classList.contains('cmpo')) { el._cmr.click(); await __settle(el) } };
+    await open(); el._cmr.click(); await __anim(el); el.getAnimations().forEach(x => x.cancel()); await __settle(el, 150); const cancel = st();
+    await open(); el._cmr.click(); await __anim(el); { const p = el.parentNode, nx = el.nextSibling; p.appendChild(el); p.insertBefore(el, nx) } await __settle(el, 900); const moved = st();
+    await open(); el._cmr.click(); el._cmA.onfinish = null; el._cmA.oncancel = null; await __settle(el, 900); const silent = st();
+    el._cmr.click(); await __anim(el); el.getAnimations().forEach(x => x.cancel()); await __settle(el, 150); const openCancel = st();
+    el._cmr.click(); await __settle(el);
     return { cancel, moved, silent, openCancel, end: st() };
   });
   const shut = x => !x.o && !x.a && !x.c && !x.n;
