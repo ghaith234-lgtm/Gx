@@ -27589,15 +27589,26 @@ def _pk_future(b, st, cp, drop=PARK_DROP):
         if bt == "grid_range" and float(cfg.get("upper_price") or 0) > 0:
             hi = min(hi, float(cfg.get("upper_price") or 0))
         if hi > cp and per0 > 0 and not st.get("pause_sell"):  # 🪙 p163: الشبكة تبيع من عملاتك الحرة بالصعود ⇒ عملات البيعات خلال 15% صعود
-            n_up = int(math.floor(math.log(hi / cp) / math.log(1 + g) + 1e-9))
-            lss = 0.0
-            for i in (st.get("limit_sells") or {}).values():
+            # 🅿️ v3.37.1: الشبكة تبيع من عملاتك الحرة **فوق أعلى بيع عندها** فقط (حي · ذاكرة · مخزن · 🪜 خانة بيع) — ما تحته يبيع عملته
+            #    هو (مطالبات تُحسب وحدها) والفجوة بين السعر وأدنى بيع لا يُولَّد فيها بيع ⇒ كانت تُحسب مرتين: بعد هبوط نفد فيه الدولار
+            #    والسعر بعيد تحت كانت «الحاجة» أكبر من عملته ⇒ تُسحب عملتك من Earn بلا داعٍ وتبقى في التداول
+            top = 0.0
+            for dn in ("limit_sells", "virtual_sells", "accum_sells"):
+                for i in (st.get(dn) or {}).values():
+                    try:
+                        top = max(top, float((i or {}).get("target_price") or 0))
+                    except Exception:
+                        continue
+            for s_ in (st.get("slots") or {}).values() if bt == "grid_step" else ():
                 try:
-                    lss += float(i.get("locked_qty") or 0)
+                    if s_.get("side") == "sell":
+                        top = max(top, float(s_.get("sp") or 0))
                 except Exception:
                     continue
+            lo_up = max(cp, top)
+            n_up = int(math.floor(math.log(hi / lo_up) / math.log(1 + g) + 1e-9)) if hi > lo_up else 0
             if n_up > 0:
-                out[base] = max(0.0, per0 / cp * n_up - lss)
+                out[base] = per0 / cp * n_up
         if st.get("pause_buy"):
             return {k: v for k, v in out.items() if v > 0}
         lo = max(float(cfg.get("min_price") or 0), float(cfg.get("lower_price") or 0) if bt == "grid_range" else 0.0, float(st.get("buy_floor") or 0), lo_cp)
@@ -27660,14 +27671,55 @@ def _pk_future(b, st, cp, drop=PARK_DROP):
     return {k: v for k, v in out.items() if v > 0}
 
 
+def _pk_unit(b, st, cp):
+    """🅿️ v3.37.1: أمر واحد بكل عملة يتداولها البوت ⇒ احتياط يبقى في التداول عند الركن ولا يُسحب لأجله أبداً — بدونه: حين لا تبقى
+    للبوت حاجة حركة يُركن كل الحر ⇒ بيع العملات المشتراة يقصر بفرق عمولة الشراء (يُرفض مرة) · وحد الركن = حد السحب = ما يمسكه ⇒ يُركن ثم
+    يُسحب بعد دقائق لأي فرق صغير"""
+    cfg = b.get("cfg") or {}
+    bt = str(cfg.get("bot_type") or "grid")
+    base, quote = (str(b.get("symbol") or "").upper().split("-") + ["USDT"])[:2]
+    if not isinstance(st, dict) or st.get("destruct_done") or st.get("self_destruct"):
+        return {}
+    try:
+        if bt == "grid_pair":
+            mv = float(cfg.get("main_value") or 0)
+            r = float(st.get("ratio") or 0) or float(cfg.get("forced_base_ratio") or 0)
+            return {k: v for k, v in ((quote, mv), (base, mv / r if r > 0 else 0.0)) if v > 0}
+        if not (cp > 0):
+            return {}
+        if bt in ("grid", "grid_plus", "grid_range", "grid_step"):
+            u = float(cfg.get("usd_value") or 0)
+        elif bt in ("dca", "dca_buy"):
+            if cfg.get("dca_plus"):
+                _pr, _pw = _plus_rows_ok(cfg.get("plus_rows"))
+                q = float(((_pr or [{}])[0] or {}).get("q") or 0) or float(cfg.get("base_order_qty") or 0)
+            else:
+                q = float(cfg.get("base_order_qty") or 0)
+            u = q * cp
+        elif bt in ("rec_buy", "rec_sell"):
+            a = float(cfg.get("amount") or 0)
+            u = a if (bt == "rec_buy" or cfg.get("amt_usd")) else a * cp
+        elif bt == "rec_va":
+            u = max(float(cfg.get("max_order") or 0), float(st.get("max_order") or 0)) or 2 * float(cfg.get("step_usd") or 0)
+        else:
+            return {}
+    except Exception:
+        return {}
+    return {base: u / cp, quote: u} if u > 0 and math.isfinite(u) else {}
+
+
 def _pk_needs(wid, eid=None):
     """🅿️ حاجة البوتات في هذه المحفظة لكل عملة = ما تمسكه حراً (مطالباتها) + مشترياتها/مبيعاتها خلال تحرك 15% ضدها ·
-    + المُراكِمات (عملتها وقيد شرائها) + دولار البوتات الموقوفة مؤقتاً ⇒ ({عملة: كمية}, {عملة: [بوتات]})"""
-    need, who, per = {}, {}, {}
+    + المُراكِمات (عملتها وقيد شرائها) + دولار البوتات الموقوفة مؤقتاً ⇒ ({عملة: كمية}, {عملة: [بوتات]})
+    🅿️ v3.37.1: «ما تمسكه» (رقم دقيق: مطالبات البوتات · المُراكِمات · الوقف المؤقت) يُحفظ وحده في _PK_HOLD — نسبة الإبقاء (+20%)
+    على حاجة الحركة فقط (كانت على الكل ⇒ كل شراء بالهبوط يكبّر الإبقاء ⇒ تُسحب عملتك من Earn وتبقى في التداول)"""
+    need, who, per, hold, unit = {}, {}, {}, {}, {}
 
-    def add(c, q, nm, lb=None):
+    def add(c, q, nm, lb=None, fix=False):
         if q > 0:
             need[c] = need.get(c, 0.0) + q
+            if fix:
+                hold[c] = hold.get(c, 0.0) + q
             who.setdefault(c, [])
             if nm not in who[c]:
                 who[c].append(nm)
@@ -27682,9 +27734,11 @@ def _pk_needs(wid, eid=None):
         cp = float(PX.get(b.get("symbol")) or st.get("current_price") or 0)
         nm = os.path.basename(str(b["dir"]).rstrip("/\\")) or b.get("symbol")
         _lb = f"{(_BOT_KINDS.get(str(cfg.get('bot_type') or 'grid')) or {}).get('ico', '🤖')} {b.get('symbol')}"
-        for src in ((_safe(_gd_free_claims, b, st, default={}) or {}), (_safe(_pk_future, b, st, cp, default={}) or {})):
+        for fx_, src in ((True, _safe(_gd_free_claims, b, st, default={}) or {}), (False, _safe(_pk_future, b, st, cp, default={}) or {})):
             for c, q in src.items():
-                add(c, float(q or 0), nm, _lb)
+                add(c, float(q or 0), nm, _lb, fx_)
+        for c, q in (_safe(_pk_unit, b, st, cp, default={}) or {}).items():
+            unit[c] = max(unit.get(c, 0.0), float(q or 0))
     try:
         ast = acc_state() or {}
         for a in acc_cfgs() or []:
@@ -27693,20 +27747,31 @@ def _pk_needs(wid, eid=None):
             e = ast.get(a.get("id")) or {}
             bs, qs = (str(a.get("symbol") or "").split("-") + ["USDT"])[:2]
             nm = "🪙 " + str(a.get("name") or a.get("symbol") or "")
-            add(bs.upper(), float(e.get("coin") or 0), nm)
-            add(qs.upper(), float(e.get("pending") or 0) + float(e.get("pool") or 0), nm)
+            add(bs.upper(), float(e.get("coin") or 0), nm, None, True)
+            add(qs.upper(), float(e.get("pending") or 0) + float(e.get("pool") or 0), nm, None, True)
     except Exception:
         pass
     try:
         for q in sorted(set(need) | {"USDT", "USDC"}):
-            add(q, float(_cw_held(wid, q) or 0), "⏳ وقف شراء مؤقت")
+            add(q, float(_cw_held(wid, q) or 0), "⏳ وقف شراء مؤقت", None, True)
     except Exception:
         pass
     _PK_PER[(wid, eid)] = per
+    _PK_HOLD[(wid, eid)] = hold
+    _PK_UNIT[(wid, eid)] = unit
     return need, who
 
 
 _PK_PER = {}                   # 🏦 v3.36.85: (محفظة، منصة) ⇒ {عملة: {بوت: كمية}} — آخر حساب للحاجة (للعرض فقط)
+_PK_HOLD = {}                  # 🅿️ v3.37.1: (محفظة، منصة) ⇒ {عملة: ما تمسكه البوتات} — جزء الحاجة الدقيق (بلا نسبة إبقاء فوقه)
+_PK_UNIT = {}                  # 🅿️ v3.37.1: (محفظة، منصة) ⇒ {عملة: أكبر أمر واحد لبوت يتداولها} — احتياط يبقى عند الركن (لا سحب لأجله)
+
+
+def _pk_band(nd, hd, pct, u=0.0):
+    """🅿️ v3.37.1: حد الإبقاء = ما تمسكه البوتات كله + حاجة الحركة × (1 + النسبة) — أو أمر واحد احتياطاً إن كان أكبر (u: حد الإبقاء
+    وحد الركن فقط · حد السحب بلا احتياط ⇒ لا سحب لأجله)"""
+    hd = min(max(0.0, float(hd or 0)), max(0.0, float(nd or 0)))
+    return hd + max((float(nd or 0) - hd) * (1 + pct), max(0.0, float(u or 0)))
 
 
 _PK_OUT = []
@@ -27793,6 +27858,41 @@ def _park_cover(wid, q, gap):
         return False
 
 
+_PK_SHORT = ("ما يكفي", "لا يكفي", "Insufficient", "insufficient", "[تهدئة تجميع شراء]", "🪫 [استئناف البيع]", "[رصيد] المتاح من")
+
+
+def _pk_short_coin(b, m):
+    """🅿️ v3.37.1: سطر نقص رصيد في سجل بوت ⇒ العملة التي نقصت فعلاً (None = ليس سطر نقص) — لكل نوع:
+    الشراء يصرف عملة التسعير والبيع يصرف العملة · 🔀 العملتين يكتب اسمها · DCA البيعي والدوري البيعي يبيعان العملة
+    (كان: الدولار دائماً إلا إذا ذُكرت العملة وحدها ⇒ نقص عملة بيع ⇒ يُسحب الدولار · وأسطر 🔀 العربية لا تُقرأ أبداً)"""
+    m = str(m or "")
+    if not any(x in m for x in _PK_SHORT):
+        return None
+    cfg = (b or {}).get("cfg") or {}
+    bt = str(cfg.get("bot_type") or "grid")
+    if bt == "grid_pair":
+        oth, mn = _pair_parts(b)
+        g = re.search(r"\[رصيد\] المتاح من ([A-Z0-9]+)", m) or (re.search(r"\[رفض أمر\] بيع ([A-Z0-9]+)", m) if "لا يكفي" in m else None)
+        c = g.group(1).upper() if g else ""
+        return c if c in (oth, mn) else None
+    base, quote = (str((b or {}).get("symbol") or "").upper().split("-") + ["USDT"])[:2]
+    if "الدولار الحر" in m or "دولارك الحر" in m or "[تهدئة تجميع شراء]" in m or "رصيد الدولار" in m or "ما يكفي دولار" in m:
+        return quote
+    if "🪫" in m or "ما يكفي عملة" in m or "عملتك الحرة" in m:
+        return base
+
+    def has(c):
+        return bool(c) and re.search(r"(?<![A-Z0-9])" + re.escape(c) + r"(?![A-Z0-9])", m.upper()) is not None
+    hb, hq = has(base), has(quote)
+    if hb != hq:
+        return base if hb else quote
+    if "[رفض أمر بيع]" in m or "رفض البيع" in m or "البيع الدوري" in m:
+        return base
+    if "[رفض أمر شراء]" in m or "رفض الشراء" in m or "الشراء الدوري" in m:
+        return quote
+    return base if bt in ("dca", "rec_sell") else quote
+
+
 def _pk_scan_short(wid, now, eid=None):
     """سطر «ما يكفي» جديد في سجل بوت على هذه المحفظة ⇒ العملة التي نقصت (الدولار · أو عملته لو ذكرها البيع)"""
     out = {}
@@ -27811,7 +27911,6 @@ def _pk_scan_short(wid, now, eid=None):
         k = str(cfg.get("api_key") or "").strip()
         if not _pk_bot_on(wid, eid, b):
             continue
-        base, quote = (str(b.get("symbol") or "").split("-") + ["USDT"])[:2]
         for e in (_safe(load_json, paths_of(b)[1], default=[]) or [])[:25]:
             if not isinstance(e, dict):
                 continue
@@ -27821,9 +27920,8 @@ def _pk_scan_short(wid, now, eid=None):
                 continue
             if t <= last or now - t > 3600:
                 continue
-            m = str(e.get("msg") or "")
-            if any(x in m for x in _CW_FEED):
-                c = base if ("Insufficient" in m and base in m and quote not in m) else quote
+            c = _pk_short_coin(b, e.get("msg"))
+            if c:
                 out[c] = max(out.get(c, 0.0), 0.0)
                 newest = max(newest, t)
     with _PK_LOCK:
@@ -28122,6 +28220,8 @@ def _pk_wallet(wid, w, cf, now):
     for c, g in _pk_scan_short(wid, now, w.get("ex")).items():
         urg[c] = max(urg.get(c, 0.0), g)
     need, who = _pk_needs(wid, w.get("ex"))
+    hold = _PK_HOLD.get((wid, w.get("ex"))) or {}
+    unit = _PK_UNIT.get((wid, w.get("ex"))) or {}
     young = _pk_young(wid, now, eid=w.get("ex"))                      # 🆕 p163 · 🔌 بوتات منصتها
     trade = {str(d.get("ccy") or "").upper(): d for d in (WDET.get(name) or [])}
     flex = {}
@@ -28146,7 +28246,11 @@ def _pk_wallet(wid, w, cf, now):
             key = f"{wid}|{c}"
             S = C.setdefault(key, {})
             nd = float(need.get(c) or 0)
-            tgt = nd * (1 + k_)
+            hd = min(nd, float(hold.get(c) or 0))
+            mv_ = nd - hd
+            u = float(unit.get(c) or 0)
+            tgt = _pk_band(nd, hd, k_, u)                  # أو أمر واحد احتياطاً إن كان أكبر من حاجة الحركة + النسبة (لا يُسحب لأجله)
+            ures = u > mv_ * (1 + k_)
             if S.get("st") == "floor":
                 if fx * px >= 1 and now >= float(S.get("fail") or 0):
                     cand.append((0, "pull", c, fx, px, f"توقف الركن تحت حدك — يعود كل ما في Earn ({fx:.8g} {c}) إلى التداول"))
@@ -28163,7 +28267,7 @@ def _pk_wallet(wid, w, cf, now):
             if total < PARK_SMALL_USD or now < float(S.get("fail") or 0):
                 continue
             short = av < nd
-            band = av < tgt and av < nd * (1 + lo_)
+            band = av < tgt and av < _pk_band(nd, hd, lo_)
             hot = c in urg and now - float(S.get("t_pull") or 0) >= 600
             if fx > 0 and (band or hot):
                 gap = max(tgt - av, urg.get(c, 0.0) * 1.2, (25.0 / px) if (hot and not band) else 0.0)
@@ -28173,18 +28277,24 @@ def _pk_wallet(wid, w, cf, now):
                 if amt * px >= PARK_MIN_USD or (short and amt * px >= 0.5) or hot:
                     nm = "، ".join((who.get(c) or [])[:4])
                     cand.append((1 if (short or c in urg) else 2, "pull", c, amt, px,
-                                 (f"الحر {av:.8g} {c} " + (f"أقل من حاجة البوتات {nd:.8g}" if short else f"نزل إلى حدود حاجة البوتات {nd:.8g} + {cf['low']:g}%")
-                                  + f" ⇒ يعود إلى {tgt:.8g} (+{cf['keep']:g}%)" + (f" · {nm}" if nm else ""))))
+                                 (f"الحر {av:.8g} {c} " + (f"أقل من حاجة البوتات {nd:.8g}" if short else
+                                                           f"نزل إلى حدود حاجة البوتات {nd:.8g}" + (f" (منها ما تمسكه {hd:.8g})" if hd > 0 else "") + f" + {cf['low']:g}% على حاجة الحركة")
+                                  + f" ⇒ يعود إلى {tgt:.8g} (" + (f"أمر واحد احتياطاً {u:.8g}" if ures else f"+{cf['keep']:g}% على حاجة الحركة") + ")"
+                                  + (f" · {nm}" if nm else ""))))
                 continue
-            if full and not young and S.get("st") != "user" and av > 0 and (nd <= 0 or av >= nd * (1 + hi_)):
+            if full and not young and S.get("st") != "user" and av > 0 and (nd <= 0 or av >= _pk_band(nd, hd, hi_, u)):
                 if now - float(S.get("t_park") or 0) < PARK_COOL * (2 if _pk_pulled(P, name, c, now, 24 * 3600) > 0 else 1):
                     continue                                # 🔁 p164: احتاجت سحباً آخر 24 ساعة ⇒ تنتظر 24 ساعة قبل الركن الجاي
                 if not rated.get(c):
                     continue                                # لا منتج Earn مرن معروف لهذه العملة
                 amt = av - tgt
                 if amt * px >= PARK_MIN_USD:
-                    cand.append((3, "park", c, amt, px, (f"يبقى في التداول {tgt:.8g} {c} = حاجة البوتات {nd:.8g} + {cf['keep']:g}%" if nd > 0
-                                                          else f"لا يستعملها أي بوت — يبقى في التداول 0")))
+                    _r = f"أمر واحد احتياطاً {u:.8g} (حاجة الحركة {mv_:.8g} + {cf['keep']:g}% أقل منه)"
+                    cand.append((3, "park", c, amt, px, ((f"يبقى في التداول {tgt:.8g} {c} = ما تمسكه البوتات {hd:.8g} + "
+                                                           + (_r if ures else f"حاجة الحركة {mv_:.8g} + {cf['keep']:g}%")
+                                                           if hd > 0 else f"يبقى في التداول {tgt:.8g} {c} = " + (_r if ures else f"حاجة البوتات {nd:.8g} + {cf['keep']:g}%")) if nd > 0
+                                                          else (f"لا يحتاجها أي بوت الآن — يبقى في التداول {u:.8g} {c} (أمر واحد احتياطاً لبوت يتداولها)" if u > 0
+                                                                else f"لا يستعملها أي بوت — يبقى في التداول 0"))))
         if full:
             L["full"] = now
         _pk_save()
@@ -28260,6 +28370,8 @@ def park_view(now=None):
         name = w["name"]
         need, who = _safe(_pk_needs, wid, w.get("ex"), default=({}, {})) or ({}, {})
         per = _PK_PER.get((wid, w.get("ex"))) or {}
+        hold = _PK_HOLD.get((wid, w.get("ex"))) or {}
+        unit = _PK_UNIT.get((wid, w.get("ex"))) or {}
         trade = {str(d.get("ccy") or "").upper(): d for d in (WDET.get(name) or [])}
         flex = {}
         for it in (WEARN.get(name) or {}).get("flex") or []:
@@ -28277,6 +28389,9 @@ def park_view(now=None):
             st = S.get("st") if S.get("st") in ("floor", "user") else ("on" if S.get("parked") else "new")
             rows.append({"wid": wid, "w": name, "ccy": c, "px": px, "free": round(av, 10), "trade": round(tot, 10), "earn": round(fx, 10),
                          "total_usd": round(total, 2), "need": round(float(need.get(c) or 0), 10), "who": (who.get(c) or [])[:6],
+                         "hold": round(min(float(need.get(c) or 0), float(hold.get(c) or 0)), 10),
+                         "keep": round(_pk_band(float(need.get(c) or 0), float(hold.get(c) or 0), cf["keep"] / 100.0, float(unit.get(c) or 0)), 10),
+                         "unit": round(float(unit.get(c) or 0), 10),
                          "st": st, "ack": bool(S.get("ack")), "small": total < PARK_SMALL_USD, "below": total <= cf["floor"],
                          "fail": float(S.get("fail") or 0) > now, "t_park": S.get("t_park"), "rate": _earn_apr_of(c, w.get("ex")), "ex": w.get("ex"),
                          "per": sorted(([k, round(v, 10)] for k, v in (per.get(c) or {}).items() if v > 0), key=lambda x: -x[1])[:10]})
@@ -38246,7 +38361,8 @@ function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='
       else if(no>I.free_o*(1+1e-9)+1e-12){let k=0,acc=0;for(let j=I.hi+1;j<=I.hi+2000;j++){acc+=mv/lv(j);if(acc>I.free_o*(1+1e-9)+1e-12)break;k++}
         bad=`${O} الحر (${pairQ(I.free_o)}) لا يكفي ${ku} مستوى — يكفي ${k} مستوى فوق`}
       if(I.ps)L.push('⏸ البيع موقوف الآن — المستويات الجديدة فوق تنتظر الاستئناف')}
-    if(!bad)L.push('✅ الحر في محفظتك يكفي — المستويات الجديدة على سلّم البوت نفسه، ويُحسب ربحها مثل باقي مستوياته')}
+    if(!bad)L.push(L.some(x=>x.startsWith('↩️'))?'✅ الحر مع Earn يكفي — المستويات الجديدة على سلّم البوت نفسه، ويُحسب ربحها مثل باقي مستوياته'
+                                             :'✅ الحر في محفظتك يكفي — المستويات الجديدة على سلّم البوت نفسه، ويُحسب ربحها مثل باقي مستوياته')}
   P.innerHTML=(bad?`<div style="color:var(${soft?'--mut':'--amber'})">${bad}</div>`:'')+L.map(x=>`<div>${x}</div>`).join('');
   if(go)go.disabled=!!bad}
 async function extApply(){const I=EXT&&EXT.I;if(!I)return;const val={},go=$('#ext_go');
@@ -41601,14 +41717,14 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
    ${pkExample(R,C)}
    <p class="sthelp" style="margin:6px 0">لا حركة أقل من ${P.min||10}$ · عملة مجموعها أقل من ${P.small||25}$ لا تُلمس · Earn المرن فقط — لا يلمس الثابت ولا أوامر البوتات ·
     كل حركة طلبان فقط · يصلك إشعار مع كل ركن وسحب وتوقف.</p>
-   <div class="pkset"><label>🟢 يبقى في التداول: حاجة البوتات +<input id="pkKeep" type="number" min="1" max="300" step="1" value="${+C.keep}" class="ernin" dir="ltr">%</label>
-    <label>↩️ يعود من Earn إذا نزل الحر إلى: الحاجة +<input id="pkLow" type="number" min="0" max="299" step="1" value="${+C.low}" class="ernin" dir="ltr">%</label>
-    <label>🅿️ يُركن في Earn إذا زاد الحر على: الحاجة +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
+   <div class="pkset"><label>🟢 يبقى في التداول: ما تمسكه البوتات + حاجة الحركة +<input id="pkKeep" type="number" min="1" max="300" step="1" value="${+C.keep}" class="ernin" dir="ltr">%</label>
+    <label>↩️ يعود من Earn إذا نزل الحر إلى: ما تمسكه + حاجة الحركة +<input id="pkLow" type="number" min="0" max="299" step="1" value="${+C.low}" class="ernin" dir="ltr">%</label>
+    <label>🅿️ يُركن في Earn إذا زاد الحر على: ما تمسكه + حاجة الحركة +<input id="pkHigh" type="number" min="2" max="600" step="1" value="${+C.high}" class="ernin" dir="ltr">%</label>
     <label>⏸️ يتوقف ركن العملة إذا أصبح مجموعها (التداول + Earn):<input id="pkFloor" type="number" min="${P.small||25}" step="5" value="${+C.floor}" class="ernin" dir="ltr">$ أو أقل</label>
     <button onclick="parkSet({keep:+$('#pkKeep').value,low:+$('#pkLow').value,high:+$('#pkHigh').value,floor:+$('#pkFloor').value})">💾 حفظ</button></div>`;
   if(part==='rows')h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
     <span class="pkst">${C.on?'✅ يعمل':'⛔ متوقف'}</span></div>
-   <p class="sthelp" style="margin:6px 0">يبقى في التداول حاجة البوتات + ${+C.keep}% · يعود الفرق من Earn عند +${+C.low}% · يُركن الزائد عند +${+C.high}% · حد العملة ${+C.floor}$ —
+   <p class="sthelp" style="margin:6px 0">يبقى في التداول ما تمسكه البوتات كله + حاجة الحركة + ${+C.keep}% · يعود الفرق من Earn عند +${+C.low}% · يُركن الزائد عند +${+C.high}% (النسب على حاجة الحركة · وأمر واحد على الأقل احتياطاً) · حد العملة ${+C.floor}$ —
     التشغيل والنطاق من صفحة 🏦 Earn الرئيسية (لكل المحافظ).</p>`;
   (P.unsup||[]).forEach(u=>{h+=`<p class="ernmut" style="font-size:11px;margin:6px 0 0">${exBadge(u.ex,1)} 👛 ${gEsc(u.w)}: الركن غير متاح لمنصة ${gEsc(u.ex_name)} بعد</p>`});
   if(part==='cfg')return h+'</div>';
@@ -41617,7 +41733,7 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
   if(R.length)h+=`<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${R.map(x=>`<div class="ernr pkr st-${x.st}">
     <div class="ernr1">${coinTag(x.ccy)}<b>${gEsc(x.ccy)}</b>${exBadge(x.ex,1)}${multi?`<span class="ernmut">👛 ${gEsc(x.w)}</span>`:''}<span class="pkst">${x.small?'· أقل من '+(P.small||25)+'$ — لا يُلمس':(x.below&&x.st==='new'?'· تحت الحد — لا يُركن':stl[x.st]||'')}${x.ack?' · الحد معلّق':''}${x.fail?' · ⏳ ينتظر بعد رفض':''}</span>
      <b class="num ernv" dir="ltr">$${vaD(x.total_usd)}</b></div>
-    <div class="ernr2">🤖 حاجة البوتات <span class="num" dir="ltr">${stN(x.need)}</span> · 🔄 حر <span class="num" dir="ltr">${stN(x.free)}</span> · 🏦 في Earn <span class="num" dir="ltr">${stN(x.earn)}</span>${x.rate!=null?` · ${(+x.rate).toFixed(2)}%`:''}</div>
+    <div class="ernr2">🤖 حاجة البوتات <span class="num" dir="ltr">${stN(x.need)}</span>${+x.hold>0?` (تمسك منها <span class="num" dir="ltr">${stN(x.hold)}</span>)`:''}${+x.need>0?` · 🟢 يبقى <span class="num" dir="ltr">${stN(x.keep)}</span>`:''} · 🔄 حر <span class="num" dir="ltr">${stN(x.free)}</span> · 🏦 في Earn <span class="num" dir="ltr">${stN(x.earn)}</span>${x.rate!=null?` · ${(+x.rate).toFixed(2)}%`:''}</div>
     ${(x.per||[]).length?`<div class="ernr2 ernmut pkper">🤖 حصة كل بوت: ${x.per.map(p=>`${gEsc(p[0])} <span class="num" dir="ltr">${/^USD/.test(x.ccy)?'$'+vaD(p[1]):stN(p[1])}</span>`).join(' · ')}</div>`
       :(x.who&&x.who.length?`<div class="ernr2 ernmut">${x.who.map(gEsc).join(' · ')}</div>`:'')}
     <div class="ernr2">${x.st==='floor'||x.st==='user'?`<button class="ernbtn" onclick="parkAct('resume','${x.wid}','${gEsc(x.ccy)}')">▶️ استئناف الركن</button>`:
@@ -41628,13 +41744,13 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
   return h+'</div>'}
 /* 🏦 v3.36.85: مثال الركن بأرقام المالك — من أكبر حاجة دولار في محافظه (وإلا 1000$) */
 function pkExample(R,C){const ex=(R||[]).filter(x=>/^USD/.test(x.ccy)&&+x.need>0).sort((a,b)=>b.need-a.need)[0];
-  const n=ex?+ex.need:1000,k=+C.keep||20,lo=+C.low||10,hi=+C.high||30,f=v=>'$'+vaD(Math.round(v*100)/100);
-  const kv=n*(1+k/100),lv=n*(1+lo/100),hv=n*(1+hi/100);
-  return `<div class="pkex"><b>مثال${ex?` من محفظتك (${gEsc(ex.ccy)}${ex.w?' · 👛 '+gEsc(ex.w):''})`:''}:</b> بوتاتك تحتاج <b class="num" dir="ltr">${f(n)}</b>
-   <table><tr><td>🟢 يبقى في التداول</td><td>حاجة البوتات + ${k}% = <b class="num" dir="ltr">${f(kv)}</b></td></tr>
-   <tr><td>↩️ إذا نزل الحر إلى</td><td>الحاجة + ${lo}% = <b class="num" dir="ltr">${f(lv)}</b> ⇐ يعود الفرق من Earn فوراً حتى <b class="num" dir="ltr">${f(kv)}</b></td></tr>
+  const n=ex?+ex.need:1000,h=ex?Math.min(n,+ex.hold||0):0,m=n-h,k=+C.keep||20,lo=+C.low||10,hi=+C.high||30,f=v=>'$'+vaD(Math.round(v*100)/100);
+  const kv=h+m*(1+k/100),lv=h+m*(1+lo/100),hv=h+m*(1+hi/100),hs=h>0?`${f(h)} تمسكه + `:'';
+  return `<div class="pkex"><b>مثال${ex?` من محفظتك (${gEsc(ex.ccy)}${ex.w?' · 👛 '+gEsc(ex.w):''})`:''}:</b> بوتاتك تحتاج <b class="num" dir="ltr">${f(n)}</b>${h>0?` — تمسك منها <b class="num" dir="ltr">${f(h)}</b> وحاجة الحركة <b class="num" dir="ltr">${f(m)}</b>`:''}
+   <table><tr><td>🟢 يبقى في التداول</td><td>${hs}حاجة الحركة + ${k}% = <b class="num" dir="ltr">${f(kv)}</b></td></tr>
+   <tr><td>↩️ إذا نزل الحر إلى</td><td>${hs}حاجة الحركة + ${lo}% = <b class="num" dir="ltr">${f(lv)}</b> ⇐ يعود الفرق من Earn فوراً حتى <b class="num" dir="ltr">${f(kv)}</b></td></tr>
    <tr><td>⚪ بين الحدّين</td><td>لا حركة</td></tr>
-   <tr><td>🅿️ إذا زاد الحر على</td><td>الحاجة + ${hi}% = <b class="num" dir="ltr">${f(hv)}</b> ⇐ يُركن الزائد في Earn حتى يبقى <b class="num" dir="ltr">${f(kv)}</b> (مرة كل 12 ساعة لكل عملة على الأكثر)</td></tr>
+   <tr><td>🅿️ إذا زاد الحر على</td><td>${hs}حاجة الحركة + ${hi}% = <b class="num" dir="ltr">${f(hv)}</b> ⇐ يُركن الزائد في Earn حتى يبقى <b class="num" dir="ltr">${f(kv)}</b> (مرة كل 12 ساعة لكل عملة على الأكثر)</td></tr>
    <tr><td>⏸️ إذا أصبح مجموع العملة</td><td>(التداول + Earn) <b class="num" dir="ltr">${f(+C.floor||100)}</b> أو أقل ⇐ يعود كل ما في Earn إلى التداول ويتوقف ركنها حتى توافق ▶️</td></tr></table></div>`}
 async function parkSet(b){try{const r=await api('/api/park',Object.assign({act:'cfg'},b));toast(r.msg,r.ok)}catch(e){}openEarn()}
 async function parkAct(a,w,c){try{const r=await api('/api/park',{act:a,wid:w,ccy:c});toast(r.msg,r.ok)}catch(e){}setTimeout(earnRe,a==='pull_all'?1500:0)}

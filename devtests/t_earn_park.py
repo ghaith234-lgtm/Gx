@@ -201,9 +201,10 @@ try:
 
     # ── ① حاجة البوتات
     need, who = m._pk_needs(WID)
-    ok("① grid: dollars for the 16 levels within a 15% drop minus the 3 live buys ($160 − $30) · its free coins (virtual sells 50 XRP) "
-       "+ the coins it sells from the wallet within a 15% rise (14 levels × 5 XRP = 70)",
-       abs(need.get("USDT", 0) - 130) < 0.01 and abs(need.get("XRP", 0) - 120) < 1e-9, (need, who))
+    ok("① grid: dollars for the 16 levels within a 15% drop minus the 3 live buys ($160 − $30) · its free coins (virtual sells 50 XRP — held, "
+       "kept whole) + the coins it sells from the wallet within a 15% rise ABOVE its highest sell (2.10 ⇒ 2.30: 9 levels × 5 XRP = 45)",
+       abs(need.get("USDT", 0) - 130) < 0.01 and abs(need.get("XRP", 0) - 95) < 1e-9 and abs(m._PK_HOLD[(WID, None)].get("XRP", 0) - 50) < 1e-9
+       and not m._PK_HOLD[(WID, None)].get("USDT"), (need, who, m._PK_HOLD))
     fut = lambda bt, cfg, st, cp=2.0: m._pk_future({"symbol": "XRP-USDT", "cfg": dict(cfg, bot_type=bt)}, st, cp)
     ok("① step bot: the whole level amount for each level in the drop (live parts subtracted)",
        abs(fut("grid_step", {"usd_value": 20, "grid_percentage": 0.02, "step_parts": 4}, {"limit_buys": {"a": {"target_price": 1.96, "locked_qty": 5 / 1.96}}})["USDT"] - (20 * 8 - 5)) < 1e-6,
@@ -252,10 +253,10 @@ try:
     ok("⑬ switched on from the Earn window", r.get("ok") and m.park_cfg()["on"] is True, r)
     n0 = len(X.posts)
     cycle()
-    ok("② the first round parks the biggest surplus only (one move per wallet): 456 XRP → Earn · 144 stay (need 120 + 20%) · two requests",
-       abs(X.trade["XRP"] - 144) < 1e-6 and abs(X.flex.get("XRP", 0) - 456) < 1e-6 and posts_since(n0) == ["/api/v5/asset/transfer", "/api/v5/finance/savings/purchase-redempt"]
+    ok("② the first round parks the biggest surplus only (one move per wallet): 496 XRP → Earn · 104 stay (held 50 + movement 45 + 20% of 45) · two requests",
+       abs(X.trade["XRP"] - 104) < 1e-6 and abs(X.flex.get("XRP", 0) - 496) < 1e-6 and posts_since(n0) == ["/api/v5/asset/transfer", "/api/v5/finance/savings/purchase-redempt"]
        and X.trade["USDT"] == 1000, (X.trade, X.flex, posts_since(n0)))
-    ok("② a notice says what moved and why", any("🅿️ ركن تلقائي — XRP: 456" in t and "حاجة البوتات" in t for t in SENT), SENT[-2:])
+    ok("② a notice says what moved and why", any("🅿️ ركن تلقائي — XRP: 496" in t and "ما تمسكه البوتات 50 + حاجة الحركة 45 + 20%" in t for t in SENT), SENT[-2:])
     n0 = len(X.posts)
     cycle()
     ok("⑤ the dollar waits for the next 15-minute check (no extra request meanwhile)", len(X.posts) == n0 and X.trade["USDT"] == 1000, posts_since(n0))
@@ -331,7 +332,7 @@ try:
     # ── ⑨ الحد
     X.px["XRP"] = 0.15; m.PX["XRP-USDT"] = 0.15
     n0 = len(X.posts); cycle()
-    ok("⑨ XRP total (144 + 456) × 0.15 = $90 ≤ $100 ⇒ all 456 back to trading and parking stops for it",
+    ok("⑨ XRP total (104 + 496) × 0.15 = $90 ≤ $100 ⇒ all 496 back to trading and parking stops for it",
        abs(X.trade["XRP"] - 600) < 1e-6 and X.flex.get("XRP", 0) < 1e-6 and S("XRP").get("st") == "floor", (X.trade, X.flex, S("XRP")))
     ok("⑨ the stop notice says it waits for approval", any("⏸️ توقف الركن التلقائي — XRP" in t and "بموافقتك" in t for t in SENT), SENT[-3:])
     X.px["XRP"] = 2.0; m.PX["XRP-USDT"] = 2.0
@@ -346,7 +347,7 @@ try:
     ok("⑨ the Earn window shows it stopped with ▶️", rx["st"] == "floor", rx)
     r = m.park_do({"act": "resume", "wid": WID, "ccy": "XRP"})
     due(); cycle()
-    ok("⑨ ▶️ resume ⇒ parked again", r.get("ok") and abs(X.flex.get("XRP", 0) - 456) < 1e-6, (r, X.flex))
+    ok("⑨ ▶️ resume ⇒ parked again", r.get("ok") and abs(X.flex.get("XRP", 0) - 496) < 1e-6, (r, X.flex))
     X.px["XRP"] = 0.15; m.PX["XRP-USDT"] = 0.15
     cycle()
     ok("⑨ falls under the floor again ⇒ back and stopped again", S("XRP").get("st") == "floor" and X.flex.get("XRP", 0) < 1e-6, S("XRP"))
@@ -375,8 +376,8 @@ try:
         m.WEARN.clear(); m.PARK_URGENT.clear()
         cycle()
     fresh(trade={"USDT": 156.0, "XRP": 600.0})
-    ok("⑩ fresh: XRP parked again (setup)", abs(X.flex.get("XRP", 0) - 456) < 1e-6, X.flex)
-    fresh(trade={"USDT": 156.0, "XRP": 144.0}, flex={"XRP": 456.0})
+    ok("⑩ fresh: XRP parked again (setup)", abs(X.flex.get("XRP", 0) - 496) < 1e-6, X.flex)
+    fresh(trade={"USDT": 156.0, "XRP": 104.0}, flex={"XRP": 496.0})
     P()["coins"][f"{WID}|XRP"] = {"st": "on", "parked": True, "t_park": time.time()}
 
     # transfer lost but made
@@ -457,7 +458,7 @@ try:
     S("XRP")["t_park"] = 0
     n0 = len(X.posts); due(); cycle()
     ok("⑥ a bot started under 30 minutes ago ⇒ no parking on its wallet yet", not any(b.get("ccy") == "XRP" for p, b in X.posts[n0:]), X.posts[n0:])
-    X.trade["XRP"] = 144.0
+    X.trade["XRP"] = 104.0
     t_old = time.time() - 7200
     os.utime(os.path.join(GD, "config_XRP-USDT.json"), (t_old, t_old))
 

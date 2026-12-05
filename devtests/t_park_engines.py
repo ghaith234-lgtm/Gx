@@ -7,6 +7,9 @@
 #   ④ parking really happened (money sat in Earn) and the moves stay few ⑤ nothing is ever left in funding at the end
 #   Bots: ♾️ ➕ 🎚️ 🪜 📈 DCA buy · 📉 DCA sell · 🔁 recurring buy · 💹 value path — paths: a 45% crash and back · a 45% pump and back ·
 #   a fast oscillation · random gaps
+#   ⑥ v3.37.1 — the owner 05-12: «عندما نفذ الدولار وابتعد سحب من العملة وخلاها بالتداول» ⇒ «dry» (♾️ ➕ 🎚️ 🪜): the same crash with
+#      dollars for only part of it (they run out) and your own coins beside the bot ⇒ not one coin pulled back from Earn while the
+#      price falls and the dollars are out (its sells sell what it bought) — it pulled 4 times before
 #   python3 devtests/t_park_engines.py [Holy_Dashboard.pyw] [-q]        (each case in its own process · run with `unset TMPDIR`)
 import importlib.machinery, importlib.util, json, math, os, random, shutil, subprocess, sys, tempfile, time, types, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -71,8 +74,11 @@ if os.environ.get("PK_CHILD"):
     if not cfg:
         print(json.dumps({"kind": kind, "sc": sc, "err": "cfg: " + str(err)})); sys.exit(0)
     q0, b0 = m._bt_wallet_def(kind, cfg, dict(BODY[kind], symbol=SYM), P0, SPEC)
-    q0, b0 = round(q0 * EXTRA, 2), round(b0 * EXTRA + (8.0 if kind == "dca" else 0.0), 8)
-    px = path(sc)
+    if sc == "dry":                          # 💵 دولار لجزء من الهبوط فقط (ينفد) + عملاتك بجانب البوت (10 عملات ≈ 800$)
+        q0, b0 = round(q0 * 0.6, 2), round(b0 * EXTRA + 10.0, 8)
+    else:
+        q0, b0 = round(q0 * EXTRA, 2), round(b0 * EXTRA + (8.0 if kind == "dca" else 0.0), 8)
+    px = path("crash" if sc == "dry" else sc)
 
     # ── عالم الركن: نفس كود اللوحة على محفظة الصندوق
     CAP = {}
@@ -207,6 +213,8 @@ if os.environ.get("PK_CHILD"):
                 "fail_moves": [x["msg"] for x in log if not x["ok"]][:4], "max_earn": round(W["max_earn"], 2), "earn_share": round(W["earn_t"] / max(1, W["hooks"]), 3),
                 "posts": len(W["posts"]), "pend": len(m._pk_load().get("ops") or []) if park else 0, "p_end": ex.p,
                 "rej_t": [(round((t_ - m._BT_T0) / DT), sc_) for t_, sc_ in ex.rejects][:12],
+                "fall_pulls": [(round((float(x["t"]) - m._BT_T0) / DT), x["amt"]) for x in log if x["kind"] == "pull" and x["ccy"] == ex.base
+                               and 60 <= (float(x["t"]) - m._BT_T0) / DT <= 2460],
                 "mv": [(round((float(x["t"]) - m._BT_T0) / DT), x["kind"], x["ccy"], x["amt"]) for x in reversed(log)][:40] if os.environ.get("PK_DEBUG") else [],
                 "fills_x": [(round((f[0] - m._BT_T0) / DT), f[1], round(f[2], 4), round(f[3], 6)) for f in ex.fills] if os.environ.get("PK_DEBUG") else []}
 
@@ -215,7 +223,7 @@ if os.environ.get("PK_CHILD"):
     days = len(px) * DT / 86400
     near = len(a["fills"]) == len(b["fills"]) and all(x[0] == y[0] and x[1] == y[1] and abs(x[2] - y[2]) <= 2 * SPEC["lotSz"] + 1e-12
                                                     for x, y in zip(a["fills"], b["fills"]))
-    print(json.dumps({"kind": kind, "sc": sc, "q0": q0, "b0": b0, "days": round(days, 2), "a": {k: v for k, v in a.items() if k != "fills"},
+    print(json.dumps({"kind": kind, "sc": sc, "q0": q0, "b0": b0, "days": round(days, 2), "p_end": float(px[-1]), "a": {k: v for k, v in a.items() if k != "fills"},
                       "b": {k: v for k, v in b.items() if k != "fills"}, "same_fills": a["fills"] == b["fills"], "near_fills": near,
                       "n_qdiff": sum(1 for x, y in zip(a["fills"], b["fills"]) if x != y), "nf": [len(a["fills"]), len(b["fills"])],
                       "first_diff": next((j for j, (x, y) in enumerate(zip(a["fills"], b["fills"])) if x != y), None)}, ensure_ascii=False))
@@ -233,7 +241,7 @@ def ok(name, cond, det=""):
         print(("✅ " if cond else "❌ ") + name + ("" if cond else f" — {str(det)[:1400]}"), flush=True)
 
 
-JOBS = [(k, s) for k in BODY for s in ("crash", "pump", "osc", "gaps")]
+JOBS = [(k, s) for k in BODY for s in ("crash", "pump", "osc", "gaps")] + [(k, "dry") for k in ("grid", "grid_plus", "grid_range", "grid_step")]
 
 
 def one(j):
@@ -262,12 +270,17 @@ for r in OUT:
        + (f" · {r['n_qdiff']} differ by one coin step (its dust)" if not r["same_fills"] else "") + ") and books the same profit",
        r["near_fills"] and abs(a["realized"] - b["realized"]) < 0.01, (r["nf"], r["first_diff"], a["realized"], b["realized"]))
     ok(f"② {tag}: no order refused for balance because of parking", b["rej"].get("51008", 0) <= a["rej"].get("51008", 0), (a["rej"], b["rej"]))
-    ok(f"③ {tag}: same coins at the end (trading + Earn + funding)",
-       abs(a["bal"]["USDT"] - b["bal"]["USDT"]) < 0.01 and abs(a["bal"]["SOL"] - b["bal"]["SOL"]) < 0.001, (a["bal"], b["bal"]))
+    dv = (b["bal"]["USDT"] - a["bal"]["USDT"]) + (b["bal"]["SOL"] - a["bal"]["SOL"]) * float(r.get("p_end") or 0)
+    ok(f"③ {tag}: same coins at the end (trading + Earn + funding — a coin step of rounding dust may sit in the coin instead of the dollar: "
+       f"the same value at the last price)",
+       abs(dv) < 0.01 and abs(a["bal"]["USDT"] - b["bal"]["USDT"]) < 0.05 and abs(a["bal"]["SOL"] - b["bal"]["SOL"]) < 0.001, (a["bal"], b["bal"], round(dv, 6)))
     ok(f"④ {tag}: money really sat in Earn (max ${b['max_earn']} · {round(b['earn_share'] * 100)}% of the time) · {b['moves']} moves in {r['days']} days "
        f"(each = 2 requests · these paths are violent: a 45% crash or rise in 40 hours, 6% jumps every 4 hours)",
        b["max_earn"] > 1 and b["moves"] <= max(8, 6 * r["days"] + 4) and not b["fail_moves"], (b["moves"], b["kinds"], b["fail_moves"]))
     ok(f"⑤ {tag}: nothing left in funding · no move left half-done", not b["fund"] and not b["pend"], (b["fund"], b["pend"]))
+    if r.get("sc") == "dry":
+        ok(f"⑥ {tag}: dollars ran out in the fall ({a['rej'].get('51008', 0)} buys refused for dollars in both runs) ⇒ not one coin pulled from Earn "
+           f"while the price falls (its sells sell what it bought)", not b["fall_pulls"] and a["rej"].get("51008", 0) > 0, b["fall_pulls"])
 n_ok = sum(res)
 print(f"{'✅' if n_ok == len(res) else '❌'} t_park_engines: {n_ok}/{len(res)}")
 sys.exit(0 if n_ok == len(res) else 1)
