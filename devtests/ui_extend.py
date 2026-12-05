@@ -6,6 +6,10 @@
 #   · SOL ➕: the button too · «بلا حد» in the preview · 🪜 SUI: no button (later) · the server refuses it too
 #   · SOL-XRP 🔀: levels below and above · the free XRP/SOL after the bots' needs · too many ⇒ the most that fits, apply off · 2 below +
 #     1 above ⇒ the request for the engine · reopened ⇒ «waits for the bot»
+#   · 🧬 v3.37.0 (the owner 05-12: «يقولي على الكرت وياتيني إشعار»): SUI-XRP 🔀 with an engine from before the extension and a request
+#     waiting ⇒ a red line on its card with «🧬 تحديث محرك البوت» · its extension window says why (no inputs) and has the button · the
+#     button ⇒ a confirm (<h2>) ⇒ the new engine written (the old kept) ⇒ the line says «stopped: applies it when started» · XRP ♾️ with
+#     an old engine ⇒ its «🧬 محرك قديم — حدّثه» chip opens the same confirm
 #   · the phone: the window fits · no page error
 #   python3 devtests/ui_extend.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
 import json, os, re, shutil, socket, subprocess, sys, tempfile
@@ -65,11 +69,24 @@ try:
                "px_other": 148.0, "current_price": 148.0, "n_buy": 3, "n_sell": 2, "op": None},
               open(os.path.join(pd, "grid_state_SOL-XRP.json"), "w"))
     rel["SOL-XRP"] = os.path.relpath(pd, R)
+    # 🧬 SUI-XRP: the same kind, its folder still has an engine from before the extension feature, and a request waits for it
+    od = os.path.join(R, "pair_sui_old")
+    os.makedirs(od)
+    OLD = "# an engine from before the extension feature\n"
+    json.dump({**pcfg, "symbol": "SUI-XRP", "down_levels": 5, "up_levels": 3, "ext_req": {"id": "77", "dn": 2, "up": 1, "ts": 1.0},
+               "api_key": "devtests-k2", "secret_key": "devtests-s2", "passphrase": "devtests-p2"},     # another wallet (its needs are not SOL-XRP's)
+              open(os.path.join(od, "config_SUI-XRP.json"), "w"))
+    st_o = json.load(open(os.path.join(pd, "grid_state_SOL-XRP.json")))
+    st_o["pair"]["other"] = "SUI"
+    json.dump(st_o, open(os.path.join(od, "grid_state_SUI-XRP.json"), "w"))
+    open(os.path.join(od, "main.py"), "w").write(OLD)
+    open(os.path.join(made["XRP-USDT"], "main.py"), "w").write(OLD)     # XRP ♾️: an old engine too (the classic card's chip)
+    rel["SUI-XRP"] = os.path.relpath(od, R)
     open(os.path.join(R, "_ui_launch.py"), "w").write(LAUNCH)
     d = subprocess.Popen([sys.executable, os.path.join(R, "_ui_launch.py"), R, str(P1)], stdout=subprocess.PIPE, text=True, env=env)
     assert "dashboard up" in d.stdout.readline()
     rr = subprocess.run(["node", os.path.join(H, "ui_extend.js"), f"http://127.0.0.1:{P1}/", rel["XRP-USDT"], rel["ADA-USDT"], rel["SOL-USDT"],
-                         rel["SUI-USDT"], rel["SOL-XRP"]] + (["-q"] if Q else []), capture_output=True, text=True, timeout=900, cwd="/tmp", env=env)
+                         rel["SUI-USDT"], rel["SOL-XRP"], rel["SUI-XRP"]] + (["-q"] if Q else []), capture_output=True, text=True, timeout=900, cwd="/tmp", env=env)
     out = (rr.stdout or "").strip()
     for ln in out.splitlines():
         if ln.startswith(("✅", "❌")) and not ln.startswith(("✅ ui_extend.js", "❌ ui_extend.js")):
@@ -92,6 +109,11 @@ try:
     rq = cp_.get("ext_req") or {}
     ok(f"SOL-XRP 🔀: the request for the engine (2 below · 1 above · an id) · levels in the config 5 · 3 ({rq})",
        rq.get("dn") == 2 and rq.get("up") == 1 and rq.get("id") and cp_.get("down_levels") == 5 and cp_.get("up_levels") == 3, cp_)
+    eo = open(os.path.join(od, "main.py"), encoding="utf-8").read()
+    ok("🧬 SUI-XRP: the button wrote the new engine (the old one kept as main_backup.py) · its request untouched · XRP's chip was only opened",
+       eo != OLD and "def " in eo and open(os.path.join(od, "main_backup.py"), encoding="utf-8").read() == OLD
+       and json.load(open(os.path.join(od, "config_SUI-XRP.json")))["ext_req"]["id"] == "77"
+       and open(os.path.join(made["XRP-USDT"], "main.py"), encoding="utf-8").read() == OLD)
     ok("SOL ➕ untouched (the preview only) · SUI 🪜 untouched", float(cs.get("min_price")) == 150.0 and float(cu.get("min_price")) == 3.0, (cs.get("min_price"), cu.get("min_price")))
 finally:
     if d:

@@ -1436,6 +1436,20 @@ def _pair_op(st, now=None):
             "tries": int(op.get("tries") or 0), "wait_px": bool(op.get("waitlog")), "sold": f(op.get("sold"))}
 
 
+def _ext_wait(b, st):
+    """↕️ v3.37.0: طلب تمديد لم يطبّقه محرك «شبكة عملتين» بعد (معرّف الطلب بالإعداد ≠ ext_done بالحالة) — للبطاقة والنافذة والإشعار"""
+    c = (b or {}).get("cfg") or {}
+    rq = c.get("ext_req") if isinstance(c.get("ext_req"), dict) else {}
+    rid = str(rq.get("id") or "")
+    if not rid or rid == str((st or {}).get("ext_done") or ""):
+        return None
+    try:
+        dn, up, ts = int(float(rq.get("dn") or 0)), int(float(rq.get("up") or 0)), float(rq.get("ts") or 0)
+    except Exception:
+        dn, up, ts = 0, 0, 0.0
+    return {"id": rid, "dn": dn, "up": up, "age": round(max(0.0, time.time() - ts), 1) if ts > 0 else None}
+
+
 def _pair_snapshot(b, st):
     """🔀 v3.36.79: بيانات بطاقة «شبكة عملتين» — كلها من حالة المحرك (المحرك ما يقرا شي منها)"""
     pr = st.get("pair") or {}
@@ -1472,7 +1486,8 @@ def _pair_snapshot(b, st):
             "levels": lv, "n_levels": len(_sl), "sales": sum(int(s.get("n") or 0) for s in _sl),
             "bf": f(st.get("buy_floor")), "sc": f(st.get("sell_ceiling")), "pb": bool(st.get("pause_buy")), "ps": bool(st.get("pause_sell")), "wallet_main": round(w_now, 10), "wallet_main0": round(w0, 10),
             "wallet_pct": round((w_now / w0 - 1) * 100, 4) if w0 > 0 else None, "born": born,
-            "destructing": bool(st.get("self_destruct")) and not st.get("destruct_done")}
+            "destructing": bool(st.get("self_destruct")) and not st.get("destruct_done"),
+            "ext_wait": _safe(_ext_wait, b, st, default=None)}                                   # ↕️ v3.37.0: طلب تمديد ينتظر المحرك
 
 
 def _dca_snapshot(b, st):
@@ -25349,9 +25364,14 @@ def _pair_extend(b, sp, apply, v):
         return {"ok": True, "kind": "grid_pair", "sym": sym, "main": mn, "other": oth, "g": g, "mv": mv, "r0": r0, "lo": lo, "hi": hi, "n": len(js),
                 "dn": int(pr.get("dn") or 0), "up": int(pr.get("up") or 0), "r_lo": r0 * (1 + g) ** lo, "r_hi": r0 * (1 + g) ** (hi + 1),
                 "ratio": float(st.get("ratio") or 0), "free_m": fm, "why_m": wm, "free_o": fo, "why_o": wo, "pending": pend, "alive": alive,
+                "eng_old": bool(_safe(_eng_old, b, default=False)),                    # 🧬 v3.37.0: محرك المجلد أقدم من ميزة التمديد
                 "pb": bool(st.get("pause_buy") or float(st.get("buy_floor") or 0) > 0), "ps": bool(st.get("pause_sell") or float(st.get("sell_ceiling") or 0) > 0)}
+    eold = bool(_safe(_eng_old, b, default=False))
     if pend:
-        return {"ok": False, "msg": "طلب التمديد السابق لم يطبّقه البوت بعد" + ("" if alive else " — البوت متوقف: شغّله ليطبّقه") + " — ثم أعد المحاولة"}
+        return {"ok": False, "msg": "طلب التمديد السابق لم يطبّقه البوت بعد" + (" — محرك البوت أقدم من ميزة التمديد: اضغط «🧬 تحديث محرك البوت»" if eold else
+                                                                                ("" if alive else " — البوت متوقف: شغّله ليطبّقه") + " — ثم أعد المحاولة")}
+    if eold:                                                    # 🧬 v3.37.0: المحرك القديم لا يعرف الطلب ⇒ لا طلب يبقى معلّقاً
+        return {"ok": False, "msg": "محرك هذا البوت أقدم من ميزة التمديد — اضغط «🧬 تحديث محرك البوت» أولاً ثم مدّده", "eng_old": True}
     try:
         kd, ku = _ext_int((v or {}).get("dn")), _ext_int((v or {}).get("up"))
     except Exception:
@@ -25887,6 +25907,8 @@ def _control_do(d_rel, action, value):
         return {"ok": False, "msg": "مجلد غير معروف"}
     b = bots[full]
     sp, hp, lp = paths_of(b)
+    if action == "eng_up":                                      # 🧬 v3.37.0: تحديث محرك هذا البوت وحده (زر البطاقة)
+        return _eng_up_one(b)
     if action in ("ext_info", "extend"):                        # ↕️ v3.36.99: التمديد من التفاصيل (♾️ ➕ للأسفل · 🎚️ 🔀 من الجانبين)
         try:
             return _bot_extend(b, sp, action == "extend", value if isinstance(value, dict) else {})
@@ -29750,9 +29772,56 @@ def _pair_stuck_tick(b, st, prev, now=None):
     return prev.get("pair_stuck")
 
 
+_ENG_N = {"t": 0.0}
+
+
+def eng_notice_tick(now=None, force=False):
+    """🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود في مجلده ⇒
+    · طلب تمديد «شبكة عملتين» ينتظر ومحرك البوت أقدم من الميزة ⇒ إشعار واحد للطلب
+    · بوتات محركها أقدم من محرك اللوحة ⇒ إشعار واحد يجمعها (مرة لكل إصدار محرك) · الديمو بلا إشعار · أول دقائق الإقلاع تنتظر"""
+    now = now or time.time()
+    if not force and (boot_quiet() or now - _ENG_N["t"] < 60):
+        return None
+    _ENG_N["t"] = now
+    old, ext = [], []
+    for b in bot_dirs().values():
+        try:
+            if b["cfg"].get("is_demo") or not _eng_old(b):
+                continue
+            rel = os.path.relpath(b["dir"], ROOT)
+            ver = engine_for(b["cfg"])[2]
+            w = _ext_wait(b, load_json(paths_of(b)[0]) or {}) if b["cfg"].get("bot_type") == "grid_pair" else None
+            if w and _dca_tg_get("ext|" + rel) != w["id"]:
+                ext.append((b, rel, ver, w))
+            elif _dca_tg_get("eng|" + rel) != ver:
+                old.append((b, rel, ver))
+        except Exception:
+            pass
+    for b, rel, ver, w in ext:
+        o, mn = _pair_parts(b)
+        parts = ([f"{w['dn']} مستوى تحت"] if w["dn"] else []) + ([f"{w['up']} مستوى فوق"] if w["up"] else [])
+        tg_send(f"↕️ *طلب تمديد ينتظر — شبكة عملتين `{o}/{mn}`*\n"
+                f"━━━━━━━━━━━━━\n"
+                f"محرك البوت أقدم من ميزة التمديد، فلا يطبّق الطلب ({' · '.join(parts) or '—'})\n"
+                f"🧬 اضغط «تحديث محرك البوت» على بطاقته — يُعاد تشغيله ويطبّق الطلب خلال ثوانٍ (الذاكرة والمستويات لا تُلمس)")
+        _dca_tg_set("ext|" + rel, w["id"])
+        _dca_tg_set("eng|" + rel, ver)
+    if old:
+        names = " · ".join(f"`{b['symbol']}`" for b, _, _ in old[:12]) + (f" و{len(old) - 12} غيرها" if len(old) > 12 else "")
+        tg_send(f"🧬 *محرك قديم* — {_ar_cnt(len(old), 'بوت واحد', 'بوتان', 'بوتات', 'بوتاً')}\n"
+                f"━━━━━━━━━━━━━\n"
+                f"{names}\n"
+                f"يعمل بمحرك أقدم من اللوحة، فلا تصله الإصلاحات والميزات الجديدة (مثل التمديد)\n"
+                f"🧬 اضغط «تحديث محرك البوت» على البطاقة، أو ⚙️ ← 🖥️ النظام ← «🧬 تحديث المحركات» (الذاكرة والإعدادات لا تُلمس)")
+        for b, rel, ver in old:
+            _dca_tg_set("eng|" + rel, ver)
+    return {"ext": [b["symbol"] for b, *_ in ext], "old": [b["symbol"] for b, *_ in old]}
+
+
 def notifier_loop():
     while True:
         _TG_QUIET.on = boot_quiet()                       # 🖥️ v3.36.87: أول دقيقتين بعد الإقلاع — آخر التداولات لا تُرسل
+        _safe(eng_notice_tick, default=None)              # 🧬 v3.37.0: محرك قديم / طلب تمديد ينتظره (كل دقيقة)
         try:
             _FATE_USD.clear()
             _safe(_tg_fate_events, default=None)            # 🔓 مصير الأوامر المعلّقة بعد إيقاف إعادة الاستثمار
@@ -34118,7 +34187,7 @@ function updCard(el,b,bench){
   let ch='';
   ch+=accChipsOf(b);
   if(b.launch_err)ch+=`<span class="chip" style="color:var(--hi);background:rgb(var(--red-rgb)/.25);border-color:var(--red)" title="${(b.launch_err||'').replace(/"/g,'')}">💥 ${b.launch_err.length>46?b.launch_err.slice(0,46)+'…':b.launch_err}</span>`;
-  if(b.eng_old)ch+='<span class="chip" style="color:var(--red);border-color:rgb(var(--red-rgb)/.45)">🧬 محرك قديم</span>';
+  if(b.eng_old)ch+=`<span class="chip ck" style="color:var(--red);border-color:rgb(var(--red-rgb)/.45)" onclick="engUp('${b.dir}')" title="محرك البوت أقدم من اللوحة — اضغط لتحديثه (الذاكرة والإعدادات لا تُلمس)">🧬 محرك قديم — حدّثه</span>`;   // 🧬 v3.37.0: الشريحة زر
   if(b.bot_type!=='dca'&&b.bot_type!=='dca_buy'){   // 🪜 v3.36.18: 🔄 داخل محركه (بلا ⚔️)
     const _ri=b.ri||{};const _on=!!(_ri.on||_ri.cfg_on);const _uwn=+_ri.n_unwind||0;
     ch+=`<span class="chip ck ${_on?'gOn':''}" onclick="askReinvest('${b.dir}')" title="${_on?'إلغاء إعادة الاستثمار وتحرير الأرباح فوراً':'تشغيل إعادة الاستثمار — البوت يُعاد تشغيله تلقائياً'}">🔄 إعادة استثمار ${_on?'مفعّلة':(_uwn?'تتفكّك '+_uwn:'متوقفة')}</span>`;
@@ -34810,6 +34879,7 @@ function buildRecCard(b,i){
       <button onclick="openDrawer('${b.dir}')" class="cset">⚙</button>
       <button data-k="del" class="danger">🗑</button>
     </div>
+    <div class="dnwarn" data-k="eng" style="display:none;margin:8px 0 0"></div>
     <div class="dcastatus" data-k="status">—</div>
     <div class="cchart" data-k="cchart" style="display:none"></div>
   </div>`;
@@ -34853,6 +34923,7 @@ function recLotRow(l,r){
 }
 function updRecCard(el,b){
   const R=el._r,r=b.rec||{};el._alive=b.alive;
+  engWarnSet(R.eng,b);
   const cp=(window.JPX&&JPX[b.symbol])||r.cp||b.cp,sell=r.side==='sell',U=recU(r);
   const prevCp=el._lastcp;
   if(prevCp!=null&&cp!==prevCp&&R.cp){R.cp.classList.remove('up','dn');R.cp.classList.add(cp>prevCp?'up':'dn')}
@@ -34949,6 +35020,19 @@ function pairDay(P,MN,O){const m=+P.today||0,o=+P.today_other||0,pt=P.pt||'main'
 function pairTot(P,MN,O){const m=+P.profit||0,o=+P.profit_other||0,pt=P.pt||'main',A=[m,MN],B=[o,O];
   return pt==='half'?[A,B]:pt==='other'?(m&&o?[A,B]:m?[A]:[B]):(o?[A,B]:[A])}
 function skBig2(M){return M.big2!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big2)}<small>${SKE(M.unit2||'')}</small></span>`:''}
+/* 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود في مجلده ⇒ سطر واضح على البطاقة
+   وزر يحدّث محرك هذا البوت وحده · طلب تمديد «شبكة عملتين» ينتظر يُقال سببه (محرك قديم · بوت متوقف) */
+function engWarnHtml(b){const W=((b.pair||{}).ext_wait)||null,btn=`<button class="primary" style="margin-top:6px;padding:5px 12px;font-size:12px" onclick="event.stopPropagation();engUp('${b.dir}')">🧬 تحديث محرك البوت</button>`;
+  const lv=W?[W.dn?`${W.dn} مستوى تحت`:'',W.up?`${W.up} مستوى فوق`:''].filter(Boolean).join(' · '):'';
+  if(b.eng_old&&W)return ['plxred',`↕️ طلب التمديد (${lv}) ينتظر: محرك البوت أقدم من ميزة التمديد فلا يطبّقه.<br>${btn}`];
+  if(b.eng_old)return ['plxamb',`🧬 محرك البوت أقدم من اللوحة — لا تصله الإصلاحات والميزات الجديدة (مثل التمديد).<br>${btn}`];
+  if(W&&!b.alive)return ['plxamb',`↕️ طلب التمديد (${lv}) ينتظر — البوت متوقف: يطبّقه حين تشغّله.`];
+  if(W)return ['plxamb',`↕️ يطبّق البوت طلب التمديد (${lv}) خلال ثوانٍ.`];
+  return null}
+function engWarnSet(el,b){if(!el)return;const w=engWarnHtml(b),h=w?w[0]+'|'+w[1]:'';if(el._h===h)return;el._h=h;
+  if(!w){el.style.display='none';el.innerHTML='';return}
+  el.className='dnwarn '+w[0];el.innerHTML=w[1];el.style.display=''}
+function engUp(dir){const b=botOf(dir)||{};askConfirm('🧬 تحديث محرك البوت؟',`يكتب المحرك الأحدث في مجلد ${gEsc(b.symbol||'')} مع نسخة احتياطية من القديم، ويعيد تشغيله إن كان يعمل. الذاكرة والمستويات والإعدادات لا تُلمس.`,()=>ctl(dir,'eng_up'))}
 function buildPairCard(b,i){
   const el=document.createElement('div');el.className='card dca pair';el.style.setProperty('--i',i);el.dataset.dir=b.dir;
   const MN=gEsc(pairMN(b)),O=gEsc(pairON(b)),ol=O.toLowerCase(),UPT=(b.pair||{}).pt==='usd';     // 💵 v3.36.93: الربح بالدولار
@@ -34982,6 +35066,7 @@ function buildPairCard(b,i){
       <button onclick="openDrawer('${b.dir}')" class="cset" title="⚙ تفاصيل البوت">⚙</button>
       <button data-k="del" class="danger" title="حذف نهائي — ينتظر إكمال أي تبديل جارٍ">🗑</button>
     </div>
+    <div class="dnwarn" data-k="eng" style="display:none;margin:8px 0 0"></div>
     <div class="dcastatus" data-k="status">—</div>
   </div>`;
   const R={};el.querySelectorAll('[data-k]').forEach(x=>R[x.dataset.k]=x);el._r=R;el._alive=b.alive;
@@ -34995,6 +35080,7 @@ function buildPairCard(b,i){
   return el}
 function updPairCard(el,b){
   const R=el._r,P=b.pair||{},MN=pairMN(b),O=pairON(b);el._alive=b.alive;
+  engWarnSet(R.eng,b);
   const cp=+((window.JPX&&JPX[b.symbol])||P.ratio||0),pbz=+P.bf>0||!!P.pb,psz=+P.sc>0||!!P.ps;
   const prevCp=el._lastcp;
   if(prevCp!=null&&cp!==prevCp&&R.cp){R.cp.classList.remove('up','dn');R.cp.classList.add(cp>prevCp?'up':'dn')}
@@ -35326,6 +35412,7 @@ function buildVaCard(b,i){
       <button onclick="openDrawer('${b.dir}')" class="cset">⚙</button>
       <button data-k="del" class="danger">🗑</button>
     </div>
+    <div class="dnwarn" data-k="eng" style="display:none;margin:8px 0 0"></div>
     <div class="dcastatus" data-k="status">—</div>
     <div class="cchart" data-k="cchart" style="display:none"></div>
   </div>`;
@@ -35344,6 +35431,7 @@ function buildVaCard(b,i){
 }
 function updVaCard(el,b){
   const R=el._r,r=b.rec||{};el._alive=b.alive;
+  engWarnSet(R.eng,b);
   const cp=(window.JPX&&JPX[b.symbol])||r.cp||b.cp;
   const prevCp=el._lastcp;
   if(prevCp!=null&&cp!==prevCp&&R.cp){R.cp.classList.remove('up','dn');R.cp.classList.add(cp>prevCp?'up':'dn')}
@@ -36085,6 +36173,7 @@ function buildDcaCard(b,i){
       <button onclick="openDrawer('${b.dir}')" class="cset">⚙</button>
       <button data-k="ddel" class="danger">🗑</button>
     </div>
+    <div class="dnwarn" data-k="eng" style="display:none;margin:8px 0 0"></div>
     <div class="dcastatus" data-k="status">—</div>
     <div class="dcaladbox" data-k="ladbox" style="display:none"></div>
     <div class="cchart" data-k="cchart" style="display:none"></div>
@@ -36121,6 +36210,7 @@ function dcaLadderInline(el,b){
 }
 function updDcaCard(el,b){
   const R=el._r,d=b.dca||{};el._alive=b.alive;
+  engWarnSet(R.eng,b);
   const cp=(window.JPX&&JPX[b.symbol])||b.cp;
   const prevCp=el._lastcp;
   if(prevCp!=null&&cp!==prevCp&&R.cp){R.cp.classList.remove('up','dn');R.cp.classList.add(cp>prevCp?'up':'dn')}
@@ -38119,7 +38209,9 @@ function extPair(){const I=EXT.I,MN=gEsc(I.main||''),O=gEsc(I.other||'');   // �
   const row=(k,v)=>`<tr><td style="text-align:right">${k}</td><td class="num" dir="ltr">${v}</td></tr>`;
   const fr=(x,w,c)=>x!=null?`${pairQ(x)} ${c}`:`— <small style="color:var(--mut2)">${gEsc(w||'')}</small>`;
   const chip=(k,n)=>`<button onclick="extAdd('${k}',${n})">+${n}</button>`;
-  const body=I.pending?`<p style="font-size:13px;line-height:1.9;color:var(--amber)">⏳ طلب تمديد سابق ينتظر أن يطبّقه البوت${I.alive?' خلال ثوانٍ':' — البوت متوقف: شغّله ليطبّقه'}.</p>
+  const eup=`<div class="mbtns"><button class="primary" onclick="hideModal();engUp('${EXT.dir}')">🧬 تحديث محرك البوت</button><button onclick="hideModal()">إغلاق</button></div>`;
+  const body=I.eng_old?`<p style="font-size:13px;line-height:1.9;color:var(--red)">${I.pending?'⏳ طلب تمديد سابق ينتظر: ':''}محرك هذا البوت أقدم من ميزة التمديد${I.pending?' فلا يطبّق الطلب':''} — حدّثه أولاً؛ يُعاد تشغيله${I.pending?' ويطبّق الطلب خلال ثوانٍ':' ثم تمدّده من هنا'} (الذاكرة والمستويات لا تُلمس).</p>${eup}`
+    :I.pending?`<p style="font-size:13px;line-height:1.9;color:var(--amber)">⏳ طلب تمديد سابق ينتظر أن يطبّقه البوت${I.alive?' خلال ثوانٍ':' — البوت متوقف: شغّله ليطبّقه'}.</p>
       <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`
     :`<div class="fld"><label>مستويات جديدة تحت (شراء بـ${MN})</label><input id="ext_dn" class="num" inputmode="numeric" value="0" oninput="extPrevPair()"></div>
       <div class="mbtns extch" style="margin:0 0 10px">${chip('dn',5)}${chip('dn',10)}${chip('dn',20)}<button onclick="extSet('dn',0)">صفر</button></div>
@@ -38131,7 +38223,7 @@ function extPair(){const I=EXT.I,MN=gEsc(I.main||''),O=gEsc(I.other||'');   // �
     <table class="dntbl" style="margin-bottom:12px"><tbody>${row('⚖️ النسبة الآن',pairQ(I.ratio,8))}${row('المستويات الآن (تحت · فوق)',`${I.dn} · ${I.up}`)}
       ${row('أدنى نسبة شراء ↔ أعلى نسبة بيع',`${pairQ(I.r_lo,8)} ↔ ${pairQ(I.r_hi,8)}`)}${row('الخطوة',`${pairQ((+I.g||0)*100)}%`)}${row('كمية كل شراء',`${pairQ(I.mv)} ${MN}`)}
       ${row(`${MN} الحر في المحفظة`,fr(I.free_m,I.why_m,MN))}${row(`${O} الحر في المحفظة`,fr(I.free_o,I.why_o,O))}</tbody></table>${body}`);
-  if(!I.pending)extPrevPair()}
+  if(!I.pending&&!I.eng_old)extPrevPair()}
 function extAdd(k,n){const e=$('#ext_'+k);if(!e)return;const v=Math.floor(+e.value)||0;e.value=String(Math.max(0,v)+n);extPrevPair()}
 function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='grid_pair')return;
   const MN=gEsc(I.main||''),O=gEsc(I.other||''),g=+I.g,mv=+I.mv,r0=+I.r0,go=$('#ext_go'),L=[];let bad='',soft=0;
@@ -46895,31 +46987,61 @@ def delete_purge(b):
     res["msg"] = (res.get("msg") or "") + extra
     return res
 
+def _eng_write(b):
+    """🧬 محرك البوت المدمج إلى مجلده (نسخة احتياطية _backup) — يوقفه قبلها ويعيد تشغيله إن كان يعمل · None = على آخر إصدار
+    (v3.37.0: مستخرجة من upgrade_engines ليحدّث زر البطاقة بوتاً واحداً بالخطوات نفسها)"""
+    eng_src, eng_script, eng_ver = engine_for(b["cfg"])      # المحرك الصحيح حسب النوع
+    mp = os.path.join(b["dir"], eng_script)
+    cur = _file_fp(mp) if os.path.exists(mp) else ""
+    if cur == eng_ver:
+        return None
+    sp, _, _ = paths_of(b)
+    was = is_alive(b["dir"], sp)[0]
+    if was:
+        stop_bot(b, disable_auto=False)
+        time.sleep(0.6)
+    if os.path.exists(mp):
+        shutil.copy2(mp, os.path.join(b["dir"], eng_script.replace(".py", "_backup.py")))
+    with open(mp, "w", encoding="utf-8") as f:
+        f.write(eng_src)
+    if was:
+        launch(b)
+    return was
+
+
+def _eng_up_one(b):
+    """🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): زر «تحديث محرك البوت» على البطاقة — هذا البوت وحده"""
+    sym = b.get("symbol") or ""
+    try:
+        was = _eng_write(b)
+    except Exception as ex:
+        return {"ok": False, "msg": f"تعذّر تحديث محرك {sym}: {ex}"}
+    if was is None:
+        return {"ok": True, "msg": f"🧬 محرك {sym} على آخر إصدار"}
+    w = _safe(_ext_wait, b, _safe(load_json, paths_of(b)[0], default={}) or {}, default=None) if b["cfg"].get("bot_type") == "grid_pair" else None
+    msg = f"🧬 تحدّث محرك {sym}" + (" — أُعيد تشغيله" if was else " — البوت متوقف: يعمل بالمحرك الجديد حين تشغّله")
+    if w and was:
+        msg += " · يطبّق طلب التمديد خلال ثوانٍ"
+    _tg_b(b, f"🧬 *تحديث المحرك* — `{sym}`")
+    return {"ok": True, "msg": msg}
+
+
 def upgrade_engines():
     upd, restarted, skipped, upd_real = [], [], [], []
     for b in bot_dirs().values():
-        eng_src, eng_script, eng_ver = engine_for(b["cfg"])  # المحرك الصحيح حسب النوع
+        _, eng_script, _ = engine_for(b["cfg"])
         mp = os.path.join(b["dir"], eng_script)
         if b["cfg"].get("is_demo") and not os.path.exists(mp):
             skipped.append(b["symbol"]); continue
         try:
-            cur = _file_fp(mp) if os.path.exists(mp) else ""
-            if cur == eng_ver:
+            was = _eng_write(b)
+            if was is None:
                 continue
-            sp, _, _ = paths_of(b)
-            was = is_alive(b["dir"], sp)[0]
-            if was:
-                stop_bot(b, disable_auto=False)
-                time.sleep(0.6)
-            if os.path.exists(mp):
-                shutil.copy2(mp, os.path.join(b["dir"], eng_script.replace(".py", "_backup.py")))
-            with open(mp, "w", encoding="utf-8") as f:
-                f.write(eng_src)
             upd.append(b["symbol"])
             if not b["cfg"].get("is_demo"):
                 upd_real.append(b["symbol"])                   # 🧪 v3.36.59: الرسالة بالحقيقية فقط
             if was:
-                launch(b); restarted.append(b["symbol"])
+                restarted.append(b["symbol"])
         except Exception as ex:
             skipped.append(f"{b['symbol']}({ex})")
     if not upd and not skipped:

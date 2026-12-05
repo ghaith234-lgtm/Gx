@@ -1,6 +1,6 @@
-// ↕️ v3.36.99 in a real browser — the extension window. node ui_extend.js URL XRPDIR ADADIR SOLDIR SUIDIR [-q]   (see ui_extend.py)
+// ↕️ v3.36.99 in a real browser — the extension window. node ui_extend.js URL XRPDIR ADADIR SOLDIR SUIDIR PAIRDIR PAIR2DIR [-q]   (see ui_extend.py)
 const { chromium, devices } = require('playwright');
-const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], PAIR = process.argv[7], Q = process.argv.includes('-q');
+const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], PAIR = process.argv[7], PAIR2 = process.argv[8], Q = process.argv.includes('-q');
 const res = [];
 function ok(name, cond, det) {
   res.push(!!cond);
@@ -129,6 +129,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1200);
   const p4 = await modal(pg);
   ok(`… reopened before the engine applies it ⇒ «waits for the bot» · no inputs`, /طلب تمديد سابق ينتظر/.test(p4.txt) && !p4.btn.some(t => /تطبيق/.test(t)), p4.txt.slice(0, 300));
+  await pg.evaluate(() => hideModal());
+  // ⑥ 🧬 an old engine: the card says it, with the button (v3.37.0)
+  const od = await dirOf(pg, PAIR2);
+  const line = dir => pg.evaluate(dir => { const c = document.querySelector(`.card[data-dir="${dir}"]`), e = c && c.querySelector('[data-k="eng"]');
+    return e ? { shown: e.style.display !== 'none', cls: e.className, txt: e.textContent, btn: [...e.querySelectorAll('button')].map(b => b.textContent) } : null }, dir);
+  const o1 = await line(od);
+  ok(`⑥ SUI-XRP old engine + a waiting request ⇒ a red line on its card: «${(o1 || {}).txt}»`, o1 && o1.shown && /plxred/.test(o1.cls)
+    && /طلب التمديد \(2 مستوى تحت · 1 مستوى فوق\) ينتظر/.test(o1.txt) && /أقدم من ميزة التمديد/.test(o1.txt) && o1.btn.join() === '🧬 تحديث محرك البوت', o1);
+  const o0 = await line(pd);
+  ok(`… SOL-XRP (no engine file to be old · its own request waits) ⇒ only the calm amber line «${(o0 || {}).txt}» · no button`,
+    o0 && o0.shown && /plxamb/.test(o0.cls) && /متوقف: يطبّقه حين تشغّله/.test(o0.txt) && !o0.btn.length, o0);
+  await pg.evaluate(dir => extOpen(dir), od);
+  await sleep(1200);
+  const ow = await modal(pg);
+  ok(`… its extension window says why (no inputs): «${ow.txt.slice(ow.txt.indexOf('محرك هذا'), ow.txt.indexOf('محرك هذا') + 110)}» · the button`,
+    ow.first === 'H2' && /محرك هذا البوت أقدم من ميزة التمديد فلا يطبّق الطلب/.test(ow.txt) && ow.btn.includes('🧬 تحديث محرك البوت')
+    && !(await pg.evaluate(() => !!document.getElementById('ext_dn'))), ow);
+  await pg.evaluate(() => [...document.querySelectorAll('#modal button')].find(b => b.textContent === '🧬 تحديث محرك البوت').click());
+  await sleep(600);
+  const oc = await modal(pg);
+  ok(`… the button ⇒ a confirm («${oc.h2}» · <h2> first): what it does · memory not touched`, /تحديث محرك البوت/.test(oc.h2) && /SUI-XRP/.test(oc.txt)
+    && /نسخة احتياطية/.test(oc.txt) && /لا تُلمس/.test(oc.txt), oc);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('#modal button, .modal button')].find(b => /تأكيد|نعم|موافق/.test(b.textContent)); b.click() });
+  await sleep(1500);
+  const om = await pg.evaluate(() => ((window.__ctl || {}).msg || ''));
+  ok(`… confirmed ⇒ «${om}»`, /تحدّث محرك SUI-XRP/.test(om) && /متوقف/.test(om), om);
+  await pg.waitForFunction(dir => { const b = DATA.bots.find(x => x.dir === dir); return b && !b.eng_old }, od, { timeout: 15000 }).catch(() => {});
+  await sleep(800);
+  const o2 = await line(od);
+  ok(`… after the update the line follows: «${(o2 || {}).txt}» (the request waits for the bot to start · no button)`,
+    o2 && o2.shown && /plxamb/.test(o2.cls) && /متوقف: يطبّقه حين تشغّله/.test(o2.txt) && !o2.btn.length, o2);
+  const xc = await pg.evaluate(dir => { const c = document.querySelector(`.card[data-dir="${dir}"]`);
+    const ch = c && [...c.querySelectorAll('.chip')].find(x => /محرك قديم/.test(x.textContent)); if (ch) ch.click(); return ch ? ch.textContent : null }, xd);
+  await sleep(600);
+  const xm = await modal(pg);
+  ok(`… XRP ♾️ old engine: the chip «${xc}» opens the same confirm («${xm.h2}»)`, xc === '🧬 محرك قديم — حدّثه' && /تحديث محرك البوت/.test(xm.h2) && /XRP-USDT/.test(xm.txt), xm);
   await pg.evaluate(() => hideModal());
   ok(`no page error on the computer (${errs.length})`, errs.length === 0, errs);
   await ctx.close();
