@@ -529,6 +529,156 @@ try:
     ok("⑬ ⏸️ «don't park this coin» ⇒ no park", r["ok"] and not any(b.get("ccy") == "XRP" for p, b in X.posts[n0:]), posts_since(n0))
     m.park_do({"act": "resume", "wid": WID, "ccy": "XRP"})
 
+    # ── ⑰ v3.37.1 — المالك 05-12: «عندما نفذ الدولار وابتعد سحب من العملة وخلاها بالتداول»
+    #    حالته: هبوط اشترى فيه البوت حتى نفد دولاره والسعر الآن بعيد تحت كل بيعاته ⇒ لا حاجة لعملة حرة (ما يبيعه = ما اشتراه)
+    gsp = os.path.join(GD, "grid_state_XRP-USDT.json")
+    g_old = open(gsp, encoding="utf-8").read()
+    CR = {"current_price": 1.4, "pause_buy": False, "limit_buys": {},
+          "limit_sells": {f"l{i}": {"target_price": round(1.5 * 1.01 ** i, 6), "locked_qty": 5.0} for i in range(4)},
+          "virtual_sells": {f"v{i}": {"target_price": round(1.5 * 1.01 ** (i + 4), 6), "locked_qty": 5.0} for i in range(12)}}
+    json.dump(CR, open(gsp, "w"))
+    m.PX["XRP-USDT"] = 1.4; X.px["XRP"] = 1.4
+    fcr = fut("grid", {"usd_value": 10, "grid_percentage": 0.01}, CR, 1.4)
+    ok("⑰ dollars ran out after a fall · the price (1.40) under all its sells (1.50 … 1.68) ⇒ it needs no free coin (its sells sell what it bought — "
+       "was 15 levels × 7.1 XRP − 20 = 87 XRP «needed» ⇒ your XRP pulled from Earn)", not fcr.get("XRP"), fcr)
+    need17, _ = m._pk_needs(WID)
+    ok("⑰ … its need = exactly the 60 XRP it holds in its memory sells (the 20 in live sells are locked on the exchange)",
+       abs(need17.get("XRP", 0) - 60) < 1e-9 and abs(m._PK_HOLD[(WID, None)].get("XRP", 0) - 60) < 1e-9, (need17, m._PK_HOLD))
+    X.trade["XRP"] = 80.0; X.lock["XRP"] = 20.0; X.flex["XRP"] = 400.0; X.trade["USDT"] = 0.5
+    P()["coins"][f"{WID}|XRP"].update(st="on", parked=True, t_park=time.time(), t_pull=0)
+    P()["log"] = []
+    n0 = len(X.posts)
+    for _ in range(4):
+        due(); cycle()
+    ok("⑰ … so nothing comes back from Earn in four rounds (free 60 = what it holds — no +20% on held coins)",
+       not any(b.get("ccy") == "XRP" for p, b in X.posts[n0:]) and abs(X.flex["XRP"] - 400) < 1e-9, (posts_since(n0), X.flex))
+    tops = fut("grid", {"usd_value": 10, "grid_percentage": 0.01}, dict(CR, current_price=1.75), 1.75)
+    ok("⑰ the price back above its highest sell (1.75 > 1.68) ⇒ it sells your free coins again ⇒ that need returns (15% rise above 1.75: 14 levels × 5.7 XRP)",
+       abs(tops.get("XRP", 0) - 10 / 1.75 * 14) < 1e-6, tops)
+    ST = {"slots": {"a": {"side": "sell", "sp": 1.9, "q": 5, "o": {"id": "1", "st": "live"}}, "b": {"side": "buy", "bp": 1.3, "q": 5, "o": {}}},
+          "virtual_sells": {"x": {"target_price": 2.4, "locked_qty": 5}}}
+    ok("⑰ 🪜 the same: its highest sell slot or memory sell (2.40) is above a 15% rise ⇒ no free-coin need",
+       not fut("grid_step", {"usd_value": 30, "grid_percentage": 0.02, "step_parts": 3}, ST, 1.9).get("XRP"), "")
+    json.dump(dict(CR, virtual_sells={}, limit_sells={}), open(gsp, "w"))
+    m._pk_needs(WID)
+    ok("⑰ the band: held coins whole + movement need × (1 + %) · nothing held ⇒ as before (need × 1.2)",
+       abs(m._pk_band(100, 60, 0.2) - 108) < 1e-9 and abs(m._pk_band(100, 0, 0.2) - 120) < 1e-9 and abs(m._pk_band(60, 60, 0.2) - 60) < 1e-9
+       and abs(m._pk_band(50, 80, 0.2) - 50) < 1e-9, "")
+    open(gsp, "w").write(g_old)
+    m.PX["XRP-USDT"] = 2.0; X.px["XRP"] = 2.0; X.lock.pop("XRP", None)
+    B_ = lambda bt, sym="SOL-USDT": {"symbol": sym, "cfg": {"bot_type": bt}}
+    SH = [(B_("grid"), "💵 [رفض أمر شراء] الدولار الحر ما يكفي أمر (0.12 بسعر 80.1) — ما نلح", "USDT"),
+          (B_("grid"), "🪫 [استئناف البيع] العملة المتاحة ما تغطي 3 درجة", "SOL"),
+          (B_("grid"), "💵 [شراء مجمّع] دولارك الحر 3.2$ ما يكفي ولا درجة من 4", "USDT"),
+          (B_("grid_step"), "⚠️ [رفض أمر بيع] الكمية 0.1 بسعر 81 (المستوى 3 · الجزء 1): Insufficient balance", "SOL"),
+          (B_("grid_step"), "⚠️ [رفض أمر شراء] الكمية 0.1 بسعر 79 (المستوى 3 · الجزء 1): Insufficient balance", "USDT"),
+          (B_("dca"), "❌ رفض أمر الأمان 2: Insufficient balance", "SOL"),
+          (B_("dca_buy"), "❌ رفض أمر الأمان 2: Insufficient balance", "USDT"),
+          (B_("dca_buy"), "❌ رفض أمر: Order failed. Insufficient SOL balance in account", "SOL"),
+          (B_("rec_buy"), "❌ ما يكفي عملة بالمحفظة للخروج — تأكد", "SOL"),
+          (B_("rec_sell"), "❌ ما يكفي دولار بالمحفظة للخروج — تأكد", "USDT"),
+          (B_("rec_va"), "⏭️ الخطوة #3 مؤجلة — رصيد الدولار لا يكفي (20.00$)", "USDT"),
+          (B_("grid_pair", "SOL-XRP"), "⚠️ [رصيد] المتاح من XRP (3.1) أقل من المطلوب (5) للمستوى 4 — ينتظر", "XRP"),
+          (B_("grid_pair", "SOL-XRP"), "⚠️ [رفض أمر] بيع SOL 0.03 (المستوى 2): الرصيد المتاح لا يكفي — لم يُنفَّذ شيء", "SOL"),
+          (B_("grid_pair", "SOL-XRP"), "↕️ [تمديد] أضيف 3 مستويات", None),
+          (B_("grid"), "✅ [بيع] 0.1 بسعر 81", None)]
+    badsh = [(b["cfg"]["bot_type"], t[:40], m._pk_short_coin(b, t), e) for b, t, e in SH if m._pk_short_coin(b, t) != e]
+    ok(f"⑰ a bot's «not enough» line ⇒ the coin that really ran short, for every kind ({len(SH)} engine lines: a sell short ⇒ its coin, a buy short ⇒ "
+       "the dollar · 📉 DCA sell and the recurring sell spend coins · 🔀 two-coin names its coin — its Arabic lines were never read · ordinary lines ⇒ nothing)",
+       not badsh, badsh)
+
+    # ── ⑱ v3.37.1 — أمر واحد احتياطاً · المالك 05-12: «سوي العملتين اذا سويت بوت جديد … ياخذ من الearn … ولكل البوتات»
+    U = m._pk_unit({"symbol": "XRP-USDT", "cfg": {"bot_type": "grid", "usd_value": 10}}, {}, 2.0)
+    UP = m._pk_unit({"symbol": "SOL-XRP", "cfg": {"bot_type": "grid_pair", "main_value": 10}}, {"ratio": 75.0}, 0)
+    UD = m._pk_unit({"symbol": "XRP-USDT", "cfg": {"bot_type": "dca", "base_order_qty": 8}}, {}, 2.0)
+    ok("⑱ one order per coin a bot trades (♾️ $10 at 2 ⇒ 5 XRP / 10 USDT · 🔀 10 XRP per buy at 75 ⇒ 0.133 SOL · DCA 8 XRP base order) · deleted ⇒ none",
+       U == {"XRP": 5.0, "USDT": 10.0} and abs(UP.get("XRP", 0) - 10) < 1e-12 and abs(UP.get("SOL", 0) - 10 / 75) < 1e-12 and UD == {"XRP": 8.0, "USDT": 16.0}
+       and not m._pk_unit({"symbol": "XRP-USDT", "cfg": {"bot_type": "grid", "usd_value": 10}}, {"destruct_done": True}, 2.0), (U, UP, UD))
+    ok("⑱ the band takes the larger of (movement need + %) and one order — never added on top, never on the pull line",
+       abs(m._pk_band(100, 60, 0.2, 5) - 108) < 1e-9 and abs(m._pk_band(60, 60, 0.2, 7) - 67) < 1e-9 and abs(m._pk_band(0, 0, 0.2, 5) - 5) < 1e-9, "")
+    json.dump(CR, open(gsp, "w"))
+    m.PX["XRP-USDT"] = 1.4; X.px["XRP"] = 1.4
+    X.trade["XRP"] = 100.0; X.lock["XRP"] = 20.0; X.flex["XRP"] = 400.0
+    P()["coins"][f"{WID}|XRP"].update(st="on", parked=True, t_park=time.time() - 13 * 3600, t_pull=0)
+    P()["log"] = []
+    due(); cycle()
+    u14 = 10 / 1.4
+    ok("⑱ no movement need (held 60 only) ⇒ parks down to held + one order (60 + 7.14) — not to the last coin (the sell of a just-bought coin is "
+       "short by the buy fee ⇒ one refusal · a park to exactly 60 came back minutes later on the first fee dust)",
+       abs(X.trade["XRP"] - (60 + u14)) < 1e-5 and abs(X.flex["XRP"] - (440 - u14)) < 1e-5, (X.trade, X.flex))
+    ok("⑱ … and the notice says so", any("أمر واحد احتياطاً" in t and "ما تمسكه البوتات 60" in t for t in SENT[-2:]), SENT[-2:])
+    X.trade["XRP"] -= 0.02                                  # فرق عمولة الشراءات
+    n0 = len(X.posts)
+    for _ in range(4):
+        due(); cycle()
+    ok("⑱ fee dust afterwards ⇒ nothing comes back (four rounds)", not any(b.get("ccy") == "XRP" for p, b in X.posts[n0:]), posts_since(n0))
+    open(gsp, "w").write(g_old)
+    m.PX["XRP-USDT"] = 2.0; X.px["XRP"] = 2.0; X.lock.pop("XRP", None)
+
+    m.DEP_WAIT, m.DEP_POLL = 2.0, 0.05
+    _launch = m.launch
+    m.launch = lambda b: (True, "")
+    def fresh0(trade, flex):                  # من جديد — والأرصدة بعد جولة الركن الأولى (لا يسبق الركنُ النشرَ)
+        fresh(trade=trade, flex=flex)
+        X.trade.update(trade); X.flex.clear(); X.flex.update(flex); X.fund.clear()
+    fresh0({"USDT": 1000.0, "XRP": 20.0}, {"XRP": 500.0})
+    n0, s0 = len(X.posts), len(SENT)
+    PD = {"main": "XRP", "other": "SOL", "step_pct": 2, "main_value": 10, "dn_max": 5, "up_max": 0, "wallet": "W1"}
+    X.px["SOL"] = 150.0
+    r = m.deploy_pair(dict(PD))
+    pd_dir = os.path.join(R, r.get("dir") or "-")
+    ok("⑱ 🔀 a new two-coin bot: XRP in trading 20 < your grid's 95 + its 5 levels × 10 ⇒ the rest comes back from Earn first (to held 100 + "
+       "movement 45 + 20% = 154 ⇒ 134) and it is born whole (5 levels — was built with what trading had)",
+       r.get("ok") and r.get("dn") == 5 and abs(X.trade["XRP"] - 154) < 1e-6 and abs(X.flex["XRP"] - 366) < 1e-6
+       and posts_since(n0) == ["/api/v5/finance/savings/purchase-redempt", "/api/v5/asset/transfer"], (r, X.trade, X.flex, posts_since(n0)))
+    ok("⑱ … the reply and the usual pull notice say why",
+       "↩️ عاد 134 XRP من Earn" in r.get("msg", "") and any("↩️ سحب تلقائي — XRP: 134" in t and "🔀 نشر شبكة عملتين SOL/XRP" in t for t in SENT[s0:]),
+       (r.get("msg"), SENT[s0:]))
+    shutil.rmtree(pd_dir, ignore_errors=True)
+    fresh0({"USDT": 1000.0, "XRP": 20.0}, {"XRP": 500.0})
+    X.redeem_delay = 99
+    n0 = len(X.posts)
+    r = m.deploy_pair(dict(PD))
+    ok("⑱ the Earn coins not arrived within the wait ⇒ nothing deployed (no smaller bot) · it says to retry when the arrival notice comes",
+       not r.get("ok") and "⏳ يعود" in r.get("msg", "") and not m._pair_taken("SOL-XRP") and P()["ops"], (r, P()["ops"]))
+    X.redeem_delay = 0
+    for _ in range(3):
+        cycle(400)
+    r = m.deploy_pair(dict(PD))
+    ok("⑱ … it arrives (the pending move finishes) ⇒ deploying again builds it whole with no second pull",
+       not P()["ops"] and r.get("ok") and r.get("dn") == 5 and sum(1 for p, b in X.posts[n0:] if b.get("side") == "redempt") == 1, (r, P()["ops"], posts_since(n0)))
+    if r.get("dir"):
+        shutil.rmtree(os.path.join(R, r["dir"]), ignore_errors=True)
+    fresh0({"USDT": 1000.0, "XRP": 400.0}, {"XRP": 500.0})
+    n0 = len(X.posts)
+    E = m._dep_earn(KEYS, {"XRP": 50}, "x", held=True)
+    ok("⑱ trading already covers it ⇒ no move", not E and len(X.posts) == n0, (E, posts_since(n0)))
+    m.park_do({"act": "cfg", "on": False})
+    fresh0({"USDT": 1000.0, "XRP": 20.0}, {"XRP": 500.0})
+    n0 = len(X.posts)
+    ok("⑱ auto-park off ⇒ Earn is never touched by a deploy", not m._dep_earn(KEYS, {"XRP": 50}, "x", held=True) and len(X.posts) == n0, posts_since(n0))
+    m.park_do({"act": "cfg", "on": True})
+    fresh0({"USDT": 30.0, "XRP": 400.0}, {"USDT": 900.0})
+    n0 = len(X.posts)
+    r = m.deploy({"symbol": "XRP-USDT", "grid_pct": 1, "usd_value": 10, "g_type": "grid", "wallet": "W1"})
+    nb = [d for d in os.listdir(R) if d.startswith("xrp_")]
+    ok("⑱ ♾️ the same for every bot: dollars for its 15% drop (16 levels × $10) + your grid's 130 ⇒ back to 290 + 20% of it = 348 before it starts",
+       r.get("ok") and abs(X.trade["USDT"] - 348) < 1e-6 and "↩️ عاد 318 USDT" in r.get("msg", ""), (r, X.trade, nb))
+    for d in nb:
+        shutil.rmtree(os.path.join(R, d), ignore_errors=True)
+    EB = bot("bot_ext", {"symbol": "XRP-USDT", "bot_type": "grid", "usd_value": 10, "grid_percentage": 0.01, "min_price": 1.9}, {"current_price": 1.8})
+    fresh0({"USDT": 140.0, "XRP": 400.0}, {"USDT": 900.0})
+    m.PX["XRP-USDT"] = 1.8
+    bx = next(b for b in m.bot_dirs().values() if b["dir"] == EB)
+    n0 = len(X.posts)
+    r = m._bot_extend(bx, m.paths_of(bx)[0], True, {"min": 1.7})
+    ok("⑱ ↕️ an extension that buys at once (price 1.80 under the old floor 1.90 ⇒ 5 levels × $10 at market) ⇒ those dollars come back from Earn first",
+       r.get("ok") and X.trade["USDT"] > 140 + 49 and "redempt" in str(X.posts[n0:]) and "↩️ عاد" in r.get("msg", ""), (r, X.trade, posts_since(n0)))
+    shutil.rmtree(EB, ignore_errors=True)
+    m.PX["XRP-USDT"] = 2.0
+    m.launch = _launch
+    fresh(trade={"USDT": 156.0, "XRP": 600.0})
+
     # ── ⑭ لا مفتاح
     blob = json.dumps(P(), ensure_ascii=False) + json.dumps(m.park_view(), ensure_ascii=False) + json.dumps(m.earn_view(), ensure_ascii=False) + "".join(SENT)
     jr = read_logs(R)

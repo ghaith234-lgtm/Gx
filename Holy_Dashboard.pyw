@@ -4628,6 +4628,7 @@ def deploy_va(data):
            **({"first_src": "wallet", "wallet_q": round(wq, 12)} if w0 else {}),                 # 👛 v3.36.11
            "bot_id": "HR" + _hl.md5(os.path.abspath(full).encode()).hexdigest()[:10].upper(),     # 🆔 نفس معادلة المحرك (الرقابة تعرف أوامره)
            "auto_restart": bool(data.get("auto", True))}
+    _E = _dep_earn_bot(keys, cfg, sym, f"🚀 نشر بوت {sym}")                      # 🅿️ v3.37.1: الناقص من Earn قبل التشغيل
     save_json_atomic(os.path.join(full, f"config_{sym}.json"), cfg)
     eng_src, eng_script, _ = engine_for(cfg)
     with open(os.path.join(full, eng_script), "w", encoding="utf-8") as f:
@@ -4635,7 +4636,8 @@ def deploy_va(data):
     _drop_reinvest(full)
     b = {"dir": full, "cfg_path": os.path.join(full, f"config_{sym}.json"), "cfg": cfg, "symbol": sym}
     ok, msg = launch(b)
-    return {"ok": ok, "msg": ("✅ انطلق بوت مسار القيمة — " + sym + " · " + _va_cfg_txt(cfg)) if ok else msg, "dir": folder}
+    return {"ok": ok, "msg": ("✅ انطلق بوت مسار القيمة — " + sym + " · " + _va_cfg_txt(cfg) + (" · " + _dep_note(_E) if _dep_note(_E) else "")) if ok else msg,
+            "dir": folder}
 
 
 def va_w0_api(data):
@@ -6171,6 +6173,7 @@ def _bt_dry_cfg(kind, body, sym, spec, p0):
         g["_acc_price"] = lambda s: p0
         g["_okx_get"] = lambda *a, **k: {"code": "0", "data": [{"details": [{"ccy": sym.split("-")[0], "availBal": "1e18"}]}]}   # 🪜 الشبكي المتدرج: محفظة الاختبار هي الحَكَم
         g["bot_dirs"] = lambda: {}
+        g["_dep_earn"] = lambda *a, **k: {}                   # 🅿️ v3.37.1: الاختبار لا يلمس Earn أبداً (لا محفظة حقيقية ولا شبكة)
         fn = {"grid": deploy, "grid_range": deploy, "grid_plus": deploy, "grid_step": deploy_step, "dca": deploy_dca, "dca_buy": deploy_dca,
               "rec_buy": deploy_rec, "rec_sell": deploy_rec, "rec_va": deploy_va}[kind]
         b = dict(body)
@@ -24343,6 +24346,7 @@ def deploy_dca(data):
            "auto_restart": bool(data.get("auto", True))}
     if _plus:                                                      # ⚡ DCA+ (بيعي · شرائي)
         cfg.update({"dca_plus": True, "plus_rows": _plus})
+    _E = _dep_earn_bot(keys, cfg, sym, f"🚀 نشر بوت {sym}")                      # 🅿️ v3.37.1: الناقص من Earn قبل التشغيل
     save_json_atomic(os.path.join(full, f"config_{sym}.json"), cfg)
     eng_src, eng_script, _ = engine_for(cfg)
     with open(os.path.join(full, eng_script), "w", encoding="utf-8") as f:
@@ -24351,7 +24355,7 @@ def deploy_dca(data):
     b = {"dir": full, "cfg_path": os.path.join(full, f"config_{sym}.json"), "cfg": cfg, "symbol": sym}
     ok, msg = launch(b)
     _lbl = ("DCA+ شرائي" if cfg.get("dca_plus") else "DCA شرائي") if dn_type == "dca_buy" else ("DCA+ بيعي" if cfg.get("dca_plus") else "DCA بيعي")
-    return {"ok": ok, "msg": ("✅ بوت " + _lbl + " انطلق — " + sym) if ok else msg}
+    return {"ok": ok, "msg": ("✅ بوت " + _lbl + " انطلق — " + sym + (" · " + _dep_note(_E) if _dep_note(_E) else "")) if ok else msg}
 
 def deploy_rec(data):
     """🔁 v3.25.0: ينشئ بوت دوري (شراء/بيع متكرر). الإعدادات تثبت من الإنشاء — من الكرت: إيقاف الأمر الدوري · ⚖️ نسبة إعادة الاستثمار · البيع · السحب."""
@@ -24426,6 +24430,7 @@ def deploy_rec(data):
            "amt_usd": True,                                     # 💵 v3.25.1: البيعي يبيع عملات بقيمة المبلغ بالدولار
            "bot_id": "HR" + _hl.md5(os.path.abspath(full).encode()).hexdigest()[:10].upper(),     # 🆔 نفس معادلة المحرك (الرقابة تعرف أوامره)
            "auto_restart": bool(data.get("auto", True))}
+    _E = _dep_earn_bot(keys, cfg, sym, f"🚀 نشر بوت {sym}")                      # 🅿️ v3.37.1: الناقص من Earn قبل التشغيل
     save_json_atomic(os.path.join(full, f"config_{sym}.json"), cfg)
     eng_src, eng_script, _ = engine_for(cfg)
     with open(os.path.join(full, eng_script), "w", encoding="utf-8") as f:
@@ -24434,7 +24439,7 @@ def deploy_rec(data):
     b = {"dir": full, "cfg_path": os.path.join(full, f"config_{sym}.json"), "cfg": cfg, "symbol": sym}
     ok, msg = launch(b)
     _lbl = "دوري شرائي" if not sell else "دوري بيعي"
-    return {"ok": ok, "msg": ("✅ بوت " + _lbl + " انطلق — " + sym) if ok else msg, "dir": folder}
+    return {"ok": ok, "msg": ("✅ بوت " + _lbl + " انطلق — " + sym + (" · " + _dep_note(_E) if _dep_note(_E) else "")) if ok else msg, "dir": folder}
 
 # ═══════════ 🪜 v3.36.15: الشبكي المتدرج — جدول ما قبل النشر + النشر ═══════════
 #   المعادلة نفس المحرك بالحرف (main_step.py → step_layout) ⇒ الجدول = المحرك (v3615_test يقارنهم خانة خانة)
@@ -24710,7 +24715,8 @@ def pair_plan(data, px=None, _deploy=False):
     elif dn_why == "max":
         notes.append(f"⬇️ مجموع المستويات {PAIR_MAX_LV} على الأكثر — بقي للشراءات تحت {dn} مستوى")
     if (am is None and dn > 0) or (ao is None and up > 0):
-        notes.append("💼 ما لم تحدّد كميته يُؤخذ من الحر في محفظتك عند النشر — وإن لم يكفِ يتوقف البوت عند آخر مستوى يكفيه")
+        notes.append("💼 ما لم تحدّد كميته يُؤخذ من الحر في محفظتك عند النشر — وإن لم يكفِ يعود الناقص من Earn المرن قبل النشر (إذا كان الركن "
+                     "التلقائي يعمل)، وإلا يتوقف البوت عند آخر مستوى يكفيه")
     cf = (1 + g) * (1 - PAIR_FEE) ** 4 * (1 - PAIR_SPREAD) ** 4      # العمولات الأربع + فرق السعر بكل أمر
     ms = _pair_min_step()
     errs = []
@@ -24836,6 +24842,9 @@ def deploy_pair(data):
     tk = _pair_taken(a["sym"])
     if tk:
         return {"ok": False, "msg": f"⛔ يوجد «شبكة عملتين» على {a['other']}/{a['main']} ({tk}) — واحد لكل زوج · احذفه أولاً"}
+    # 🅿️ v3.37.1 (المالك 05-12: «سوي العملتين اذا سويت بوت جديد»): الناقص من العملتين يعود من Earn أولاً وننتظر وصوله ⇒ لا يُبنى أصغر
+    _E = _dep_earn(keys, {a["main"]: P["main_need"], a["other"]: P["other_need"]}, f"🔀 نشر شبكة عملتين {a['other']}/{a['main']}", held=True,
+                   units={a["main"]: a["mv"], a["other"]: a["mv"] / float(P["r0"] or 1)})
     short = {}
     for ccy, need, key in ((a["main"], P["main_need"], "main_amount"), (a["other"], P["other_need"], "other_amount")):
         if need <= 0:
@@ -24844,6 +24853,8 @@ def deploy_pair(data):
         if fr is None:
             return {"ok": False, "msg": cl}
         if fr + 1e-12 < need:
+            if ccy in _dep_waiting(_E):
+                return {"ok": False, "msg": _dep_wait_msg(_E, [ccy])}
             short[key] = (fr, cl, need, ccy)
     capped = []
     if short:                                          # 🔀 v3.36.80: «اذا ما يوجد عملات يتوقف» — يتوقف عند آخر مستوى يكفيه الحر (كان: يرفض)
@@ -24876,7 +24887,8 @@ def deploy_pair(data):
                 + (f"ربح الدورة ≈ `{P['cycle_usd']:.4f}` USDT بعد العمولات الأربع — الربح يذهب إلى الدولار" if a["pt"] == "usd" else
                    f"ربح الدورة ≈ `{P['cycle_main']:.6g} {a['main']}` بعد العمولات الأربع"))
     return {"ok": ok, "msg": (f"🔀 انتشرت «شبكة عملتين» وانطلقت — {a['other']}/{a['main']} · البداية {float(P['r0']):.8g} · {P['dn']} تحت · {P['up']} فوق"
-                              + (" · ⚠️ " + " · ".join(capped) + " — يتوقف البوت عند آخر مستوى يكفيه" if capped else "")) if ok else msg,
+                              + (" · ⚠️ " + " · ".join(capped) + " — يتوقف البوت عند آخر مستوى يكفيه" if capped else "")
+                              + (" · " + _dep_note(_E) if _dep_note(_E) else "")) if ok else msg,
             "dir": folder, "dn": P["dn"], "up": P["up"]}
 
 
@@ -24906,7 +24918,10 @@ def deploy_step(data):
     if _tk:
         return {"ok": False, "msg": f"⛔ يوجد شبكي متدرج على {a['sym']} ({_tk}) — واحد لكل عملة · احذفه أولاً"}
     need = float(P["tot"]["coins"] or 0)
-    if need > 0:
+    _E = {}
+    if need > 0:                                    # 🅿️ v3.37.1: عملات المستويات فوق السعر — الناقص يعود من Earn أولاً (ينتظر وصوله)
+        _E = _dep_earn(keys, {a["base"]: need}, f"🪜 نشر شبكي متدرج {a['sym']}", held=True,
+                       units={a["base"]: a["Q"] / float(P["P0"] or 1), a["sym"].split("-")[1]: a["Q"]})
         r = _okx_get(f"/api/v5/account/balance?ccy={a['base']}", keys["api_key"], keys["secret_key"], keys["passphrase"])
         if not r or str(r.get("code")) != "0" or not isinstance(r.get("data"), list) or not r["data"]:
             return {"ok": False, "msg": "تعذّر قراءة رصيد المحفظة من OKX — أعد المحاولة"}
@@ -24924,8 +24939,10 @@ def deploy_step(data):
                 continue
         free = max(0.0, av - claims)
         if free + 1e-12 < need:
+            if _dep_waiting(_E):
+                return {"ok": False, "msg": _dep_wait_msg(_E, _dep_waiting(_E))}
             return {"ok": False, "msg": f"⛔ مستويات عملاتك فوق السعر تحتاج {need:.8g} {a['base']} — الحر بمحفظتك {free:.8g} "
-                                        f"(بعد ما تحتاجه بوتاتك الأخرى {claims:.8g}) · قلّل المستويات أو اجعلها 0"}
+                                        f"(بعد ما تحتاجه بوتاتك الأخرى {claims:.8g}) · قلّل المستويات أو اجعلها 0" + (" · " + _dep_note(_E) if _dep_note(_E) else "")}
     _ri = None                                    # 💠 v3.36.18: إعادة الاستثمار من أول بيعة (نموذج النشر — والاختبار التجريبي يقرأها منه)
     if data.get("reinvest"):
         try:
@@ -24944,6 +24961,7 @@ def deploy_step(data):
            "auto_restart": bool(data.get("auto", True))}
     if _ri is not None:
         cfg["reinvest"], cfg["reinvest_pct"] = True, _ri          # 🪜 المحرك يعيد الاستثمار من أول بيعة (بلا غلاف)
+    _E.update(_dep_earn_bot(keys, cfg, a["sym"], f"🪜 نشر شبكي متدرج {a['sym']}", only={a["sym"].split("-")[1]}))   # 🅿️ دولار شراءاته
     save_json_atomic(os.path.join(full, f"config_{a['sym']}.json"), cfg)
     eng_src, eng_script, _ = engine_for(cfg)
     with open(os.path.join(full, eng_script), "w", encoding="utf-8") as fh:
@@ -24955,7 +24973,8 @@ def deploy_step(data):
         tg_send(f"🪜 *تم نشر شبكي متدرج*\nالعملة: `{a['sym']}`\nالبداية: `{float(P['P0']):.8g}`\n"
                 f"`{a['N']}` بيعات لكل شراء · أول بيعة `{a['d1'] * 100:g}%` · بين البيعات `{a['d'] * 100:g}%` · "
                 f"الشراء `{a['G'] * 100:g}%` · `{a['Q']:g}$` لكل شراء" + (f"\n💠 إعادة استثمار `{_ri:g}%` من أول بيعة" if _ri is not None else ""))
-    return {"ok": ok, "msg": (f"🪜 انتشر الشبكي المتدرج وانطلق — {a['sym']} · البداية {float(P['P0']):.8g}") if ok else msg, "dir": folder}
+    return {"ok": ok, "msg": (f"🪜 انتشر الشبكي المتدرج وانطلق — {a['sym']} · البداية {float(P['P0']):.8g}" + (" · " + _dep_note(_E) if _dep_note(_E) else ""))
+            if ok else msg, "dir": folder}
 
 
 def step_audit(b, st):
@@ -25144,6 +25163,7 @@ def deploy(data):
            "auto_restart": bool(data.get("auto", True))}
     if _ri is not None:
         cfg["reinvest"], cfg["reinvest_pct"] = True, _ri          # launch() يشغّل reinvest.py من أول لحظة (نفس قرار زر الكرت)
+    _E = {} if is_demo else _dep_earn_bot(keys, cfg, sym, f"🚀 نشر بوت {sym}")    # 🅿️ v3.37.1: الناقص من Earn قبل التشغيل
     save_json_atomic(os.path.join(full, f"config_{sym}.json"), cfg)
     if is_demo:
         srcp = find_script("demo.py")
@@ -25161,7 +25181,8 @@ def deploy(data):
         tg_send(f"🚀 *تم نشر بوت جديد!*\nالعملة: `{sym}`\nالنمط: `{'DEMO' if is_demo else 'REAL'}`\nالشبكة: `{grid*100:.2f}%`"
                 + (f"\n💠 إعادة الاستثمار: `{_ri:g}%` من أول دورة" if _ri is not None else ""))
     _gl = {"grid_range": "جرد نطاق", "grid_plus": "Grid+"}.get(g_type, "DEMO" if is_demo else "إنفنتي جرد")
-    return {"ok": ok, "msg": ("🚀 انتشر وانطلق (" + _gl + ") " + sym + (f" · 💠 إعادة الاستثمار {_ri:g}% من أول دورة" if _ri is not None else "")) if ok else msg}
+    return {"ok": ok, "msg": ("🚀 انتشر وانطلق (" + _gl + ") " + sym + (f" · 💠 إعادة الاستثمار {_ri:g}% من أول دورة" if _ri is not None else "")
+                              + (" · " + _dep_note(_E) if _dep_note(_E) else "")) if ok else msg}
 
 def edit_bot(b, data):
     upd, restart_needed = {}, False
@@ -25220,6 +25241,29 @@ def _ext_free(b, ccy):
     return (float(fr), "") if fr is not None else (None, str(why))
 
 
+def _bot_keys(b):
+    c = (b or {}).get("cfg") or {}
+    return {k: str(c.get(k) or "").strip() if k == "api_key" else str(c.get(k) or "") for k in ("api_key", "secret_key", "passphrase")}
+
+
+def _ext_earn(b, ccy):
+    """🅿️ v3.37.1 للعرض في نافذة التمديد: (ما في Earn المرن من العملة, الركن التلقائي يعمل؟) — None إن كانت المحفظة لا تنقل Earn"""
+    try:
+        w = _pk_wallets().get(_gd_wid(_bot_keys(b)["api_key"]))
+        if not w or (b.get("cfg") or {}).get("is_demo"):
+            return None, False
+        return round(_pk_flex(w["name"], str(ccy).upper()), 10), bool(park_cfg()["on"])
+    except Exception:
+        return None, False
+
+
+def _ext_earn_hint(b, ccy):
+    fx, on = _ext_earn(b, ccy)
+    if fx and fx > 0 and not on:
+        return f" · في Earn {fx:.8g} {ccy} — شغّل الركن التلقائي ليعيد البرنامج الناقص منه تلقائياً، أو انقله بنفسك"
+    return ""
+
+
 def _ext_num(v, k):
     """رقم من نموذج التمديد: فارغ ⇒ None · غير رقم أو سالب ⇒ ValueError"""
     x = (v or {}).get(k)
@@ -25260,7 +25304,8 @@ def _bot_extend(b, sp, apply, v):
         bp = [p for p in bp if p > 0]
         return {"ok": True, "kind": bt, "sym": sym, "base": base, "quote": quote, "cp": cp, "g": g, "usd": usd, "min": mn, "lo": lo, "up": up,
                 "low_buy": min(bp) if bp else 0.0, "paused": bool(st.get("pause_buy") or float(st.get("buy_floor") or 0) > 0),
-                "free": fr, "free_why": why, "free_base": frb, "free_base_why": whyb, "demo": bool(c.get("is_demo"))}
+                "free": fr, "free_why": why, "free_base": frb, "free_base_why": whyb, "demo": bool(c.get("is_demo")),
+                "earn": _ext_earn(b, quote)[0], "earn_base": _ext_earn(b, base)[0] if (rng and up > 0) else None, "pk_on": bool(_ext_earn(b, quote)[1])}
     try:
         n_min, n_lo, n_up = _ext_num(v, "min"), _ext_num(v, "lo"), _ext_num(v, "up")
     except Exception:
@@ -25300,10 +25345,15 @@ def _bot_extend(b, sp, apply, v):
             upd["upper_price"] = n_up
             said.append(f"الحد الأعلى {n_up:g} (كان {up:g})" if n_up > 0 else f"بلا حد أعلى (كان {up:g})")
         bottom_old, bottom_new = max(lo, mn), (n_lo if "lower_price" in upd else max(lo, mn))
+    now_n = _ext_rungs(bottom_old, max(bottom_new, cp), g) if (0 < cp < bottom_old and bottom_new < bottom_old) else 0
+    up_n = (_ext_rungs(min(cp, n_up) if n_up > 0 else cp, up, g) if (rng and "upper_price" in upd and 0 < up < cp) else 0)
+    # 🅿️ v3.37.1: ما يُنفَّذ فوراً بسعر السوق (درجات عبرها السعر) يحتاج رصيده الآن ⇒ الناقص يعود من Earn أولاً وننتظر وصوله
+    _E = _dep_earn(_bot_keys(b), {quote: now_n * usd, base: (up_n * usd / cp) if cp > 0 else 0}, f"↕️ تمديد {sym}", held=True)
+    if _dep_waiting(_E):
+        return {"ok": False, "msg": _dep_wait_msg(_E, _dep_waiting(_E))}
     write_cfg_keys(b["cfg_path"], upd)
     b["cfg"] = {**c, **upd}
-    now_n = _ext_rungs(bottom_old, max(bottom_new, cp), g) if (0 < cp < bottom_old and bottom_new < bottom_old) else 0
-    msg = "↕️ تم التمديد — " + " · ".join(said) + " · يطبّقه البوت خلال ثوانٍ"
+    msg = "↕️ تم التمديد — " + " · ".join(said) + " · يطبّقه البوت خلال ثوانٍ" + (" · " + _dep_note(_E) if _dep_note(_E) else "")
     if now_n > 0:
         msg += f" · السعر الآن تحت الحد السابق ⇒ يشتري نحو {now_n} درجة عبرها السعر بأمر واحد بسعر السوق"
     if rng and "upper_price" in upd and 0 < up < cp:
@@ -25364,6 +25414,7 @@ def _pair_extend(b, sp, apply, v):
         return {"ok": True, "kind": "grid_pair", "sym": sym, "main": mn, "other": oth, "g": g, "mv": mv, "r0": r0, "lo": lo, "hi": hi, "n": len(js),
                 "dn": int(pr.get("dn") or 0), "up": int(pr.get("up") or 0), "r_lo": r0 * (1 + g) ** lo, "r_hi": r0 * (1 + g) ** (hi + 1),
                 "ratio": float(st.get("ratio") or 0), "free_m": fm, "why_m": wm, "free_o": fo, "why_o": wo, "pending": pend, "alive": alive,
+                "earn_m": _ext_earn(b, mn)[0], "earn_o": _ext_earn(b, oth)[0], "pk_on": bool(_ext_earn(b, mn)[1]),
                 "eng_old": bool(_safe(_eng_old, b, default=False)),                    # 🧬 v3.37.0: محرك المجلد أقدم من ميزة التمديد
                 "pb": bool(st.get("pause_buy") or float(st.get("buy_floor") or 0) > 0), "ps": bool(st.get("pause_sell") or float(st.get("sell_ceiling") or 0) > 0)}
     eold = bool(_safe(_eng_old, b, default=False))
@@ -25381,6 +25432,8 @@ def _pair_extend(b, sp, apply, v):
     if len(js) + kd + ku > 2000:
         return {"ok": False, "msg": f"عدد المستويات بعد التمديد أكبر من 2000 (الآن {len(js)})"}
     need_m, need_o = _pair_ext_need(pr, lo, hi, kd, ku)
+    # 🅿️ v3.37.1: الناقص يعود من Earn أولاً وننتظر وصوله (كان: يُرفض والعملات في Earn لا تُحسب)
+    _E = _dep_earn(_bot_keys(b), {mn: need_m if kd > 0 else 0, oth: need_o if ku > 0 else 0}, f"↕️ تمديد شبكة عملتين {oth}/{mn}", held=True)
     for ccy, need, k in ((mn, need_m, kd), (oth, need_o, ku)):
         if k <= 0:
             continue
@@ -25388,15 +25441,18 @@ def _pair_extend(b, sp, apply, v):
         if fr is None:
             return {"ok": False, "msg": f"تعذّر التحقق من {ccy} الحر في المحفظة ({why}) — لم يتغيّر شيء"}
         if need > fr * (1 + 1e-9) + 1e-12:
-            return {"ok": False, "msg": f"{ccy} الحر في حساب التداول ({fr:.8g}) لا يكفي ({need:.8g} مطلوب) — قلّل عدد المستويات "
-                                        f"(العملات المركونة في Earn لا تُحسب)"}
+            if ccy in _dep_waiting(_E):
+                return {"ok": False, "msg": _dep_wait_msg(_E, [ccy])}
+            return {"ok": False, "msg": f"{ccy} الحر في حساب التداول ({fr:.8g}) لا يكفي ({need:.8g} مطلوب) — قلّل عدد المستويات"
+                                        + (" · " + _dep_note(_E) if _dep_note(_E) else _ext_earn_hint(b, ccy))}
     rid = str(int(time.time() * 1000))
     upd = {"ext_req": {"id": rid, "dn": kd, "up": ku, "ts": time.time()},
            "down_levels": int(float(c.get("down_levels") or 0)) + kd, "up_levels": int(float(c.get("up_levels") or 0)) + ku}
     write_cfg_keys(b["cfg_path"], upd)
     b["cfg"] = {**c, **upd}
     said = ([f"{kd} مستوى تحت ({need_m:.8g} {mn})"] if kd else []) + ([f"{ku} مستوى فوق ({need_o:.8g} {oth} من محفظتك)"] if ku else [])
-    msg = "↕️ تم طلب التمديد — " + " · ".join(said) + (" · يطبّقه البوت خلال ثوانٍ" if alive else " · البوت متوقف: يطبّقه حين تشغّله")
+    msg = ("↕️ تم طلب التمديد — " + " · ".join(said) + (" · يطبّقه البوت خلال ثوانٍ" if alive else " · البوت متوقف: يطبّقه حين تشغّله")
+           + (" · " + _dep_note(_E) if _dep_note(_E) else ""))
     log_event(f"↕️ تمديد {sym}: " + " · ".join(said))
     _tg_b(b, f"↕️ *تمديد* — `{sym}`\n" + "\n".join(said))
     return {"ok": True, "msg": msg, "upd": upd}
@@ -27792,7 +27848,7 @@ def _pk_flush():
 
 
 def _pk_log(P, op, ok, msg):
-    P["log"].insert(0, {"t": time.time(), "w": op.get("w"), "ccy": op.get("ccy"), "kind": op.get("kind"), "amt": op.get("amt"),
+    P["log"].insert(0, {"t": time.time(), "id": op.get("id"), "w": op.get("w"), "ccy": op.get("ccy"), "kind": op.get("kind"), "amt": op.get("amt"),
                         "usd": op.get("usd"), "ok": bool(ok), "msg": str(msg)[:300]})
     del P["log"][PARK_LOG_N:]
 
@@ -28037,15 +28093,22 @@ def _pk_done(P, op, ok, msg, note=None):
         _pk_note(op["ccy"], op["kind"], note)
 
 
-def _pk_step(op, keys, now):
+_PK_STEP_LOCK = threading.Lock()   # 🅿️ v3.37.1: خطوة واحدة في كل مرة (جولة الركن + سحب النشر من خيطين) ⇒ لا إرسال مكرر لنفس الحركة
+
+
+def _pk_step(op, keys, now, fast=False):
     """خطوة واحدة (أو اثنتان متتاليتان) من حركة محفوظة · الرد الضائع يُحسم من المنصة قبل أي إرسال ثانٍ ·
-    الإعادة والتحقق بمهلة (لا طلب كل 30 ثانية)"""
-    if now < float(op.get("t_next") or 0):
+    الإعادة والتحقق بمهلة (لا طلب كل 30 ثانية) — fast: سحب النشر ينتظر الوصول ثوانيَ فيعيد المحاولة دون مهلة الدقيقتين"""
+    if not fast and now < float(op.get("t_next") or 0):
         return
-    try:
-        _pk_step0(op, keys, now)
-    finally:
-        _pk_flush()
+    with _PK_STEP_LOCK:
+        with _PK_LOCK:
+            if not any(o is op for o in _pk_load()["ops"]):
+                return                                  # أنهاها الخيط الآخر
+        try:
+            _pk_step0(op, keys, now)
+        finally:
+            _pk_flush()
 
 
 def _pk_step0(op, keys, now):
@@ -28464,6 +28527,146 @@ def park_do(data):
         _pk_step(op, W[wid]["keys"], time.time())
         return {"ok": True, "msg": f"↩️ يعود {ccy} من Earn إلى التداول الآن — يصلك إشعار حين يكتمل"}
     return {"ok": False, "msg": "طلب غير معروف"}
+
+
+def _dep_avail(ks, c):
+    """المتاح الآن من عملة في حساب التداول (قراءة مباشرة) — None لو تعذّرت"""
+    r = _okx_get(f"/api/v5/account/balance?ccy={c}", *ks)
+    if not r or str(r.get("code")) != "0" or not isinstance(r.get("data"), list) or not r["data"]:
+        return None
+    av = 0.0
+    for dd in (r["data"][0].get("details") or []):
+        if str(dd.get("ccy") or "").upper() == c:
+            av = max(0.0, float(dd.get("availBal") or 0))
+    return av
+
+
+DEP_WAIT, DEP_POLL = 20.0, 3.0      # 🅿️ v3.37.1: النشر ينتظر وصول ما يعود من Earn حتى 20 ثانية (محاولة كل 3 ثوانٍ)
+
+
+def _dep_earn(keys, want, why, held=False, units=None, wait=None):
+    """🅿️ v3.37.1 (المالك 05-12: «اذا سويت بوت جديد ياخذ من الearn … العملتين … ولكل البوتات»): قبل نشر بوت أو تمديده — إذا كان
+    حساب التداول لا يكفيه (بعد حاجة بوتاتك الأخرى) والركن التلقائي يعمل ⇒ يعود الناقص من Earn المرن الآن (حتى حد الإبقاء نفسه الذي يحفظه
+    الركن ⇒ لا سحب ثانٍ بعد دقائق) وننتظر وصوله ثوانيَ ⇒ البوت يبدأ بحجمه كاملاً (🔀 كان يُبنى أصغر: النشر يقرأ التداول فقط).
+    want = {عملة: ما يحتاجه البوت الجديد} (يُستدعى قبل حفظ إعداده ⇒ حاجة الآخرين وحدها) · held=True: كمية يمسكها كلها (دفترا 🔀 ·
+    عملات 🪜 فوق السعر) ⇒ بلا نسبة فوقها · units = أمر واحد للبوت الجديد بكل عملة (احتياط الركن نفسه).
+    ⇒ {عملة: {"st": "ok" | "wait" | "fail" | "busy", "amt", "msg"}} — بلا ركن أو بلا نقص ⇒ لا مفتاح.
+    نقل Earn ↔ التداول فقط (لا أمر تداول) · الإشعار نفسه لكل حركة («↩️ سحب تلقائي» مع السبب)."""
+    out = {}
+    try:
+        cf = park_cfg()
+        if not cf["on"] or not want:
+            return out
+        k = str((keys or {}).get("api_key") or "").strip()
+        wid = _gd_wid(k) if k else ""
+        w = _pk_wallets().get(wid)
+        if not w:
+            return out
+        ks = w["keys"]
+        need, _who = _pk_needs(wid, w.get("ex"))
+        hold = dict(_PK_HOLD.get((wid, w.get("ex"))) or {})
+        unit = dict(_PK_UNIT.get((wid, w.get("ex"))) or {})
+    except Exception:
+        return out
+    mine = []
+    for c, q in want.items():
+        c = str(c or "").upper()
+        try:
+            q = float(q or 0)
+        except Exception:
+            continue
+        if not (q > 0 and math.isfinite(q)) or not re.fullmatch(r"[A-Z0-9]{1,15}", c):
+            continue
+        nd_o = float(need.get(c) or 0)
+        av = _safe(_dep_avail, ks, c, default=None)
+        if av is None or av + 1e-12 >= nd_o + q:
+            continue                                     # يكفيه حساب التداول (أو لا قراءة ⇒ لا حركة)
+        nd, hd = nd_o + q, min(nd_o, float(hold.get(c) or 0)) + (q if held else 0.0)
+        u = max(float(unit.get(c) or 0), float((units or {}).get(c) or 0))
+        gap = _pk_band(nd, hd, cf["keep"] / 100.0, u) - av
+        fu, fx = _safe(_pk_read, ks, c, default=(None, None)) or (None, None)
+        fx = _pk_flex(w["name"], c) if fx is None else float(fx)
+        px = _earn_px(c)
+        amt = min(fx, gap)
+        if not (amt > 0) or not (px > 0) or amt * px < 0.5:
+            continue                                     # لا شيء في Earn المرن من هذه العملة
+        with _PK_LOCK:
+            P = _pk_load()
+            cur = next((o for o in P["ops"] if o.get("wid") == wid and o.get("ccy") == c), None)
+            if cur is not None and cur.get("kind") == "pull":
+                mine.append((c, cur))                    # سحب جارٍ لها أصلاً ⇒ ننتظره
+                continue
+            if cur is not None:
+                out[c] = {"st": "busy", "amt": 0.0, "msg": f"حركة Earn جارية على {c} — تكمل ثم يُسحب ما ينقص"}
+                continue
+            op = _pk_new_op(P, wid, w, c, "pull", amt, f"{why}: يحتاج {q:.8g} {c} والمتاح في التداول {av:.8g} (بعد حاجة بوتاتك الأخرى "
+                                                       f"{nd_o:.8g}) ⇒ يعود من Earn حتى {av + amt:.8g}", px)
+            for kk in [kk for kk in PARK_URGENT if kk[0] == wid and kk[1] == c]:
+                PARK_URGENT.pop(kk, None)
+        mine.append((c, op))
+    t0 = time.time()
+    wait = DEP_WAIT if wait is None else float(wait)
+    while mine:
+        with _PK_LOCK:
+            live = [(c, o) for c, o in mine if any(x is o for x in _pk_load()["ops"])]
+        if not live or time.time() - t0 > wait:
+            break
+        for c, o in live:
+            _safe(_pk_step, o, ks, time.time(), True, default=None)
+        with _PK_LOCK:
+            if not any(any(x is o for x in _pk_load()["ops"]) for c, o in mine):
+                break
+        time.sleep(DEP_POLL)
+    with _PK_LOCK:
+        P = _pk_load()
+        for c, o in mine:
+            if any(x is o for x in P["ops"]):
+                out[c] = {"st": "wait", "amt": float(o.get("amt") or 0),
+                          "msg": f"⏳ يعود {o.get('amt')} {c} من Earn — لم يصل بعد، يكمل تلقائياً ويصلك إشعار حين يصل"}
+                continue
+            lg = next((x for x in P["log"] if x.get("id") == o.get("id")), None) or {}
+            if lg.get("ok"):
+                out[c] = {"st": "ok", "amt": float(o.get("amt") or 0), "msg": f"↩️ عاد {o.get('amt')} {c} من Earn إلى التداول"}
+            else:
+                out[c] = {"st": "fail", "amt": 0.0, "msg": f"⚠️ تعذّر سحب {c} من Earn — {lg.get('msg') or 'لم يكتمل'}"}
+    if mine:
+        _PK_WAKE.set()
+    return out
+
+
+def _dep_note(E):
+    """سطر النشر/التمديد عن سحب Earn (فارغ لو لا حركة)"""
+    return " · ".join(v["msg"] for v in (E or {}).values() if v.get("msg"))
+
+
+def _dep_waiting(E):
+    """عملة ما زالت في الطريق من Earn أو حركة جارية ⇒ النشر الذي يحتاجها فوراً ينتظر"""
+    return [c for c, v in (E or {}).items() if v.get("st") in ("wait", "busy")]
+
+
+def _dep_earn_bot(keys, cfg, sym, why, only=None):
+    """🅿️ v3.37.1: نشر بوت ⇒ حاجته الأولى = ما يصرفه خلال تحرك 15% ضده (حساب الركن نفسه لبوت بلا حالة بعد) ⇒ _dep_earn · ديمو ⇒ لا شيء"""
+    if (cfg or {}).get("is_demo"):
+        return {}
+    try:
+        b = {"cfg": cfg, "symbol": sym}
+        cp = float(PX.get(sym) or 0) or float(_safe(_acc_price, sym, default=0) or 0)
+        if not (cp > 0):
+            return {}
+        want = _safe(_pk_future, b, {}, cp, default={}) or {}
+        if only:
+            want = {c: q for c, q in want.items() if c in only}
+        return _dep_earn(keys, want, why, units=_safe(_pk_unit, b, {}, cp, default={}) or {})
+    except Exception:
+        return {}
+
+
+def _dep_wait_msg(E, cs):
+    """رسالة رفض النشر/التمديد ما دامت عملته في الطريق من Earn"""
+    c = cs[0]
+    v = (E or {}).get(c) or {}
+    return (f"⏳ يعود {v.get('amt') or ''} {c} من Earn لهذا الطلب ولم يصل بعد — أعد المحاولة بعد دقيقة حين يصلك إشعار وصوله (لم يتغيّر شيء)"
+            if v.get("st") == "wait" else f"⏳ حركة Earn جارية على {c} — أعد المحاولة بعد دقيقة (لم يتغيّر شيء)")
 
 
 def earn_do(data):
@@ -38283,9 +38486,12 @@ async function extOpen(dir){let I=null;try{I=await api('/api/control',{dir,actio
   showModal(`<h2>↕️ ${rng?'توسيع المدى':'تمديد الشبكة للأسفل'} — ${gEsc(I.sym)}</h2>
     <table class="dntbl" style="margin-bottom:12px"><tbody>${row('السعر الآن',stN(I.cp))}
       ${rng?row('المدى الحالي (أدنى ↔ أعلى)',`${I.lo>0?stN(I.lo):'بلا حد'} ↔ ${I.up>0?stN(I.up):'بلا حد'}`):row('أدنى سعر الآن',I.min>0?stN(I.min):'بلا حد')}
-      ${row('نسبة الشبكة',`${+(I.g*100).toFixed(4)}%`)}${row('قيمة الأمر',`${+I.usd} ${q}`)}${row(`${q} الحر في المحفظة`,fr)}
+      ${row('نسبة الشبكة',`${+(I.g*100).toFixed(4)}%`)}${row('قيمة الأمر',`${+I.usd} ${q}`)}${row(`${q} الحر في المحفظة`,fr)}${extEarnRow(I.earn,q,I.pk_on)}
       ${rng&&I.up>0?row(`${gEsc(I.base||'')} الحر في المحفظة`,I.free_base!=null?`${f4(+I.free_base)} ${gEsc(I.base||'')}`:`— <small style="color:var(--mut2)">${gEsc(I.free_base_why||'')}</small>`):''}</tbody></table>${body}`);
   extPrev()}
+/* 🅿️ v3.37.1: ما في Earn المرن — الركن التلقائي يعيد منه ما ينقص التمديد قبل تطبيقه */
+function extEarnRow(x,c,on){return x>0?`<tr><td style="text-align:right">${gEsc(c)} في Earn المرن</td><td class="num">${f4(+x)} ${gEsc(c)}<br><small style="color:var(--mut2)">${on?'يعود منه الناقص تلقائياً قبل التطبيق':'الركن التلقائي متوقف — لا يُسحب منه'}</small></td></tr>`:''}
+function extEarnOk(I,need,free,earn){return !!(I&&I.pk_on&&earn>0&&free!=null&&need<=free+earn+1e-12)}
 function extSet(k,v){const e=$('#ext_'+k);if(e){e.value=v>0?stN(v):'0';(EXT&&EXT.I&&EXT.I.kind==='grid_pair'?extPrevPair:extPrev)()}}
 function extStep(k,n){const I=EXT&&EXT.I;if(!I)return;const g=+I.g||0;
   const b={min:I.min,lo:I.lo,up:I.up}[k];if(!(b>0&&g>0))return;
@@ -38298,7 +38504,8 @@ function extPrev(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind==='grid
     else L.push('بلا حد — يكمل الشراء درجة بعد درجة حتى ينفد الدولار');
     if(nNow>0)L.push(`⚡ السعر الآن تحت الحد الحالي ⇒ نحو <b class="num">${nNow}</b> درجة عبرها السعر تُشترى فوراً بأمر واحد بسعر السوق (نحو <b class="num">${(nNow*usd).toFixed(2)}</b> ${q}) — أرخص من مستوياتها`);
     if(I.free!=null&&usd>0){const now=nNow*usd,all=v>0?extRungs(old,v,g)*usd:Infinity;
-      if(now>I.free+1e-9)L.push(`⚠️ الدولار الحر لا يكفي الشراء الفوري كله — يشتري البوت ما يكفيه الآن، ويكمل الباقي حين يتوفر الدولار`);
+      if(now>I.free+1e-9&&extEarnOk(I,now,I.free,+I.earn))L.push(`↩️ الدولار الحر لا يكفي الشراء الفوري — يعود الناقص (نحو <b class="num">${(now-I.free).toFixed(2)}</b> ${q}) من Earn أولاً ثم يُطبَّق التمديد`);
+      else if(now>I.free+1e-9)L.push(`⚠️ الدولار الحر لا يكفي الشراء الفوري كله — يشتري البوت ما يكفيه الآن، ويكمل الباقي حين يتوفر الدولار`);
       else if(all>I.free+1e-9)L.push(`ℹ️ الدولار الحر يكفي نحو <b class="num">${Math.floor(I.free/usd)}</b> درجة — أضف دولاراً قبل أن يصل السعر إلى الباقي`);
       else L.push('✅ الدولار الحر يكفي كل الدرجات الجديدة')}
     if(I.paused)L.push('⏸ الشراء موقوف الآن — الدرجات الجديدة تنتظر الاستئناف')};
@@ -38337,7 +38544,7 @@ function extPair(){const I=EXT.I,MN=gEsc(I.main||''),O=gEsc(I.other||'');   // �
   showModal(`<h2>↕️ تمديد «شبكة عملتين» — ${O}/${MN}</h2>
     <table class="dntbl" style="margin-bottom:12px"><tbody>${row('⚖️ النسبة الآن',pairQ(I.ratio,8))}${row('المستويات الآن (تحت · فوق)',`${I.dn} · ${I.up}`)}
       ${row('أدنى نسبة شراء ↔ أعلى نسبة بيع',`${pairQ(I.r_lo,8)} ↔ ${pairQ(I.r_hi,8)}`)}${row('الخطوة',`${pairQ((+I.g||0)*100)}%`)}${row('كمية كل شراء',`${pairQ(I.mv)} ${MN}`)}
-      ${row(`${MN} الحر في المحفظة`,fr(I.free_m,I.why_m,MN))}${row(`${O} الحر في المحفظة`,fr(I.free_o,I.why_o,O))}</tbody></table>${body}`);
+      ${row(`${MN} الحر في المحفظة`,fr(I.free_m,I.why_m,MN))}${row(`${O} الحر في المحفظة`,fr(I.free_o,I.why_o,O))}${extEarnRow(I.earn_m,I.main||'',I.pk_on)}${extEarnRow(I.earn_o,I.other||'',I.pk_on)}</tbody></table>${body}`);
   if(!I.pending&&!I.eng_old)extPrevPair()}
 function extAdd(k,n){const e=$('#ext_'+k);if(!e)return;const v=Math.floor(+e.value)||0;e.value=String(Math.max(0,v)+n);extPrevPair()}
 function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='grid_pair')return;
@@ -38352,12 +38559,14 @@ function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='
       L.push(`تحت: <b class="num">${kd}</b> مستوى شراء جديد حتى النسبة <b class="num" dir="ltr">${pairQ(lv(I.lo-kd),8)}</b> — يحتاج <b class="num">${pairQ(nm)}</b> ${MN} من الحر`);
       if(now>0)L.push(`⚡ النسبة الآن تحت أدنى مستوى ⇒ <b class="num">${now}</b> مستوى جديد يُشترى فوراً، واحداً بعد الآخر بالنسبة الحالية (أرخص من مستوياتها)`);
       if(I.free_m==null)bad=`تعذّر التحقق من ${MN} الحر (${gEsc(I.why_m||'')})`;
+      else if(nm>I.free_m*(1+1e-9)+1e-12&&extEarnOk(I,nm,I.free_m,+I.earn_m))L.push(`↩️ ${MN} الحر (${pairQ(I.free_m)}) أقل من المطلوب — يعود الناقص (<b class="num">${pairQ(nm-I.free_m)}</b> ${MN}) من Earn أولاً ثم يُطبَّق التمديد`);
       else if(nm>I.free_m*(1+1e-9)+1e-12)bad=`${MN} الحر (${pairQ(I.free_m)}) لا يكفي ${kd} مستوى — يكفي ${Math.floor(I.free_m/mv+1e-9)} مستوى تحت`;
       if(I.pb)L.push('⏸ الشراء موقوف الآن — المستويات الجديدة تحت تنتظر الاستئناف')}
     if(!bad&&ku>0){let no=0,now=0;for(let j=I.hi+1;j<=I.hi+ku;j++){no+=mv/lv(j);if(R>0&&R>=lv(j)*(1+g))now++}
       L.push(`فوق: <b class="num">${ku}</b> مستوى بيع جديد حتى النسبة <b class="num" dir="ltr">${pairQ(lv(I.hi+ku+1),8)}</b> — يبيع من ${O} الحرة في محفظتك نحو <b class="num">${pairQ(no)}</b> ${O}`);
       if(now>0)L.push(`⚡ النسبة الآن فوق أعلى مستوى ⇒ <b class="num">${now}</b> مستوى جديد يُباع فوراً، واحداً بعد الآخر بالنسبة الحالية (أعلى من مستوياتها)`);
       if(I.free_o==null)bad=`تعذّر التحقق من ${O} الحر (${gEsc(I.why_o||'')})`;
+      else if(no>I.free_o*(1+1e-9)+1e-12&&extEarnOk(I,no,I.free_o,+I.earn_o))L.push(`↩️ ${O} الحر (${pairQ(I.free_o)}) أقل من المطلوب — يعود الناقص (<b class="num">${pairQ(no-I.free_o)}</b> ${O}) من Earn أولاً ثم يُطبَّق التمديد`);
       else if(no>I.free_o*(1+1e-9)+1e-12){let k=0,acc=0;for(let j=I.hi+1;j<=I.hi+2000;j++){acc+=mv/lv(j);if(acc>I.free_o*(1+1e-9)+1e-12)break;k++}
         bad=`${O} الحر (${pairQ(I.free_o)}) لا يكفي ${ku} مستوى — يكفي ${k} مستوى فوق`}
       if(I.ps)L.push('⏸ البيع موقوف الآن — المستويات الجديدة فوق تنتظر الاستئناف')}
@@ -41712,8 +41921,10 @@ function parkHtml(r,part){const P=r.park||{},C=P.cfg||{},R=P.rows||[],O=P.ops||[
   let h=`<div class="panel" style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">🅿️ الركن التلقائي في Earn المرن</b>
     <button class="${C.on?'on ':''}pkon" onclick="parkSet({on:${!C.on}})">${C.on?'✅ يعمل — اضغط للإيقاف':'⛔ متوقف — اضغط للتشغيل'}</button></div>
    <p class="sthelp" style="margin:6px 0">المال الذي لا تحتاجه بوتاتك الآن يربح في Earn المرن، ويعود إلى التداول وحده قبل أن تحتاجه.
-    <b>حاجة البوتات</b> لكل عملة وللدولار = مجموع ما يحتاجه كل بوت على المحفظة: ما يمسكه حراً لأوامره + ما سيشتريه (أو يبيعه) إذا تحرك السعر ضده ${P.drop||15}% —
-    البوتات العاملة والموقوفة والمُراكِمات معاً، وفي صفحة كل محفظة ترى حصة كل بوت.</p>
+    <b>حاجة البوتات</b> لكل عملة وللدولار = مجموع ما يحتاجه كل بوت على المحفظة: <b>ما يمسكه</b> حراً لأوامره (يبقى في التداول كله) + <b>حاجة الحركة</b>: ما سيشتريه (أو يبيعه) إذا تحرك السعر ضده ${P.drop||15}% —
+    البوتات العاملة والموقوفة والمُراكِمات معاً، وفي صفحة كل محفظة ترى حصة كل بوت. النسب أدناه تُضاف إلى حاجة الحركة فقط،
+    ويبقى في التداول دائماً أمرٌ واحد على الأقل من كل عملة يتداولها بوت (لفروق العمولة) دون سحب من Earn لأجله.
+    وعند نشر بوت جديد أو تمديد بوت يعود الناقص من Earn قبل أن يبدأ، فيبدأ بحجمه كاملاً.</p>
    ${pkExample(R,C)}
    <p class="sthelp" style="margin:6px 0">لا حركة أقل من ${P.min||10}$ · عملة مجموعها أقل من ${P.small||25}$ لا تُلمس · Earn المرن فقط — لا يلمس الثابت ولا أوامر البوتات ·
     كل حركة طلبان فقط · يصلك إشعار مع كل ركن وسحب وتوقف.</p>
