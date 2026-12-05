@@ -25177,6 +25177,131 @@ def edit_bot(b, data):
             msg += ". ستُطبَّق المفاتيح الجديدة عند التشغيل"
     return {"ok": True, "msg": msg}
 
+
+def _ext_rungs(hi, lo, g):
+    """↕️ v3.36.99: عدد درجات الشبكة في [lo, hi) بخطوة g — تقدير للعرض (السلم الحقيقي على مرساة البوت ⇒ ± درجة)"""
+    try:
+        hi, lo, g = float(hi), float(lo), float(g)
+    except Exception:
+        return 0
+    if not (hi > 0 and lo > 0 and g > 0) or lo >= hi:
+        return 0
+    return int(math.floor(math.log(hi / lo) / math.log(1 + g) + 1e-9))
+
+
+def _ext_free(b, ccy):
+    """↕️ الحر من عملة للتمديد = المتاح في المحفظة − حاجة كل بوتاتك بنفس المحفظة (هذا البوت معها) ⇒ (كمية, "") أو (None, سبب)"""
+    c = b.get("cfg") or {}
+    if c.get("is_demo"):
+        return None, "بوت ديمو — بلا محفظة حقيقية"
+    keys = {k: str(c.get(k) or "") for k in ("api_key", "secret_key", "passphrase")}
+    if not all(keys.values()):
+        return None, "مفاتيح المحفظة غير مكتملة"
+    try:
+        fr, why = _pair_free(keys, ccy, 0)
+    except Exception:
+        fr, why = None, "تعذّر قراءة رصيد المحفظة"
+    return (float(fr), "") if fr is not None else (None, str(why))
+
+
+def _ext_num(v, k):
+    """رقم من نموذج التمديد: فارغ ⇒ None · غير رقم أو سالب ⇒ ValueError"""
+    x = (v or {}).get(k)
+    if x is None or str(x).strip() == "":
+        return None
+    f = float(str(x).strip())
+    if not math.isfinite(f) or f < 0:
+        raise ValueError(k)
+    return f
+
+
+def _bot_extend(b, sp, apply, v):
+    """↕️ v3.36.99 (المالك 05-12: «سوي الانفنتي والبلس وخليه داخل التمديد داخل التفاصيل · المدى والعملتين من الجانبين اقدر اعدل عليهم ·
+    المتدرج بعدين»): ♾️ ➕ أدنى سعر أقل (للأسفل فقط) · 🎚️ حدّا المدى أوسع (الأدنى أقل · الأعلى أعلى) — حقل الإعداد وحده والمحرك يقرؤه كل
+    دورة (المحركات كما هي — يكمل السلم نزولاً بنفس مرساته، والدرجات التي عبرها السعر تحت الحد القديم تُشترى بأمر واحد بسعر السوق) ·
+    🔀 مستويات جديدة تحت وفوق (_pair_extend) · 🪜 لاحقاً. apply=False ⇒ بيانات نافذة التمديد (لا يكتب شيئاً)."""
+    c = b.get("cfg") or {}
+    bt = str(c.get("bot_type") or "grid")
+    if bt == "grid_pair":
+        return _pair_extend(b, sp, apply, v)
+    if bt not in ("grid", "grid_plus", "grid_range"):
+        return {"ok": False, "msg": "↕️ التمديد غير متاح لهذا النوع من البوتات حالياً"}
+    st = _safe(load_json, sp, default={}) or {}
+    sym = str(b.get("symbol") or "")
+    base, quote = (sym.split("-") + ["USDT"])[:2]
+    cp = float(PX.get(sym) or st.get("current_price") or 0)
+    g = float(c.get("grid_percentage") or 0)
+    usd = float(c.get("usd_value") or 0)
+    mn = float(c.get("min_price") or 0)
+    rng = bt == "grid_range"
+    lo = float(c.get("lower_price") or 0) if rng else 0.0
+    up = float(c.get("upper_price") or 0) if rng else 0.0
+    if not apply:
+        fr, why = _ext_free(b, quote)
+        frb, whyb = _ext_free(b, base) if (rng and up > 0) else (None, "")     # 🎚️ درجات البيع الجديدة فوق الحد الأعلى تبيع من العملة الحرة
+        bp = [float((x or {}).get("target_price") or 0) for k in ("limit_buys", "virtual_buys", "accum_buys")
+              for x in (st.get(k) or {}).values() if isinstance(x, dict)]
+        bp = [p for p in bp if p > 0]
+        return {"ok": True, "kind": bt, "sym": sym, "base": base, "quote": quote, "cp": cp, "g": g, "usd": usd, "min": mn, "lo": lo, "up": up,
+                "low_buy": min(bp) if bp else 0.0, "paused": bool(st.get("pause_buy") or float(st.get("buy_floor") or 0) > 0),
+                "free": fr, "free_why": why, "free_base": frb, "free_base_why": whyb, "demo": bool(c.get("is_demo"))}
+    try:
+        n_min, n_lo, n_up = _ext_num(v, "min"), _ext_num(v, "lo"), _ext_num(v, "up")
+    except Exception:
+        return {"ok": False, "msg": "تأكد من الأرقام — أسعار موجبة أو صفر"}
+    upd, said = {}, []
+    if not rng:
+        if n_min is None:
+            return {"ok": False, "msg": "اكتب أدنى سعر جديد"}
+        if mn <= 0:
+            return {"ok": False, "msg": "لا يوجد أدنى سعر لهذا البوت — يشتري حتى ينفد الدولار، فالتمديد يكون بإضافة دولار إلى المحفظة"}
+        if n_min >= mn:
+            return {"ok": False, "msg": f"أدنى السعر الجديد يجب أن يكون أقل من الحالي ({mn:g}) — التمديد للأسفل فقط"}
+        upd["min_price"] = n_min
+        said.append(f"أدنى سعر {n_min:g} (كان {mn:g})" if n_min > 0 else f"بلا أدنى سعر (كان {mn:g})")
+        bottom_old, bottom_new = mn, n_min
+    else:
+        n_lo = lo if n_lo is None else n_lo
+        n_up = up if n_up is None else n_up
+        if lo <= 0 and n_lo > 0:
+            return {"ok": False, "msg": "لا يوجد حد أدنى لهذا المدى — لا يُضاف حد بالتمديد"}
+        if lo > 0 and n_lo > lo:
+            return {"ok": False, "msg": f"الحد الأدنى الجديد يجب أن يكون أقل من الحالي ({lo:g}) أو صفراً — التمديد يوسّع المدى فقط"}
+        if up <= 0 and n_up > 0:
+            return {"ok": False, "msg": "لا يوجد حد أعلى لهذا المدى — لا يُضاف حد بالتمديد"}
+        if up > 0 and 0 < n_up < up:
+            return {"ok": False, "msg": f"الحد الأعلى الجديد يجب أن يكون أعلى من الحالي ({up:g}) أو صفراً — التمديد يوسّع المدى فقط"}
+        if n_lo > 0 and n_up > 0 and n_lo * (1 + g) ** 2 > n_up:
+            return {"ok": False, "msg": "المدى الجديد أضيق من درجتين"}
+        if n_lo == lo and n_up == up:
+            return {"ok": False, "msg": "لا تغيير — الحدّان كما هما"}
+        if n_lo != lo:
+            upd["lower_price"] = n_lo
+            said.append(f"الحد الأدنى {n_lo:g} (كان {lo:g})" if n_lo > 0 else f"بلا حد أدنى (كان {lo:g})")
+            if mn > n_lo:                       # أدنى السعر العام أعلى من الحد الجديد ⇒ يتبعه (وإلا لا يتمدد شيء)
+                upd["min_price"] = n_lo
+        if n_up != up:
+            upd["upper_price"] = n_up
+            said.append(f"الحد الأعلى {n_up:g} (كان {up:g})" if n_up > 0 else f"بلا حد أعلى (كان {up:g})")
+        bottom_old, bottom_new = max(lo, mn), (n_lo if "lower_price" in upd else max(lo, mn))
+    write_cfg_keys(b["cfg_path"], upd)
+    b["cfg"] = {**c, **upd}
+    now_n = _ext_rungs(bottom_old, max(bottom_new, cp), g) if (0 < cp < bottom_old and bottom_new < bottom_old) else 0
+    msg = "↕️ تم التمديد — " + " · ".join(said) + " · يطبّقه البوت خلال ثوانٍ"
+    if now_n > 0:
+        msg += f" · السعر الآن تحت الحد السابق ⇒ يشتري نحو {now_n} درجة عبرها السعر بأمر واحد بسعر السوق"
+    if rng and "upper_price" in upd and 0 < up < cp:
+        msg += " · السعر الآن فوق الحد الأعلى السابق ⇒ يبيع الدرجات التي عبرها السعر بأمر واحد بسعر السوق من عملاتك الحرة"
+    log_event(f"↕️ تمديد {sym}: " + " · ".join(said))
+    _tg_b(b, f"↕️ *تمديد* — `{sym}`\n" + "\n".join(said))
+    return {"ok": True, "msg": msg, "upd": upd}
+
+
+def _pair_extend(b, sp, apply, v):
+    """🔀 تمديد شبكة عملتين — يُكمل بالخطوة التالية (المحرك يضيف المستويات)"""
+    return {"ok": False, "msg": "↕️ التمديد غير متاح لهذا النوع من البوتات حالياً"}
+
+
 def rebuild(b):
     sp, _, _ = paths_of(b)
     was_alive = is_alive(b["dir"], sp)[0]
@@ -25682,6 +25807,11 @@ def _control_do(d_rel, action, value):
         return {"ok": False, "msg": "مجلد غير معروف"}
     b = bots[full]
     sp, hp, lp = paths_of(b)
+    if action in ("ext_info", "extend"):                        # ↕️ v3.36.99: التمديد من التفاصيل (♾️ ➕ للأسفل · 🎚️ 🔀 من الجانبين)
+        try:
+            return _bot_extend(b, sp, action == "extend", value if isinstance(value, dict) else {})
+        except Exception as ex:
+            return {"ok": False, "msg": f"تعذّر التمديد: {ex}"}
 
     if b["cfg"].get("bot_type") == "grid_pair":                 # 🔀 v3.36.79: الإيقاف/الاستئناف بالنسبة (حقول التحكم فقط — المحرك يبدّل)
         if action in ("pause_buy", "pause_sell", "resume_buy", "resume_sell", "accum_buy", "accum_sell"):
@@ -34078,6 +34208,7 @@ const TUT={
         'لو تكرر هذا النزول والصعود عشر مرات في يوم، فهذه عشر دورات من الدرجة نفسها.'],
     btns:['pw','ab','as','chart','lddr','rilad','hist','cset','del','ri','guard'],
     faq:[['ماذا لو نزل السعر كثيراً؟','يشتري درجة بعد درجة حتى ينفد الدولار أو يصل إلى «أدنى سعر». تنتظر العملات المشتراة صعود السعر لتُباع كل منها بربح درجتها. النقص في قيمتها على الورق فقط حتى يعود السعر.'],
+         ['ماذا لو وصل السعر إلى «أدنى سعر»؟','يتوقف الشراء تحته. يمكنك تمديده للأسفل من ⚙ ⇐ «↕️ التمديد»؛ وإن كان السعر قد نزل تحت الحد السابق فتُشترى الدرجات التي عبرها بأمر واحد بسعر السوق.'],
          ['ماذا لو صعد السعر بقوة؟','يبيع درجة بعد درجة من عملاتك. إن نفدت العملات فوق السعر توقف البيع حتى يعود السعر إلى السلّم.'],
          ['ما نسبة الشبكة المناسبة؟','أكبر من ضعف العمولة (نحو 0.2%). النسبة الصغيرة: دورات كثيرة وربح قليل لكل دورة · الكبيرة: العكس. جرّبها على «🧪 جرّب على مسار تجريبي» قبل النشر.'],
          ['لماذا 4 أوامر فقط على المنصة؟','حتى لا يُحجز الدولار والعملات في أوامر بعيدة عن السعر. الدرجات الأخرى محفوظة في ذاكرة البوت وتنزل إلى المنصة حين يقترب السعر منها.'],
@@ -34096,7 +34227,8 @@ const TUT={
     btns:['pw','ab','as','chart','lddr','rilad','hist','cset','del','ri','guard'],
     faq:[['ما الفرق بين البلس والشبكة؟','في الشبكة الشراء والبيع متجاوران (درجة واحدة)؛ في البلس بينهما فجوة — ربح أكبر لكل دورة ودورات أقل.'],
          ['لماذا لا يشتري على كل درجة تحت البيع؟','لأن مكان شراء كل بيعة محجوز على مسافة الفجوة؛ هذا ما يجعل كل دورة تربح البُعد كاملاً.'],
-         ['ما البُعد المناسب؟','البُعد عدد صحيح من الدرجات ويُقرَّب تلقائياً. البُعد الكبير: دورات أقل وربح أكبر لكل دورة — قارن الخيارين على «🧪 جرّب على مسار تجريبي» قبل النشر.']]},
+         ['ما البُعد المناسب؟','البُعد عدد صحيح من الدرجات ويُقرَّب تلقائياً. البُعد الكبير: دورات أقل وربح أكبر لكل دورة — قارن الخيارين على «🧪 جرّب على مسار تجريبي» قبل النشر.'],
+         ['ماذا لو وصل السعر إلى «أدنى سعر»؟','يتوقف الشراء تحته. يمكنك تمديده للأسفل من ⚙ ⇐ «↕️ التمديد»؛ وإن كان السعر قد نزل تحت الحد السابق فتُشترى الدرجات التي عبرها بأمر واحد بسعر السوق.']]},
   grid_range:{t:'المدى',
     idea:['شبكة محصورة بين حدين تختارهما. يرسم السلّم كله بين الحدين من البداية، ولا يتمدّد خارجهما.',
           'لا شراء تحت الحد الأدنى ولا بيع فوق الحد الأعلى — مناسب حين تتوقع أن يتحرك السعر داخل مدى معروف.',
@@ -34107,7 +34239,7 @@ const TUT={
         'نزل السعر إلى 85 ⇐ يتوقف الشراء عند 90 وتنتظر العملات المشتراة الصعود. صعد إلى 115 ⇐ تكون البيعات كلها قد نُفّذت ويبقى الدولار حتى يعود السعر إلى المدى.'],
     btns:['pw','ab','as','chart','lddr','rilad','hist','cset','del','ri','guard'],
     faq:[['كم عملة يحتاج؟','بقدر البيعات من سعر البداية إلى الحد الأعلى؛ نموذج النشر يحسبها قبل التشغيل.'],
-         ['ماذا لو بقي السعر خارج المدى طويلاً؟','لا يخسر صفقات لكنه لا يتداول حتى يعود السعر، ويمكنك تعديل الحدين من ⚙.'],
+         ['ماذا لو بقي السعر خارج المدى طويلاً؟','لا يخسر صفقات لكنه لا يتداول حتى يعود السعر. ويمكنك توسيع المدى من ⚙ ⇐ «↕️ التمديد»: الحد الأدنى إلى الأسفل، والحد الأعلى إلى الأعلى (درجات البيع الجديدة تبيع من عملاتك الحرة)، والدرجات التي عبرها السعر تُنفَّذ بأمر واحد بسعر السوق.'],
          ['متى أختار المدى بدل اللانهائية؟','حين تتوقع أن يبقى السعر بين حدين معروفين. اللانهائية تتبع السعر بلا سقف، والمدى يحصر المال كله داخل الحدين.']]},
   grid_step:{t:'المتدرج',
     idea:['شبكة متدرجة: كل مستوى شراء يُقسم إلى أجزاء، وكل جزء يبيع على مسافة مختلفة فوق شرائه — الأول قريب والأخير أبعد.',
@@ -37804,6 +37936,7 @@ function gridDetails(b){
     </div>
     <div class="mbtns" style="margin-top:14px">
       <button class="primary" onclick="hideModal();gridLadder(botOf('${b.dir}'))">🪜 السلم الكامل</button>
+      ${['grid','grid_plus','grid_range'].includes(b.bot_type||'grid')?`<button id="gd_ext" onclick="hideModal();extOpen('${b.dir}')" title="${b.bot_type==='grid_range'?'توسيع حدّي المدى':'تمديد الشبكة للأسفل'}">↕️ التمديد</button>`:''}
       <button onclick="btFromBot('${b.dir}')" title="إعدادات هذا البوت على مسار تجريبي — لا يمسّ البوت">🧪 اختبار تجريبي</button><button onclick="hideModal()">إغلاق</button></div>`);
   // اربط الأزرار
   if($('#gd_guard'))$('#gd_guard').onclick=()=>{ctl(b.dir,'guard');hideModal()};
@@ -37827,6 +37960,87 @@ function gridLadder(b){
     ${!h&&!hv?'<p style="color:var(--mut);font-size:12px">لا أوامر بعد</p>':''}
     <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`);
 }
+/* ↕️ v3.36.99 (المالك 05-12): التمديد من التفاصيل — ♾️ ➕ أدنى سعر أقل · 🎚️ حدّا المدى أوسع · 🔀 مستويات جديدة تحت وفوق ·
+   المعاينة من بيانات الخادم (السعر · الحدود · الحر في المحفظة بعد حاجة بوتاتك) والتطبيق بزر صريح */
+var EXT=null;
+function extRungs(hi,lo,g){hi=+hi;lo=+lo;g=+g;if(!(hi>0&&lo>0&&g>0)||lo>=hi)return 0;return Math.floor(Math.log(hi/lo)/Math.log(1+g)+1e-9)}
+function extNum(id){const e=$('#'+id);if(!e)return null;const s=String(e.value||'').trim();if(s==='')return NaN;const v=+s;return isFinite(v)?v:NaN}
+async function extOpen(dir){let I=null;try{I=await api('/api/control',{dir,action:'ext_info'})}catch(e){I=null}
+  if(!I||!I.ok){toast((I&&I.msg)||'تعذّر فتح التمديد',false);return}
+  EXT={dir,I};
+  if(I.kind==='grid_pair')return extPair();
+  const rng=I.kind==='grid_range',q=I.quote||'USDT';
+  const row=(k,v)=>`<tr><td style="text-align:right">${k}</td><td class="num">${v}</td></tr>`;
+  const fr=I.free!=null?`${(+I.free).toFixed(2)} ${q}`:`— <small style="color:var(--mut2)">${gEsc(I.free_why||'')}</small>`;
+  const chip=(k,n,t)=>`<button onclick="extStep('${k}',${n})">${t}</button>`;
+  let body='';
+  if(!rng&&!(I.min>0)){
+    const nf=I.free!=null&&I.usd>0?Math.floor(I.free/I.usd):null;
+    body=`<p style="font-size:13px;line-height:1.9;color:var(--mut)">لا يوجد أدنى سعر لهذا البوت — يشتري درجة بعد درجة حتى ينفد الدولار، فالتمديد يكون بإضافة دولار إلى المحفظة.${nf!=null?` الدولار الحر الآن يكفي نحو <b class="num">${nf}</b> درجة إضافية.`:''}</p>
+      <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`;
+  }else{
+    let f='';
+    if(!rng)f=`<div class="fld"><label>أدنى سعر جديد (0 = بلا حد)</label><input id="ext_min" class="num" inputmode="decimal" value="${stN(I.min)}" oninput="extPrev()"></div>
+      <div class="mbtns extch" style="margin:0 0 10px">${chip('min',5,'−5 درجات')}${chip('min',10,'−10 درجات')}${chip('min',20,'−20 درجة')}<button onclick="extSet('min',0)">بلا حد</button></div>`;
+    else{
+      f+=I.lo>0?`<div class="fld"><label>الحد الأدنى الجديد (0 = بلا حد)</label><input id="ext_lo" class="num" inputmode="decimal" value="${stN(I.lo)}" oninput="extPrev()"></div>
+        <div class="mbtns extch" style="margin:0 0 10px">${chip('lo',5,'−5 درجات')}${chip('lo',10,'−10 درجات')}${chip('lo',20,'−20 درجة')}<button onclick="extSet('lo',0)">بلا حد</button></div>`
+        :`<p style="font-size:12px;color:var(--mut)">لا حد أدنى لهذا المدى — يشتري حتى ينفد الدولار.</p>`;
+      f+=I.up>0?`<div class="fld"><label>الحد الأعلى الجديد (0 = بلا حد)</label><input id="ext_up" class="num" inputmode="decimal" value="${stN(I.up)}" oninput="extPrev()"></div>
+        <div class="mbtns extch" style="margin:0 0 10px">${chip('up',5,'+5 درجات')}${chip('up',10,'+10 درجات')}${chip('up',20,'+20 درجة')}<button onclick="extSet('up',0)">بلا حد</button></div>`
+        :`<p style="font-size:12px;color:var(--mut)">لا حد أعلى لهذا المدى.</p>`;
+    }
+    body=`${f}<div id="ext_prev" style="font-size:12.5px;line-height:1.95;color:var(--mut);margin:4px 0 2px"></div>
+      <div class="mbtns"><button class="primary" id="ext_go" onclick="extApply()">✅ تطبيق التمديد</button><button onclick="hideModal()">إلغاء</button></div>`;
+  }
+  showModal(`<h2>↕️ ${rng?'توسيع المدى':'تمديد الشبكة للأسفل'} — ${gEsc(I.sym)}</h2>
+    <table class="dntbl" style="margin-bottom:12px"><tbody>${row('السعر الآن',stN(I.cp))}
+      ${rng?row('المدى الحالي (أدنى ↔ أعلى)',`${I.lo>0?stN(I.lo):'بلا حد'} ↔ ${I.up>0?stN(I.up):'بلا حد'}`):row('أدنى سعر الآن',I.min>0?stN(I.min):'بلا حد')}
+      ${row('نسبة الشبكة',`${+(I.g*100).toFixed(4)}%`)}${row('قيمة الأمر',`${+I.usd} ${q}`)}${row(`${q} الحر في المحفظة`,fr)}
+      ${rng&&I.up>0?row(`${gEsc(I.base||'')} الحر في المحفظة`,I.free_base!=null?`${f4(+I.free_base)} ${gEsc(I.base||'')}`:`— <small style="color:var(--mut2)">${gEsc(I.free_base_why||'')}</small>`):''}</tbody></table>${body}`);
+  extPrev()}
+function extSet(k,v){const e=$('#ext_'+k);if(e){e.value=v>0?stN(v):'0';extPrev()}}
+function extStep(k,n){const I=EXT&&EXT.I;if(!I)return;const g=+I.g||0;
+  const b={min:I.min,lo:I.lo,up:I.up}[k];if(!(b>0&&g>0))return;
+  extSet(k,+(k==='up'?b*Math.pow(1+g,n):b/Math.pow(1+g,n)).toPrecision(6))}
+function extPrev(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind==='grid_pair')return;
+  const q=I.quote||'USDT',g=+I.g,usd=+I.usd,L=[],go=$('#ext_go');let bad='',soft=0;
+  const down=(old,v)=>{                                    // درجات تحت الحد القديم + ما يُشترى الآن إن كان السعر تحته
+    const nNow=I.cp>0&&I.cp<old?extRungs(old,Math.max(v,I.cp),g):0;
+    if(v>0){const n=extRungs(old,v,g);L.push(`≈ <b class="num">${n}</b> درجة جديدة تحت الحد الحالي — تحتاج نحو <b class="num">${(n*usd).toFixed(2)}</b> ${q} عندما ينزل السعر إليها`)}
+    else L.push('بلا حد — يكمل الشراء درجة بعد درجة حتى ينفد الدولار');
+    if(nNow>0)L.push(`⚡ السعر الآن تحت الحد الحالي ⇒ نحو <b class="num">${nNow}</b> درجة عبرها السعر تُشترى فوراً بأمر واحد بسعر السوق (نحو <b class="num">${(nNow*usd).toFixed(2)}</b> ${q}) — أرخص من مستوياتها`);
+    if(I.free!=null&&usd>0){const now=nNow*usd,all=v>0?extRungs(old,v,g)*usd:Infinity;
+      if(now>I.free+1e-9)L.push(`⚠️ الدولار الحر لا يكفي الشراء الفوري كله — يشتري البوت ما يكفيه الآن، ويكمل الباقي حين يتوفر الدولار`);
+      else if(all>I.free+1e-9)L.push(`ℹ️ الدولار الحر يكفي نحو <b class="num">${Math.floor(I.free/usd)}</b> درجة — أضف دولاراً قبل أن يصل السعر إلى الباقي`);
+      else L.push('✅ الدولار الحر يكفي كل الدرجات الجديدة')}
+    if(I.paused)L.push('⏸ الشراء موقوف الآن — الدرجات الجديدة تنتظر الاستئناف')};
+  if(I.kind!=='grid_range'){const v=extNum('ext_min');
+    if(isNaN(v)||v<0)bad='اكتب سعراً صحيحاً (0 = بلا حد)';else if(v===+I.min){bad='اكتب أدنى سعر جديد أقل من الحالي، أو اختر عدد الدرجات من الأزرار';soft=1}else if(v>=I.min)bad=`يجب أن يكون أقل من أدنى السعر الحالي (${stN(I.min)}) — التمديد للأسفل فقط`;else down(I.min,v)}
+  else{let ch=0;
+    if(I.lo>0){const v=extNum('ext_lo');
+      if(isNaN(v)||v<0)bad='اكتب حداً أدنى صحيحاً (0 = بلا حد)';else if(v>I.lo)bad=`الحد الأدنى يجب أن يكون أقل من الحالي (${stN(I.lo)}) — التمديد يوسّع المدى فقط`;else if(v<I.lo){ch=1;down(Math.max(I.lo,+I.min||0),v)}}
+    if(!bad&&I.up>0){const v=extNum('ext_up');
+      if(isNaN(v)||v<0)bad='اكتب حداً أعلى صحيحاً (0 = بلا حد)';else if(v>0&&v<I.up)bad=`الحد الأعلى يجب أن يكون أعلى من الحالي (${stN(I.up)}) — التمديد يوسّع المدى فقط`;
+      else if(v===0||v>I.up){ch=1;
+        const bs=gEsc(I.base||''),n=v>0?extRungs(v,I.up,g):0,need=v>0?n*usd/((I.up+v)/2):0;
+        L.push(v>0?`≈ <b class="num">${n}</b> درجة بيع جديدة فوق الحد الأعلى الحالي — يبيع فيها من ${bs} الحرة في المحفظة (نحو <b class="num">${f4(need)}</b> ${bs})`
+                  :`بلا حد أعلى — يكمل البيع صعوداً من ${bs} الحرة في المحفظة حتى تنفد`);
+        if(I.cp>I.up)L.push(`⚡ السعر الآن فوق الحد الأعلى الحالي ⇒ الدرجات التي عبرها السعر تُباع فوراً بأمر واحد بسعر السوق`);
+        if(I.free_base!=null&&v>0&&usd>0){
+          if(need>I.free_base+1e-12)L.push(`ℹ️ ${bs} الحرة تكفي نحو <b class="num">${Math.floor(I.free_base*((I.up+v)/2)/usd)}</b> درجة — يتوقف البيع فوقها حين تنفد`);
+          else L.push(`✅ ${bs} الحرة تكفي كل درجات البيع الجديدة`)}}}
+    if(!bad&&!ch){bad='غيّر أحد الحدّين لتوسيع المدى، أو اختر عدد الدرجات من الأزرار';soft=1}}
+  P.innerHTML=bad?`<span style="color:var(${soft?'--mut':'--amber'})">${bad}</span>`:L.map(x=>`<div>${x}</div>`).join('');
+  if(go)go.disabled=!!bad}
+function extPair(){toast('↕️ التمديد غير متاح لهذا النوع من البوتات حالياً',false)}
+async function extApply(){const I=EXT&&EXT.I;if(!I)return;const val={},go=$('#ext_go');
+  if(I.kind==='grid_range'){if($('#ext_lo'))val.lo=$('#ext_lo').value;if($('#ext_up'))val.up=$('#ext_up').value}
+  else if(I.kind!=='grid_pair')val.min=$('#ext_min').value;
+  else{val.dn=$('#ext_dn')?$('#ext_dn').value:0;val.up=$('#ext_upn')?$('#ext_upn').value:0}
+  if(go)go.disabled=true;let r=null;
+  try{r=await api('/api/control',{dir:EXT.dir,action:'extend',value:val})}catch(e){r=null}
+  toast((r&&r.msg)||'تعذّر التمديد',!!(r&&r.ok));if(r&&r.ok){hideModal();tick()}else if(go)go.disabled=false}
 function dcaDetails(b){
   const d=b.dca||{},c=b.cfg||{},base=d.base_coin||b.symbol.split('-')[0];
   showModal(`<h2 style="color:var(--amber)">⚙ تفاصيل بوت DCA ${d.is_buy?'الشرائي':'البيعي'} — ${b.symbol}</h2>
