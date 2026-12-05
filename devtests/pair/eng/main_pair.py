@@ -11,6 +11,8 @@
   • فوق البداية: up_levels مستوى يبيع من عملات المحفظة الثانية «كأنها اشتُريت» بنسبتها · تحت البداية: down_levels شراء
   • الربح بالرئيسية (profit_to = main) — أو بالثانية (other) — أو نصفان (half) — أو بالدولار (usd: البيع يشتري الرئيسية بقدر كلفتها
     فقط والباقي يبقى USDT ربحاً حراً بالمحفظة — profit_usd · daily_usd)
+  • 💎 يتغيّر «الربح يذهب إلى» والبوت يعمل (pt_req بالإعداد · معرّف جديد ⇒ pt_done بالحالة): من البيعة القادمة فقط — التبديل الجاري
+    يكمل بقراره المحفوظ معه (keep · pu) · الربح السابق يبقى بعملته كما هو
   • ⛔ لا أوامر قاعدة على المنصة: البوت يحفظ «الأمرين التاليين» (الشراء الأقرب تحت والبيع الأقرب فوق) ويراقب النسبة كل ثانيتين
   • التبديل = رجلان بنفس اللحظة عبر الدولار (BRIDGE · USDT): بيع ← دولار ← شراء · كل رجل أمر محدد فوري (IOC) بسقف سعر
     (slip_cap) ⇒ القفزة المفاجئة ما تعطي سعراً سيئاً · ينفّذ جزئياً ⇒ يكمل الباقي بسعر جديد
@@ -662,7 +664,45 @@ def _born(state):
     _rq = config.get("ext_req")
     if isinstance(_rq, dict) and _rq.get("id"):          # ↕️ v3.36.99: ولادة بعد طلب تمديد (ذاكرة جديدة) — مستوياته بالإعداد المرفوع أصلاً ⇒ لا يُضاف ثانية
         state["ext_done"] = str(_rq.get("id"))
+    _pq = config.get("pt_req")
+    if isinstance(_pq, dict) and _pq.get("id"):          # 💎 ولادة بعد طلب تغيير الربح — الإعداد فيه الاختيار الجديد أصلاً ⇒ لا سطر ثانٍ
+        state["pt_done"] = str(_pq.get("id"))
     save_json(STATE_FILE, state)
+    return True
+
+
+PT_NAMES = {"main": "العملة الرئيسية", "other": "العملة الثانية", "half": "نصفان بين العملتين", "usd": "الدولار (USDT)"}
+
+
+def _pt_name(pt):
+    return {"main": f"{MAIN} (العملة الرئيسية)", "other": f"{OTHER} (العملة الثانية)", "half": f"نصفان بين {MAIN} و{OTHER}",
+            "usd": "الدولار (USDT)"}.get(pt, str(pt))
+
+
+def _pt_apply(state):
+    """💎 (المالك 05-12: «اثناء التشغيل نقدر انغير ربح العملة يعني الربح يتغير في البيع»): طلب من البطاقة (pt_req بالإعداد · معرّف جديد) ⇒
+    «الربح يذهب إلى» يتغيّر من البيعة القادمة · التبديل الجاري يكمل بقراره (keep · pu محفوظان معه) · الربح السابق يبقى بعملته ·
+    المعرّف ينحفظ مع الاختيار بحفظة واحدة ⇒ انقطاع بعدها ما يعيده وقبلها يعيده من جديد."""
+    rq = config.get("pt_req")
+    if not isinstance(rq, dict) or not isinstance(state.get("pair"), dict):
+        return False
+    rid = str(rq.get("id") or "")
+    if not rid or rid == str(state.get("pt_done") or ""):
+        return False
+    pr = state["pair"]
+    new, old = str(rq.get("pt") or ""), str(pr.get("pt") or "main")
+    state["pt_done"] = rid
+    if new not in PT_NAMES:
+        _commit(state, [f"⛔ [الربح] طلب غير صالح ({new[:20]}) — بقي الربح يذهب إلى {_pt_name(old)}"])
+        return False
+    if new == old:
+        _commit(state, [])
+        return False
+    pr["pt"] = new
+    h = state.setdefault("pt_hist", [])
+    h.append({"t": round(time.time(), 3), "from": old, "to": new})
+    del h[:-50]
+    _commit(state, [f"💎 [الربح] صار يذهب إلى {_pt_name(new)} من البيعة القادمة (كان {_pt_name(old)}) — الربح السابق يبقى بعملته كما هو"])
     return True
 
 
@@ -1244,6 +1284,13 @@ def monitor_and_recover(state):
         if _rq.get("id"):
             state["ext_done"] = str(_rq.get("id"))
             _commit(state, [f"⛔ [تمديد] تعذّر تطبيق الطلب ({type(e).__name__}) — لم يتغيّر شيء"])
+    try:
+        _pt_apply(state)                                  # 💎 طلب تغيير «الربح يذهب إلى» من البطاقة (مرة واحدة لكل معرّف)
+    except Exception as e:
+        _pq = config.get("pt_req") if isinstance(config.get("pt_req"), dict) else {}
+        if _pq.get("id"):
+            state["pt_done"] = str(_pq.get("id"))
+            _commit(state, [f"⛔ [الربح] تعذّر تطبيق الطلب ({type(e).__name__}) — لم يتغيّر شيء"])
     for _ in range(MAX_OPS):
         Q = _quotes()
         if Q:
