@@ -56,8 +56,8 @@ const mtext = pg => pg.evaluate(() => { const m = document.querySelector('#modal
   const cf = JSON.parse(fs.readFileSync(path.join(DIR, 'monitor_config.json'), 'utf8')).earn || {};
   ok('④ the notices settings saved (end-of-day off · high rate 12%)', cf.apr_min === 12 && cf.day_note === false, cf);
   t = await mtext(pg);
-  ok('⑤ the auto-park section: off at first, says what it does (need + 20% · +10% back · +30% parked · $10 · $25 · the floor $100)',
-     /الركن التلقائي في Earn المرن/.test(t) && /متوقف — اضغط للتشغيل/.test(t) && /حاجة البوتات \+ 20%/.test(t) && /\$100|100\$/.test(t) && /10\$/.test(t) && !/فتات/.test(t), t.slice(t.indexOf('الركن'), t.indexOf('الركن') + 700));
+  ok('⑤ the auto-park section: off at first, says what it does (held coins whole + movement need + 20% · +10% back · +30% parked · $10 · $25 · the floor $100)',
+     /الركن التلقائي في Earn المرن/.test(t) && /متوقف — اضغط للتشغيل/.test(t) && /يبقى في التداول كله/.test(t) && /حاجة الحركة \+ 20%/.test(t) && /أمرٌ واحد على الأقل/.test(t) && /\$100|100\$/.test(t) && /10\$/.test(t) && !/فتات/.test(t), t.slice(t.indexOf('الركن'), t.indexOf('الركن') + 700));
   await pg.click('.pkon'); await sleep(1300);
   t = await mtext(pg);
   const pk1 = (JSON.parse(fs.readFileSync(path.join(DIR, 'monitor_config.json'), 'utf8')).park || {});
