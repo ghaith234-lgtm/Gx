@@ -1,6 +1,6 @@
 // ↕️ v3.36.99 in a real browser — the extension window. node ui_extend.js URL XRPDIR ADADIR SOLDIR SUIDIR [-q]   (see ui_extend.py)
 const { chromium, devices } = require('playwright');
-const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], Q = process.argv.includes('-q');
+const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], PAIR = process.argv[7], Q = process.argv.includes('-q');
 const res = [];
 function ok(name, cond, det) {
   res.push(!!cond);
@@ -98,9 +98,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const u2 = await pg.evaluate(dir => api('/api/control', { dir, action: 'extend', value: { min: '1' } }), ud);
   ok(`… 🪜 SUI: no «↕️ التمديد» (later) · the server refuses it too («${(u2 || {}).msg}»)`, !u1 && u2 && !u2.ok && /غير متاح/.test(u2.msg), { u1, u2 });
   await pg.evaluate(() => hideModal());
+  // ④ 🔀 SOL-XRP: levels below and above
+  const pd = await dirOf(pg, PAIR);
+  await pg.evaluate(dir => openDrawer(dir), pd);
+  await sleep(500);
+  const pd1 = await modal(pg);
+  ok(`④ 🔀 SOL-XRP ⚙ details has «↕️ التمديد»`, pd1.btn.some(t => /↕️ التمديد/.test(t)), pd1.btn);
+  await pg.evaluate(() => document.getElementById('gd_ext').click());
+  await sleep(1200);
+  const p1 = await modal(pg);
+  const PI = await pg.evaluate(() => EXT.I);
+  ok(`… its window (<h2> first · «${p1.h2}»): the ratio · levels 3 · 2 · the ladder ends · the free XRP ${PI.free_m} and SOL ${(+PI.free_o).toFixed(6)} (after the bots' needs) · a calm hint`,
+    p1.first === 'H2' && /تمديد «شبكة عملتين» — SOL\/XRP/.test(p1.h2) && /3 · 2/.test(p1.txt) && PI.free_m > 0 && PI.free_m < 100 && PI.free_o > 0 && PI.free_o < 1
+    && /اختر من الأزرار/.test(p1.prev) && p1.go === true, { p1, PI });
+  await pg.evaluate(() => [...document.querySelectorAll('#modal button')].filter(b => b.textContent === '+5')[0].click());
+  const p2 = await modal(pg);
+  const fitM = Math.floor(PI.free_m / 20 + 1e-9);
+  ok(`… +5 below (100 XRP > ${PI.free_m} free) ⇒ «${p2.prev.slice(0, 120)}» · the apply button off`,
+    p2.prev.includes(`يكفي ${fitM} مستوى تحت`) && /5<\/b>|5 مستوى شراء/.test(p2.prev + '') && p2.go === true, p2.prev);
+  await setv(pg, 'ext_dn', String(fitM));
+  await setv(pg, 'ext_upn', '1');
+  const p3 = await modal(pg);
+  ok(`… ${fitM} below + 1 above ⇒ «${p3.prev.slice(0, 200)}» · the apply button on`,
+    /مستوى شراء جديد/.test(p3.prev) && /مستوى بيع جديد/.test(p3.prev) && /✅ الحر في محفظتك يكفي/.test(p3.prev) && p3.go === false, p3.prev);
+  await pg.evaluate(() => document.getElementById('ext_go').click());
+  await sleep(1500);
+  const t3 = await pg.evaluate(() => ((window.__ctl || {}).msg || ''));
+  ok(`… applied: «${t3.slice(0, 140)}»`, /تم طلب التمديد/.test(t3) && new RegExp(`${fitM} مستوى تحت`).test(t3) && /1 مستوى فوق/.test(t3), t3);
+  await pg.evaluate(dir => extOpen(dir), pd);
+  await sleep(1200);
+  const p4 = await modal(pg);
+  ok(`… reopened before the engine applies it ⇒ «waits for the bot» · no inputs`, /طلب تمديد سابق ينتظر/.test(p4.txt) && !p4.btn.some(t => /تطبيق/.test(t)), p4.txt.slice(0, 300));
+  await pg.evaluate(() => hideModal());
   ok(`no page error on the computer (${errs.length})`, errs.length === 0, errs);
   await ctx.close();
-  // ④ the phone
+  // ⑤ the phone
   const e0 = errs.length;
   ({ ctx, pg } = await open({ ...devices['iPhone 13'] }));
   const xd2 = await dirOf(pg, XRP);
@@ -108,7 +140,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1200);
   const ph = await pg.evaluate(() => { const m = document.getElementById('modal'), r = m.getBoundingClientRect(), i = document.getElementById('ext_min').getBoundingClientRect();
     return { h2: (m.querySelector('h2') || {}).textContent, w: r.width, iw: innerWidth, il: i.left, ir: i.right, sw: document.documentElement.scrollWidth } });
-  ok(`④ the phone: the window fits (${Math.round(ph.w)}px of ${ph.iw}) · the input inside it · no sideways scroll`,
+  ok(`⑤ the phone: the window fits (${Math.round(ph.w)}px of ${ph.iw}) · the input inside it · no sideways scroll`,
     /تمديد الشبكة للأسفل/.test(ph.h2 || '') && ph.w <= ph.iw + 1 && ph.il >= 0 && ph.ir <= ph.iw + 1 && ph.sw <= ph.iw + 1, ph);
   ok(`no page error on the phone (${errs.length - e0})`, errs.length === e0, errs.slice(e0));
   await ctx.close();

@@ -373,6 +373,56 @@ for nm, st7, want in cases:
 ok("⑦ the pair's book for the audit: before its birth ⇒ wait · idle ⇒ its book · a leg not answered / on its way ⇒ wait · the legs known "
    "⇒ book ± the swap (SOL received counted · SOL sold out) · being deleted ⇒ wait · withdrew ⇒ 0 (its coin is yours)", not bad7, bad7)
 
+# ─────────────── ⑧ ↕️ v3.36.99 the extension (new levels from your free coins) ───────────────
+ex = market()
+b = PBot(ex, cfg=OWNER)
+gd = Guard(b, extra=[grid_sol()])
+B8 = dict(gd.B, cfg_path=os.path.join(b.dir, f"config_{b.sym}.json"))
+m._tg_b = lambda bb, t, **k: True
+moved = {"m": 0.0, "o": 0.0}
+_a0 = b.audit
+
+
+def _audit8(final=False):
+    """the extension is the owner's move: his free coins become the bot's (the pairsim audit's «aside» = what is not the bot's)"""
+    st_ = b.st or {}
+    em, eo = float(st_.get("ext_main") or 0), float(st_.get("ext_other") or 0)
+    if b.aside is not None and (em != moved["m"] or eo != moved["o"]):
+        b.aside[b.main] -= D(repr(em)) - D(repr(moved["m"]))
+        b.aside[b.other] -= D(repr(eo)) - D(repr(moved["o"]))
+        moved.update(m=em, o=eo)
+    return _a0(final)
+
+
+b.audit = _audit8
+R8 = []
+
+
+def ext8(bb):
+    B8["cfg"] = json.load(open(B8["cfg_path"], encoding="utf-8"))
+    R8.append(m._bot_extend(B8, os.path.join(bb.dir, f"grid_state_{bb.sym}.json"), True, {"dn": "3", "up": "3"}))
+
+
+steps = held_path(ex, [R0, R0, R0 * 1.03, R0 * 1.07, R0 * 1.01, R0 * 0.95, R0 * 0.90, R0 * 0.90], hold=600)
+steps.append((900, ext8))
+b.run(steps, end=4900)
+st = b.state()
+ev = gd.qa_events()
+after = [r for r in gd.rounds if r[2].get("st") in ("ok", "base") and r[0] > gd.rounds[0][0] + 1000]
+ns, nb = counts(b)
+import re as _re
+lv_s = {k[0] for k in b.sales if isinstance(k[0], int)}
+lv_b = {int(x_.group(1)) for x_ in (_re.search(r"المستوى (-?\d+)", l_) for l_ in b.lines if l_.startswith("🟢")) if x_}
+ok(f"⑧ ↕️ the extension (+3 below · +3 above from your free coins · «{str((R8 or [{}])[0].get('msg'))[:70]}») under the guard: the pair's "
+   f"SOL book grew by {float(st.get('ext_other') or 0):.8f} — counted as your move (no 🧮 alert) · every round after it compared equal · "
+   f"{ns} sales · {nb} buys — the new levels traded (sold 3 · 4 above · bought −7 · −8 below) · the books = the wallet",
+   R8 and R8[0].get("ok") and float(st.get("ext_other") or 0) > 0.1 and (st.get("pair") or {}).get("dn") == 9 and not ev
+   and not any("🧮" in t for t in TG) and len(after) >= 15 and all(abs(float(r[2].get("d") or 0)) < 1e-9 for r in after)
+   and not b.errors and {3, 4} <= lv_s and {-7, -8} <= lv_b,
+   (R8[:1], st.get("ext_other"), (st.get("pair") or {}).get("dn"), ev[:2], [(r[0], r[2].get("d"), r[2].get("st")) for r in after if abs(float(r[2].get("d") or 0)) >= 1e-9][:4],
+    b.errors[:2], sorted(lv_s), sorted(lv_b), len(after)))
+b.cleanup()
+
 shutil.rmtree(R, ignore_errors=True)
 n_ok = sum(RES)
 print(("✅" if n_ok == len(RES) else "❌") + f" t_guard_pair: {n_ok}/{len(RES)}")

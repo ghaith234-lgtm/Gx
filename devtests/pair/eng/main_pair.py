@@ -659,7 +659,65 @@ def _born(state):
     state["other_start"] = round(sum(s["q"] for s in S.values()), 12)
     log_trade_history(SYMBOL, f"🚀 [شبكة عملتين] بدأ {OTHER} مقابل {MAIN}: النسبة {_n(r0)} · الخطوة {_n(c['g'] * 100)}% · "
                               f"كل شراء {_n(c['mv'])} {MAIN} · {c['dn']} مستوى تحت · {c['up']} مستوى فوق من محفظتك")
+    _rq = config.get("ext_req")
+    if isinstance(_rq, dict) and _rq.get("id"):          # ↕️ v3.36.99: ولادة بعد طلب تمديد (ذاكرة جديدة) — مستوياته بالإعداد المرفوع أصلاً ⇒ لا يُضاف ثانية
+        state["ext_done"] = str(_rq.get("id"))
     save_json(STATE_FILE, state)
+    return True
+
+
+def _extend(state):
+    """↕️ v3.36.99 (المالك 05-12: «المدى والعملتين من الجانبين اقدر اعدل عليهم»): طلب تمديد من اللوحة (ext_req بالإعداد · معرّف جديد) ⇒
+    مستويات جديدة على السلم نفسه مرة واحدة — تحت أدنى مستوى: شراءات (رئيسية أكثر بدفتر البوت) · فوق أعلى مستوى: بيعات من عملات المحفظة
+    الثانية «كأنها اشتُريت» بنسبتها (مثل الولادة بالحرف). اللوحة تفحص الحر بالمحفظة قبل الطلب · المعرّف ينحفظ مع الخانات بحفظة واحدة ⇒
+    انقطاع بعدها ما يعيده وقبلها يعيده من جديد."""
+    rq = config.get("ext_req")
+    if not isinstance(rq, dict) or not isinstance(state.get("pair"), dict):
+        return False
+    rid = str(rq.get("id") or "")
+    if not rid or rid == str(state.get("ext_done") or ""):
+        return False
+    pr, S = state["pair"], _slots(state)
+    kd, ku = int(_f(rq.get("dn"))), int(_f(rq.get("up")))
+    js = [int(s["j"]) for s in S.values()]
+    if kd < 0 or ku < 0 or kd + ku <= 0 or not js or len(js) + kd + ku > 2000:
+        state["ext_done"] = rid
+        _commit(state, [f"⛔ [تمديد] طلب غير صالح ({kd} تحت · {ku} فوق) — لم يتغيّر شيء"])
+        return False
+    g, mv = float(pr["g"]), float(pr["mv"])
+    lo, hi = min(js), max(js)
+    b_lo, b_hi = float(S[_key(lo)]["bp"]), float(S[_key(hi)]["bp"])     # السلم من خانتي الطرفين نفسيهما (نسبة البداية قد لا تكون بالحالة)
+    if not (g > 0 and mv > 0 and b_lo > 0 and b_hi > 0):
+        state["ext_done"] = rid
+        _commit(state, ["⛔ [تمديد] سلّم البوت غير مكتمل — لم يتغيّر شيء"])
+        return False
+    new, add_o = {}, 0.0                                   # تُبنى كاملة أولاً ثم تُضاف بحفظة واحدة
+    for j in range(lo - kd, lo):
+        bp = b_lo * (1 + g) ** (j - lo)
+        new[_key(j)] = {"j": j, "bp": round(bp, 12), "sp": round(bp * (1 + g), 12), "side": "buy", "q": 0.0, "c": 0.0, "dq": 0.0, "n": 0, "cyc": 0}
+    for j in range(hi + 1, hi + 1 + ku):
+        bp = b_hi * (1 + g) ** (j - hi)
+        q = round(mv / bp, 12)
+        new[_key(j)] = {"j": j, "bp": round(bp, 12), "sp": round(bp * (1 + g), 12), "side": "sell", "q": q, "c": round(mv, 12), "dq": 0.0, "n": 0,
+                        "cyc": 0, "wallet": True}
+        add_o += q
+    add_m = round(kd * mv, 12)
+    add_o = round(add_o, 12)
+    S.update(new)
+    state["main_book"] = round(_f(state.get("main_book")) + add_m, 12)
+    state["main_start"] = round(_f(state.get("main_start")) + add_m, 12)
+    state["other_start"] = round(_f(state.get("other_start")) + add_o, 12)
+    state["ext_main"] = round(_f(state.get("ext_main")) + add_m, 12)       # للتدقيق: ما أُضيف من محفظتك إلى دفتر البوت
+    state["ext_other"] = round(_f(state.get("ext_other")) + add_o, 12)
+    pr["dn"] = int(pr.get("dn") or 0) + kd
+    pr["up"] = int(pr.get("up") or 0) + ku
+    state["ext_done"] = rid
+    parts = []
+    if kd:
+        parts.append(f"{kd} مستوى تحت حتى النسبة {_n(new[_key(lo - kd)]['bp'])} ({_n(add_m)} {MAIN} للشراءات)")
+    if ku:
+        parts.append(f"{ku} مستوى فوق حتى النسبة {_n(new[_key(hi + ku)]['sp'])} ({_n(add_o)} {OTHER} من محفظتك)")
+    _commit(state, ["↕️ [تمديد] أُضيف " + " · ".join(parts) + f" · المستويات الآن {pr['dn']} تحت و{pr['up']} فوق"])
     return True
 
 
@@ -1179,6 +1237,13 @@ def monitor_and_recover(state):
     if state.get("fx_log") and save_json(STATE_FILE, state) is True:   # 🧾 التنفيذ على القرص أول ⇒ بعدين سطره
         _fx_log_flush(state)
         save_json(STATE_FILE, state)
+    try:
+        _extend(state)                                    # ↕️ v3.36.99: طلب تمديد من اللوحة (مرة واحدة لكل معرّف)
+    except Exception as e:                                # طلب لا يُطبَّق ⇒ يُغلق بسطر (لا يوقف التداول كل دورة)
+        _rq = config.get("ext_req") if isinstance(config.get("ext_req"), dict) else {}
+        if _rq.get("id"):
+            state["ext_done"] = str(_rq.get("id"))
+            _commit(state, [f"⛔ [تمديد] تعذّر تطبيق الطلب ({type(e).__name__}) — لم يتغيّر شيء"])
     for _ in range(MAX_OPS):
         Q = _quotes()
         if Q:
