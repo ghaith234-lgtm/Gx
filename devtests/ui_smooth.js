@@ -31,7 +31,7 @@ const STYLES = ['up', 'zoom', 'side', 'btn', 'blur', 'spring'];
     await pg.mouse.click(300, 120);
     const r = await pg.evaluate(async () => {
       openSettings(); const m = document.getElementById('modal'), A = m.getAnimations()[0];
-      const at0 = A ? { ps: A.playState, ct: Math.round(A.currentTime || 0), keys: Object.keys(A.effect.getKeyframes()[0] || {}).filter(z => !/^(offset|easing|composite|computedOffset)$/.test(z)).join('+'),
+      const at0 = A ? { ps: A.playState, ct: Math.round(A.currentTime || 0), keys: Object.keys(A.effect.getKeyframes()[0] || {}).filter(z => !/^(offset|easing|composite|computedOffset)$/.test(z)).sort().join('+'),   /* sorted: a newer Chromium lists the keyframe properties in another order */
         kf: JSON.stringify(A.effect.getKeyframes()), fill: A.effect.getTiming().fill, origin: m.style.transformOrigin } : null;
       const scrim = document.getElementById('mbg').getAnimations().length;
       await new Promise(r => setTimeout(r, 260));
