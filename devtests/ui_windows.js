@@ -128,7 +128,7 @@ const SMALL = [
     ({ ctx, pg } = await open(br, 1440, 900, a === 'zoom' ? null : a, errs));
     await pg.mouse.move(300, 200); await pg.mouse.down(); await pg.mouse.up();
     const r = await pg.evaluate(() => { openSettings(); const m = document.getElementById('modal');
-      const an = m.getAnimations().map(x => { const k = x.effect.getKeyframes()[0] || {}; return Object.keys(k).filter(z => !/^(offset|easing|composite|computedOffset)$/.test(z)).join('+') });
+      const an = m.getAnimations().map(x => { const k = x.effect.getKeyframes()[0] || {}; return Object.keys(k).filter(z => !/^(offset|easing|composite|computedOffset)$/.test(z)).sort().join('+') });   // (sorted: a newer Chromium lists the keyframe properties in another order)
       return { an, style: hwStyle() } });
     await pg.waitForTimeout(600);
     const c0 = await pg.evaluate(() => { document.querySelector('#modal>.hwx').click(); return { hidden: document.getElementById('mbg').hidden, clone: document.querySelectorAll('.hwclone').length } });
