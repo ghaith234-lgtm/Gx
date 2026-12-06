@@ -1,224 +1,232 @@
-# 🗺️ خارطة الكود — v3.37.3
-> `sha256 e5abdc7b17cbe…` · الفهرس الآلي وأرقام أسطر اللوحة بالأقسام أدناه **مولّدة لهذي البصمة** (أُعيد ترقيمها آلياً من v3.37.2 بمطابقة الأسطر — `devtests/tools/map_remap.py`، وأقسام 🪜 مع أسطر محركه) · أرقام أقسام `reinvest.py` تخص ملفه هو (ما تغيّر) · أقسام المحركات بأسطر ملفات المحرك.
+# 🗺️ خارطة الكود — v3.37.4
+> `sha256 2972c16468219…` · الفهرس الآلي وأرقام أسطر اللوحة بالأقسام أدناه **مولّدة لهذي البصمة** (أُعيد ترقيمها آلياً من v3.37.3 بمطابقة الأسطر — `devtests/tools/map_remap.py`، وأقسام 🪜 مع أسطر محركه) · أرقام أقسام `reinvest.py` تخص ملفه هو (ما تغيّر) · أقسام المحركات بأسطر ملفات المحرك.
+
+## 📌 v3.37.4 — «شبكة عملتين»: البطاقة ثابتة وهي تقلّب العملات · «$» بالبطاقة والأشكال · ربح تداول العملات بالتقرير وبطاقة الصورة
+> **الثبات (التكديس):** `rotDraw` 35070 يبني مرة وحدة `<span class="rstk">` بكل العملات بنفس الخانة (`.rstk>.ri{grid-area:1/1}`) ويبدّل `on` بس ⇒ عرض الخانة = أعرض عملة تلقائياً (بلا قياس · يصمد لتغيّر الخط) — كل عملة تحمل عدّادها `.rotn` (فراغ `0 6px`) إلا مع nc · CSS `.rstk` 32825 · `rotHtml` 35084 يصفّر `_stk` · `rotOff` 35094 كذلك.
+> **تصغير الخط:** `rotShr` 35087 مرة وحدة لأعرض عملة (الخانة inline تُقاس بصندوق أبيها · ما ملصوقة بعد ⇒ تنعاد بالإطار التالي) · `rotDraw` يناديها كل رسم · `rotRefit` 35092 (تغيّر عرض الشاشة 250 ms · `document.fonts` 35093) · الأشكال تمرّر shr: `rotPh(H,nc,shr)` 35095 (`data-rshr`) · `rotScan` 35096.
+> **«$»:** `pairRotS` 35471 (ربح بالدولار ⇒ `+0.1310$` مثل السطر المختصر · غيره `pairBkS`) · `pairRotD` 35470 · `updPairCard` 35561 (`R.profit` nc + shr · `R.today`) · الأشكال `skModel` 41833: `un` ⇒ `$` · `M.rotBp` 41892 · `M.pl` 41895 · `skC` 41945 / `skO` 41965 `rotPh(M.rotB,1,1)` · `skB` 41954 `rotPh(M.rotBp,1,1)`.
+> **التقرير:** `build_report` 15454 ⇐ `_tp_ctrade_lines` 15571 (15559 · «🪙 *ربح تداول العملات*» لكل عملة وبوت من `coin_trade_period` 14032 · كل بيعة بعملتها بيومها · ما يدخل بأرقام الدولار) + «🪙 إجمالي ربح تداول العملات» 15567 من `coin_trade_all` 14077 · Markdown آمن `_tp_md`.
+> **بطاقة الصورة:** `CARD` 39028 (`opt.ctrade:true`) · `CARD_OPTS` 39030 (بعد «العملات المحرّرة») · `cardModel` 39063 ⇐ سطر 39084 (`T.ctrade` من `/api/profit` · أول 3 عملات + «+N» · الخصوصية ⇒ «N عملة»).
+> الفحص: `devtests/pair/t_pair_books.py` (التقرير الأسبوعي · 40) · `devtests/pair/ui_pair_card.js` ⑮ (4 أشكال على 390 px: الموضع والعرض والخط ثابتة · فراغ العدّاد · «$» · خيار البطاقة · 77) · `devtests/ui_windows.js` (ترتيب خصائص الحركة · المتصفح الأحدث).
 
 ## 🔄 v3.37.3 — «شبكة عملتين»: الربح يتقلّب بين عملاته مثل خانات العملات بالواجهة · السطر المختصر بحجم الباقي
-> **آلية التقلّب** (نفس `ROT`/`ROTI` كل 3.2 ث): `rotDraw` 35045 (`_rh` قائمة HTML جاهزة · «1/3» إلا مع nc) · `rotHtml` 35056 (nc بلا عدّاد · fit يحجز عرض أعرض عملة · shr يصغّر الخط) · `rotShr` 35059 · `rotFit` 35062 · `rotOff` · `rotPh` + `rotScan` 35067 (الأشكال: تُسجَّل بعد كل رسم من `skinUpd`).
-> **عملات التقلّب:** `pairRotK` 35435 (الوجهة أولاً · نصفان ⇒ العملتان · وكل عملة لها ربح كلي أو اليوم — الكلي واليوم على العملة نفسها) · `pairRotI` · `pairRotC` · `pairRotD` 35441.
-> **أين:** السطر المختصر `cmpToday` 34336 (`rot`) و`cmpApply` 34351 (nc + fit · القائمة بالتلميح) · البطاقة `updPairCard` 35531 (`R.profit` nc + shr بلون كل عملة · `R.today` مع «1/3») · الأشكال `M.rotB` / `M.rotBp` (ب) / `M.rotD` في `skC` 41913 · `skB` 41922 · `skO` 41933 · CSS `.rotc` `.rotn` `.rq`.
+> **آلية التقلّب** (نفس `ROT`/`ROTI` كل 3.2 ث): `rotDraw` 35070 (`_rh` قائمة HTML جاهزة · «1/3» إلا مع nc) · `rotHtml` 35084 (nc بلا عدّاد · shr يصغّر الخط) · `rotShr` 35087 · `rotOff` 35094 · `rotPh` 35095 + `rotScan` 35096 (الأشكال: تُسجَّل بعد كل رسم من `skinUpd`) · **v3.37.4:** `rotFit` انشال — العرض الثابت صار التكديس `.rstk` (التفاصيل بقسم v3.37.4).
+> **عملات التقلّب:** `pairRotK` 35464 (الوجهة أولاً · نصفان ⇒ العملتان · وكل عملة لها ربح كلي أو اليوم — الكلي واليوم على العملة نفسها) · `pairRotI` · `pairRotC` · `pairRotD` 35470 (يكتب بـ`pairRotS` 35471).
+> **أين:** السطر المختصر `cmpToday` 34361 (`rot`) و`cmpApply` 34376 (nc · القائمة بالتلميح) · البطاقة `updPairCard` 35561 (`R.profit` nc + shr بلون كل عملة · `R.today` مع «1/3») · الأشكال `M.rotB` / `M.rotBp` (ب) / `M.rotD` في `skC` 41945 · `skB` 41954 · `skO` 41965 · CSS `.rotc` `.rotn` `.rq`.
 > الفحص: `devtests/pair/ui_pair_card.js` ⑭ (والفحوص القديمة تقرأ القائمة كلها: `__rl` / `__flat`).
 
 ## 💎 v3.37.2 — «شبكة عملتين»: «الربح يذهب إلى» يتغيّر والبوت يعمل (من البيعة القادمة) · الاختيار على البطاقة · الربح واليوم بكل عملاته
 > **المحرك** (`devtests/pair/eng/main_pair.py` · مضمّن `_GRIDX_B64`): `PT_NAMES` 674 · `_pt_name` 677 · `_pt_apply` 682 (`pt_req` بالإعداد ⇐ مرة واحدة: `pt_done` مع `pair.pt` بحفظ واحد · `pt_hist` · سطر «💎 [الربح]» · طلب غير صالح ⇒ «⛔» ولا تغيير) · يُستدعى من `monitor_and_recover` بعد التمديد · الولادة تأخذ طلباً سابقاً بلا سطر · البيعة الجارية تُكمل بما بدأت (`op` يحفظ keep/pu).
-> **الخادم:** `_pt_wait` 1452 (طلب ينتظر المحرك ⇒ `pt_wait` بلقطة البطاقة) · `PAIR_PT` 25479 · `_pair_pt_name` 25482 · `_pair_pt` 25487 (الأمر `pair_pt` بـ`_control_do`: الأربعة فقط · محرك قديم ⇒ رفض بلا كتابة · الحذف · نفس الاختيار ⇒ لا كتابة · `pt_req` + `profit_to` · بلا تلغرام) · `_pair_day_parts` 1361 (صورة الخريطة: الوجهة أولاً ثم ما بقي بعملته · الدولار بسطره).
-> **الصفحة:** `pairBk` 35431 (دفاتر الربح: الوجهة أولاً — نصفان ⇒ العملتان — ثم كل عملة بقي لها ربح) · `pairBkS` · `pairBkV` · `pairDay` 35443 · `pairTot` 35446 · `pairPtNm` · `pairPtRow` 35449 (الأزرار: مضاءة · ⏳ · معطّلة بالانسحاب) · `pairPtAsk` 35454 (يسأل أولاً · محرك قديم ⇒ «🧬 حدّث محرك البوت أولاً») · البطاقة `buildPairCard` 35484 (`data-k="ptrow"`) و`updPairCard` 35531 (العناوين تتبع الاختيار · «اليوم» كل عملة لا تنقسم) · الأشكال: `M.pt` و`M.big3` و`skAct` («pt:…») · `pairDetails` · الخريطة `flBot` و`flInfo` · CSS `.ptrow`.
+> **الخادم:** `_pt_wait` 1452 (طلب ينتظر المحرك ⇒ `pt_wait` بلقطة البطاقة) · `PAIR_PT` 25504 · `_pair_pt_name` 25507 · `_pair_pt` 25512 (الأمر `pair_pt` بـ`_control_do`: الأربعة فقط · محرك قديم ⇒ رفض بلا كتابة · الحذف · نفس الاختيار ⇒ لا كتابة · `pt_req` + `profit_to` · بلا تلغرام) · `_pair_day_parts` 1361 (صورة الخريطة: الوجهة أولاً ثم ما بقي بعملته · الدولار بسطره).
+> **الصفحة:** `pairBk` 35460 (دفاتر الربح: الوجهة أولاً — نصفان ⇒ العملتان — ثم كل عملة بقي لها ربح) · `pairBkS` · `pairBkV` · `pairDay` 35473 · `pairTot` 35476 · `pairPtNm` · `pairPtRow` 35479 (الأزرار: مضاءة · ⏳ · معطّلة بالانسحاب) · `pairPtAsk` 35484 (يسأل أولاً · محرك قديم ⇒ «🧬 حدّث محرك البوت أولاً») · البطاقة `buildPairCard` 35514 (`data-k="ptrow"`) و`updPairCard` 35561 (العناوين تتبع الاختيار · «اليوم» كل عملة لا تنقسم) · الأشكال: `M.pt` و`M.big3` و`skAct` («pt:…») · `pairDetails` · الخريطة `flBot` و`flInfo` · CSS `.ptrow`.
 > الفحص: `devtests/pair/t_pt_pair.py` ①–⑦ · `devtests/pair/ui_pair_card.js` ⑬ (و⑨ بالعرض الجديد).
 
 ## 🏦 v3.37.1 — فحص Earn الكامل: الحاجة الحقيقية فقط · أمر واحد احتياطاً · البوت الجديد والتمديد يأخذان الناقص من Earn أولاً
-> **الحاجة:** `_pk_unit` 27791 (أمر واحد لكل عملة يتداولها بوت: ♾️ ➕ 🎚️ 🪜 `usd_value` · DCA أول أمر · الدوري · مسار القيمة · 🔀 `main_value` ورجله الثانية) · `_pk_needs` 27828 (`_PK_HOLD` ما تمسكه الأوامر · `_PK_UNIT` الأكبر بين البوتات · صعود الشبكي = العملات الحرة فوق أعلى بيع فقط) · `_pk_band` 27887 (`hd + max((nd−hd)(1+pct), u)` — حد السحب بلا `u`) · `_pk_short_coin` 27981 (العملة التي نقصت فعلاً من سطور النقص، ومنها سطور 🔀).
-> **الركن:** `_pk_wallet` 28329 (النص: «ما تمسكه البوتات H + حاجة الحركة M + k%» · «أمر واحد احتياطاً») · `park_view` 28482 (`keep` · `unit` بكل صف) · `_PK_STEP_LOCK` 28157 + `_pk_step` 28160 (`fast` · العملية ما زالت بالملف).
-> **النشر:** `_dep_avail` 28593 · `DEP_WAIT` 28605 · `_dep_earn` 28608 (حاجة الآخرين + الجديد ⇒ سحب حتى حد «يبقى» بعمليات الركن نفسها · ينتظر الوصول · ok/wait/fail/busy) · `_dep_note` 28698 · `_dep_waiting` 28703 · `_dep_earn_bot` 28708 (`_pk_future` + `_pk_unit` للبوت الجديد · الديمو لا شيء) · `_dep_wait_msg` 28725 · قبل `config_SYM` في `deploy` / `deploy_dca` / `deploy_rec` / `deploy_va` / `deploy_step` / `deploy_pair` · التمديد: `_bot_extend` و `_pair_extend` (يرفضان وما زالت العملات في الطريق) · `_bot_keys` 25262 · `_ext_earn` 25267 · `_ext_earn_hint` 25278 · `_bt_dry_cfg` يجعل `_dep_earn` لا شيء.
-> **الصفحة:** `extEarnRow` 38632 · `extEarnOk` 38633 (نافذتا التمديد) · `parkHtml` 42067 · `pkExample` 42106 (المحجوز كله + حاجة الحركة + النسبة).
+> **الحاجة:** `_pk_unit` 27816 (أمر واحد لكل عملة يتداولها بوت: ♾️ ➕ 🎚️ 🪜 `usd_value` · DCA أول أمر · الدوري · مسار القيمة · 🔀 `main_value` ورجله الثانية) · `_pk_needs` 27853 (`_PK_HOLD` ما تمسكه الأوامر · `_PK_UNIT` الأكبر بين البوتات · صعود الشبكي = العملات الحرة فوق أعلى بيع فقط) · `_pk_band` 27912 (`hd + max((nd−hd)(1+pct), u)` — حد السحب بلا `u`) · `_pk_short_coin` 28006 (العملة التي نقصت فعلاً من سطور النقص، ومنها سطور 🔀).
+> **الركن:** `_pk_wallet` 28354 (النص: «ما تمسكه البوتات H + حاجة الحركة M + k%» · «أمر واحد احتياطاً») · `park_view` 28507 (`keep` · `unit` بكل صف) · `_PK_STEP_LOCK` 28182 + `_pk_step` 28185 (`fast` · العملية ما زالت بالملف).
+> **النشر:** `_dep_avail` 28618 · `DEP_WAIT` 28630 · `_dep_earn` 28633 (حاجة الآخرين + الجديد ⇒ سحب حتى حد «يبقى» بعمليات الركن نفسها · ينتظر الوصول · ok/wait/fail/busy) · `_dep_note` 28723 · `_dep_waiting` 28728 · `_dep_earn_bot` 28733 (`_pk_future` + `_pk_unit` للبوت الجديد · الديمو لا شيء) · `_dep_wait_msg` 28750 · قبل `config_SYM` في `deploy` / `deploy_dca` / `deploy_rec` / `deploy_va` / `deploy_step` / `deploy_pair` · التمديد: `_bot_extend` و `_pair_extend` (يرفضان وما زالت العملات في الطريق) · `_bot_keys` 25287 · `_ext_earn` 25292 · `_ext_earn_hint` 25303 · `_bt_dry_cfg` يجعل `_dep_earn` لا شيء.
+> **الصفحة:** `extEarnRow` 38662 · `extEarnOk` 38663 (نافذتا التمديد) · `parkHtml` 42099 · `pkExample` 42138 (المحجوز كله + حاجة الحركة + النسبة).
 > الفحص: `devtests/t_earn_park.py` ⑱ · `devtests/t_park_engines.py` ⑥ (مسار نفاد الدولار بالمحركات الحقيقية) · `devtests/notes/ui_earn.js` ⑤.
 
 ## 🧬 v3.37.0 — المحرك القديم على البطاقة: سطر واضح وزر «تحديث محرك البوت» وإشعار
-> **الخادم:** `_eng_old` 617 · `_ext_wait` 1439 (طلب تمديد لم يطبّقه المحرك ⇒ `pair.ext_wait` ببيانات البطاقة) · `_eng_write` 47473 (نسخة احتياطية · إيقاف وتشغيل للعامل فقط · None = على آخر إصدار) · `_eng_up_one` 47495 · الفعل `eng_up` بـ`_control_do` 26025 · `upgrade_engines` 47512 (بالكاتب نفسه) ·
-> `_pair_extend` 25402 (`eng_old` بالمعلومات · الرفض على محرك قديم بلا كتابة) · `eng_notice_tick` 30157 (↕️ مرة لكل طلب · 🧬 واحد يجمع البقية مرة لكل إصدار · علامات `ext|`/`eng|` بـ`Holy_DcaNotify.json` · لا ديمو · بعد هدوء الإقلاع) واستدعاؤه بـ`notifier_loop` 30203.
-> **الصفحة:** `engWarnHtml` 35473 · `engWarnSet` 35480 · `engUp` 35483 · السطر `data-k="eng"` بالبطاقات 34882, 35069, 35415, 36633 (الدوري · العملتين · مسار القيمة · DCA) · شريحة الشبكي العادي زر 34587 · نافذة التمديد على محرك قديم ⇒ السبب والزر 38674.
+> **الخادم:** `_eng_old` 617 · `_ext_wait` 1439 (طلب تمديد لم يطبّقه المحرك ⇒ `pair.ext_wait` ببيانات البطاقة) · `_eng_write` 47505 (نسخة احتياطية · إيقاف وتشغيل للعامل فقط · None = على آخر إصدار) · `_eng_up_one` 47527 · الفعل `eng_up` بـ`_control_do` 26050 · `upgrade_engines` 47544 (بالكاتب نفسه) ·
+> `_pair_extend` 25427 (`eng_old` بالمعلومات · الرفض على محرك قديم بلا كتابة) · `eng_notice_tick` 30182 (↕️ مرة لكل طلب · 🧬 واحد يجمع البقية مرة لكل إصدار · علامات `ext|`/`eng|` بـ`Holy_DcaNotify.json` · لا ديمو · بعد هدوء الإقلاع) واستدعاؤه بـ`notifier_loop` 30203.
+> **الصفحة:** `engWarnHtml` 35503 · `engWarnSet` 35510 · `engUp` 35513 · السطر `data-k="eng"` بالبطاقات 34882, 35069, 35415, 36633 (الدوري · العملتين · مسار القيمة · DCA) · شريحة الشبكي العادي زر 34587 · نافذة التمديد على محرك قديم ⇒ السبب والزر 38674.
 > الفحص: `devtests/t_eng_old.py` (الصندوق المغلق) · `devtests/ui_extend.py` ⑥ (المتصفح).
 
 ## ↕️ v3.36.99 — التمديد من ⚙ التفاصيل: ♾️/➕ للأسفل · 🎚️ الحدّان · 🔀 مستويات تحت وفوق
-> **الخادم:** `_ext_rungs` 25236 · `_ext_free` 25247 (الحر = `_pair_free` بعد حاجات كل البوتات · الديمو/بلا مفاتيح ⇒ None) · `_ext_num` 25285 · `_bot_extend` 25296 (♾️ ➕ «أدنى سعر» للأسفل فقط · 🎚️ الحدّان أوسع فقط و«أدنى سعر» يتبع الحد الأدنى · `write_cfg_keys` · 🔀 ⇒ `_pair_extend` · البقية «غير متاح») ·
-> `_ext_int` 25384 · `_pair_ext_need` 25395 · `_pair_extend` 25402 (السلّم من أطراف المستويات · يكتب `ext_req` {id, dn, up, ts} ويرفع `down_levels`/`up_levels` · طلب معلّق = `ext_req.id` ≠ `ext_done`) · `_control_do` «ext_info»/«extend» 26029 · الحارس `qa_bots[name].inj` = `ext_other` 9629.
-> **الصفحة:** زر `#gd_ext` بتفاصيل الشبكة 38568 وبتفاصيل العملتين 35644 · `EXT` 38594 · `extRungs` 38595 · `extNum` 38596 · `extOpen` 38597 · `extSet` 38634 · `extStep` 38635 · `extPrev` 38638 · `extPair` 38669 · `extAdd` 38688 · `extPrevPair` 38689 · `extApply` 38716 · الشرح ♾️ ➕ 34757 و34777 · 🔀 34825.
+> **الخادم:** `_ext_rungs` 25261 · `_ext_free` 25272 (الحر = `_pair_free` بعد حاجات كل البوتات · الديمو/بلا مفاتيح ⇒ None) · `_ext_num` 25310 · `_bot_extend` 25321 (♾️ ➕ «أدنى سعر» للأسفل فقط · 🎚️ الحدّان أوسع فقط و«أدنى سعر» يتبع الحد الأدنى · `write_cfg_keys` · 🔀 ⇒ `_pair_extend` · البقية «غير متاح») ·
+> `_ext_int` 25409 · `_pair_ext_need` 25420 · `_pair_extend` 25427 (السلّم من أطراف المستويات · يكتب `ext_req` {id, dn, up, ts} ويرفع `down_levels`/`up_levels` · طلب معلّق = `ext_req.id` ≠ `ext_done`) · `_control_do` «ext_info»/«extend» 26029 · الحارس `qa_bots[name].inj` = `ext_other` 9629.
+> **الصفحة:** زر `#gd_ext` بتفاصيل الشبكة 38568 وبتفاصيل العملتين 35644 · `EXT` 38624 · `extRungs` 38625 · `extNum` 38626 · `extOpen` 38627 · `extSet` 38664 · `extStep` 38665 · `extPrev` 38668 · `extPair` 38699 · `extAdd` 38718 · `extPrevPair` 38719 · `extApply` 38746 · الشرح ♾️ ➕ 34757 و34777 · 🔀 34825.
 > **المحرك** `devtests/pair/eng/main_pair.py` (مضمّن `_GRIDX_B64`): `_extend` 669 (غير صالح ⇒ `ext_done` + ⛔ · يبني المستويات قبل التطبيق · `main_book` · `ext_main`/`ext_other` · حفظة واحدة ثم السطر) · استدعاؤه بـ`monitor_and_recover` 1241 (أي خطأ ⇒ يُغلق الطلب بسطر ⛔). محركات ♾️ ➕ 🎚️ لم تُلمس.
 > الفحص: `devtests/t_extend.py` (المحركات الحقيقية بالصندوق المغلق مقابل بوت بدأ بالحد الجديد) · `devtests/ui_extend.py` + `ui_extend.js` (المتصفح · كل البطاقات + 🔀 SOL-XRP) · `devtests/pair/t_extend_pair.py` (① تحت ② فوق ③ 60 انقطاع ④ طلب غير صالح ⑤ قواعد اللوحة) · `devtests/pair/t_guard_pair.py` ⑧.
 
 ## 🔀⚡ v3.36.98 — شبكة عملتين: الرجل الثاني بنفس اللحظة · الشراء ينتظر بعد قفزة · رفض المنصة بالعربية · النسبة الحقيقية بسطر البيع
 > **المحرك وحده** `devtests/pair/eng/main_pair.py` (مضمّن `_GRIDX_B64` 45973 · `GRIDX_SRC` 46191) — أسطر المحرك: `BUY_JUMP` 51 · `FAST_N, FAST_GAP` 52 · `_REJ_AR` 459 · `_rej_ar` 464 · `_fast_final` 479 ·
 > `_op_step` 909 (الرجل الأول `live` < 30 ث ⇒ `_fast_final` ⇒ أسعار جديدة `_quotes()` · انتظار الشراء: النسبة الآن > `bp` × 1.01 ⇒ `op.wait` +5 ث حتى `CLOSE_WAIT` · سطر ⏳ واحد `waitlog` · الرجل الثاني بعد وضعه ⇒ `_fast_final`) · `_close_op` 1012 (`r_eff` من تنفيذَي الرجلين `a` و`bl` ⇒ سطر 🔴 و`last_trade.ratio`) · `last_rej` (نص المنصة الأصلي للتشخيص).
-> اللوحة بلا تعديل غير التضمين: `FAIL_RE` 1624 يطابق «رفض» · `_rej_why` 23900 · `_rej_short` 23910 · `health_alert_tick` 23924.
+> اللوحة بلا تعديل غير التضمين: `FAIL_RE` 1624 يطابق «رفض» · `_rej_why` 23925 · `_rej_short` 23935 · `health_alert_tick` 23924.
 > الفحص: `devtests/pair/t_legs.py` (جديد — ① تأخر قراءة الأمر ② قفزة بين الرجلين ③ رفض المنصة بالعربية ④ النسبة الحقيقية ⑤ انهيار المالك ثانية بثانية · `PAIR_OLD` للمقارنة بالمحرك القديم) · `devtests/pair/pairsim.py` (`vis_delay` / `vis_mode` · خطأ `("rej", code, msg)`) · `ci/xrp_limit_probe.py` (أسعار OKX العامة · بلا مفاتيح ولا أوامر).
 
 ## 🔀🧮 v3.36.97 — الرقابة تحسب عملة «شبكة عملتين» الثانية (لا إنذار كاذب «عملة خرجت من دفتر البوتات»)
 > `p194_guard_pair` — `_gd_qa_pair` 10458 (دفتر الثانية من حالته عبر `_gd_free_claims` 9381 · wait: born / op / del) ⇐ `_gd_gather` 9479 (`qa_bots[name]["pair"]`) ·
-> `_gd_apply` 9843 (`bot_fills` + اسم البوت بالبادئة) · `_gd_qty_audit` 10500 (`ph` ضمن 🪙 عملة البوتات · `lim` «pair» · «~» بتوقيع البوتات ⇒ خط أساس جديد بعد التحديث · بيعاته خارج `usf`) ⇐ JS `guardRender` 38054 (سطر «🔀 شبكة عملتين» + سبب الانتظار).
+> `_gd_apply` 9843 (`bot_fills` + اسم البوت بالبادئة) · `_gd_qty_audit` 10500 (`ph` ضمن 🪙 عملة البوتات · `lim` «pair» · «~» بتوقيع البوتات ⇒ خط أساس جديد بعد التحديث · بيعاته خارج `usf`) ⇐ JS `guardRender` 38084 (سطر «🔀 شبكة عملتين» + سبب الانتظار).
 > الفحص: `devtests/pair/t_guard_pair.py` (جديد — المحرك الحقيقي + الرقابة الحقيقية) · `devtests/pair/ui_pair_card.js` ⑫.
 
 ## 🔀🪙 v3.36.96 — ربح «شبكة عملتين» في الخريطة ودفاتر العملات حسب «الربح يذهب إلى»
 > `p193_pair_books` — `_pair_other_inc` 1338 (زيادات `daily_other` بالمحرك يوماً بيوم · مرة واحدة · خريطة «ما قُيّد» `pair_o` · «بداية جديدة» · لا سالب) · `_pair_day_parts` 1361 (توأم `pairDay`) ⇐
 > دفتر العملات `coin_ledger_tick` 13726 (الثانية تحت «pair» بعملتها + `bots[key].pair_o`) · «🪙 ربح تداول العملات» `coin_trade_tick` 13889 (سطر `البوت|o` · meta `pk`) · `_ct_name` 14019 · `coin_trade_period` 14032 (حيّ/محذوف بـ`pk`) ·
-> 🔗 `link_audit` 11700 (🪙 العملات: الثانية = `daily_other[اليوم]` · البيعة الأحدث من 3 دقائق تنتظر) · 🗺️ `flow_view` 14894 (لا خط دولار إلا مع «الدولار» · `pair` بالعقدة) ⇐ JS `flBot` 39453 («🔀 اليوم» عملة بكل سطر · «📍 الربح داخل البوت») · `flInfo` 39611 (الاختيار · اليوم · الكلي) · خريطة التقرير `_rep_map_svg` 12994.
+> 🔗 `link_audit` 11700 (🪙 العملات: الثانية = `daily_other[اليوم]` · البيعة الأحدث من 3 دقائق تنتظر) · 🗺️ `flow_view` 14894 (لا خط دولار إلا مع «الدولار» · `pair` بالعقدة) ⇐ JS `flBot` 39485 («🔀 اليوم» عملة بكل سطر · «📍 الربح داخل البوت») · `flInfo` 39643 (الاختيار · اليوم · الكلي) · خريطة التقرير `_rep_map_svg` 12994.
 > الفحص: `devtests/pair/t_pair_books.py` (جديد) · `devtests/pair/ui_pair_card.js` ⑪ (العقدة 1280 و390 · لا خط دولار · النافذة).
 
 ## 💎 v3.36.95 — ربح «شبكة عملتين» الكبير حسب «الربح يذهب إلى»
-> `p192_pair_big_both` — JS `pairTot` 35434 (الربح الكلي: نصفان ⇒ العملتان · عملة واحدة ⇒ هي · مثل `pairDay` 35428 لليوم) ⇐ نموذج الأشكال `skModel` فرع `pair` 41853 (`M.big` · `M.unit` · `M.big2` · `M.unit2` · `M.lbl` «💎 الربح بالعملتين / بالعملة الرئيسية / بالعملة الثانية» · الدولار كما كان) ⇐ `skBig2` 35443 ⇐ القوالب `skC` 41913 · `skB` 41922 · `skO` 41933 (OKX: عملة بكل سطر) · ⚙ `pairDetails` 35611 «💎 الربح». الحركة `caNumChk` 41519 تعدّ الرقم الأول فقط.
+> `p192_pair_big_both` — JS `pairTot` 35463 (الربح الكلي: نصفان ⇒ العملتان · عملة واحدة ⇒ هي · مثل `pairDay` 35457 لليوم) ⇐ نموذج الأشكال `skModel` فرع `pair` 41885 (`M.big` · `M.unit` · `M.big2` · `M.unit2` · `M.lbl` «💎 الربح بالعملتين / بالعملة الرئيسية / بالعملة الثانية» · الدولار كما كان) ⇐ `skBig2` 35473 ⇐ القوالب `skC` 41945 · `skB` 41954 · `skO` 41965 (OKX: عملة بكل سطر) · ⚙ `pairDetails` 35641 «💎 الربح». الحركة `caNumChk` 41551 تعدّ الرقم الأول فقط.
 > الفحص: `devtests/pair/ui_pair_card.js` ⑩ (الأشكال الثلاثة · ⚙ · هاتف 390 · الثانية وحدها · الرئيسية وحدها).
 
 ## 🏷️ v3.36.94 — تشغيل نسخة جديدة والقديمة تعمل (التحديث)
-> `p190_takeover` — `main` 47683 ⇐ المنفذ مشغول ⇒ `_startup_peer` 47655 ⇐ `_port_peer` 47596 (لا ببصمة المحرك وحدها: نبضة هذا المجلد `HEARTBEAT` 23941 حديثة < `HB_FRESH_S` 47576 ⇒ العاملة منه: أقدم ⇒ «take» ⇐ `_kill_port_squatter` 47548 · نفسها أو أحدث ⇒ «same» · بلا نبضة ⇒ «other» مجلد آخر لا يُوقَف أبداً · لا ترد ⇒ «take» كما كان) · `_peer_get` 47587 (`/api/overview` · `/api/app/info` ⇐ رقم نسختها) · `_vtuple` 47579 · رسالة «مجلد آخر» `_peer_note` 47629 (فصحى · `_in_temp` 47618 «من داخل الملف المضغوط») ⇐ `_win_notice` 47642 (ويندوز فقط · ليس مع `--headless`).
-> `p191_takeover_bots` — `_boot_army` داخل `main`: `took` ⇒ انتظار `ALIVE_WINDOW` 100 + 1 قبل `start_all_bots` 47303 (القديمة كتبت «stopped» بحالة كل بوت ⇒ `is_alive` 594 «external» 12 ثانية ⇒ كانت تُتخطى وتبقى واقفة) · الإيقاف نفسه `stop_bot` 8334 ⇐ «die» بـ`/api/control`.
+> `p190_takeover` — `main` 47715 ⇐ المنفذ مشغول ⇒ `_startup_peer` 47687 ⇐ `_port_peer` 47628 (لا ببصمة المحرك وحدها: نبضة هذا المجلد `HEARTBEAT` 23966 حديثة < `HB_FRESH_S` 47608 ⇒ العاملة منه: أقدم ⇒ «take» ⇐ `_kill_port_squatter` 47580 · نفسها أو أحدث ⇒ «same» · بلا نبضة ⇒ «other» مجلد آخر لا يُوقَف أبداً · لا ترد ⇒ «take» كما كان) · `_peer_get` 47619 (`/api/overview` · `/api/app/info` ⇐ رقم نسختها) · `_vtuple` 47611 · رسالة «مجلد آخر» `_peer_note` 47661 (فصحى · `_in_temp` 47650 «من داخل الملف المضغوط») ⇐ `_win_notice` 47674 (ويندوز فقط · ليس مع `--headless`).
+> `p191_takeover_bots` — `_boot_army` داخل `main`: `took` ⇒ انتظار `ALIVE_WINDOW` 100 + 1 قبل `start_all_bots` 47335 (القديمة كتبت «stopped» بحالة كل بوت ⇒ `is_alive` 594 «external» 12 ثانية ⇒ كانت تُتخطى وتبقى واقفة) · الإيقاف نفسه `stop_bot` 8334 ⇐ «die» بـ`/api/control`.
 > الفحص: `devtests/t_takeover.py` (لوحتان حقيقيتان بعمليتين · المجلد نفسه · مجلد آخر · النسخة نفسها · الأحدث · كلمة مرور 401 · منفذ عالق · البوت يعود · `--old=<ملف أقدم>`).
 
 ## 🔀💵 v3.36.93 — شبكة عملتين: «الربح يذهب إلى: الدولار»
 > المحرك `devtests/pair/eng/main_pair.py` (`pt = usd`: الرجل الثاني يشتري الكلفة فقط `_pu_left` · الباقي `profit_usd` · `daily_usd` · `swaps[].usd` · `last_trade.usd`) مدمج بـ`_GRIDX_B64`.
-> `p188_pair_usd_profit` — الدفتر الدولاري `_pair_usd_book` 1338 (كل بيعة مرة بمعرّفها بيومها · `pair_usd` المقيّد · `pair_gap` ما فات سجل البوت) ⇐ `ledger_tick` 8649 · دفتر العملات `_pair_coin_events` 1326 (بيعة دولار بلا فرق رئيسية لا تُعد) · البطاقة `_pair_snapshot` 1406 (`usd_profit` · `today_usd` · `per_day_usd` · المحفظة بالرئيسية + ربح الدولار) · «🧾 سجل اليوم» `bot_day_events` 15647 ⇐ `trade_log` 15748 (قسم الدولار) · الفحص الذاتي `link_audit` 11700 (📒 الدفتر ⇄ البوتات) · `alltime_view` 15268 · الأرشيف `_gone_archive` 25532 · النشر `_pair_args` 24645 ⇐ `deploy_pair` 24844 (إشعار النشر) · إشعار كل بيعة بفرع grid_pair بـ`notifier_loop` 30200 · `export_md` 1757 · JS `pairU` 35417 · `pairDay` 35428 · `buildPairCard` 35484 · `updPairCard` 35531 · `pairDetails` 35611 · المعاينة `paPlanHtml` 41138 · الأشكال (`M.big` · `M.unit`).
-> `p189_pair_usd_tile` — صندوق «💎 الربح (USDT)» بالبطاقة `updPairCard` 35531 يكتب «+2.7500$» (اللافتة تقول USDT · الكامل بـ`title`) فيتسع للهاتف 390.
+> `p188_pair_usd_profit` — الدفتر الدولاري `_pair_usd_book` 1338 (كل بيعة مرة بمعرّفها بيومها · `pair_usd` المقيّد · `pair_gap` ما فات سجل البوت) ⇐ `ledger_tick` 8649 · دفتر العملات `_pair_coin_events` 1326 (بيعة دولار بلا فرق رئيسية لا تُعد) · البطاقة `_pair_snapshot` 1406 (`usd_profit` · `today_usd` · `per_day_usd` · المحفظة بالرئيسية + ربح الدولار) · «🧾 سجل اليوم» `bot_day_events` 15672 ⇐ `trade_log` 15773 (قسم الدولار) · الفحص الذاتي `link_audit` 11700 (📒 الدفتر ⇄ البوتات) · `alltime_view` 15268 · الأرشيف `_gone_archive` 25557 · النشر `_pair_args` 24670 ⇐ `deploy_pair` 24869 (إشعار النشر) · إشعار كل بيعة بفرع grid_pair بـ`notifier_loop` 30225 · `export_md` 1757 · JS `pairU` 35446 · `pairDay` 35457 · `buildPairCard` 35514 · `updPairCard` 35561 · `pairDetails` 35641 · المعاينة `paPlanHtml` 41170 · الأشكال (`M.big` · `M.unit`).
+> `p189_pair_usd_tile` — صندوق «💎 الربح (USDT)» بالبطاقة `updPairCard` 35561 يكتب «+2.7500$» (اللافتة تقول USDT · الكامل بـ`title`) فيتسع للهاتف 390.
 > الفحص: `devtests/pair/t_dash_usd.py` (الدفتر · العملات · البطاقة · السجل · الفحص الذاتي · الأرشيف · الإشعارات · النشر) · `pair/t_usd` ⑦⑧ (③ بمسار سوق ثابت · `--salt=X` لمسار آخر) · `pair/t_core` ⑰⑱ · `pair/t_cut --pt=usd` · `pair/ui_pair_card` ⑨ (لا صندوق رقم مقصوص على الهاتف).
 
 ## 🔀 v3.36.92 — شبكة عملتين: تبديل لم يكتمل (منذ متى ولماذا) + فحص الدولار بين الرجلين
-> `p187_pair_stuck_swap` — `_pair_op` 1338 (التبديل الجاري: العمر · النوع · مرات الرفض · ينتظر سعراً) ⇐ `_pair_snapshot` 1348 (`op`) · `PAIR_STUCK_S` 30110 = 900 ث ⇐ `_pair_stuck_tick` 30126 (إشعار واحد + إشعار الاكتمال · يُنادى من فرع grid_pair بـ`notifier_loop` 30200) · العدّ العربي `_ar_cnt` 30113 · `_ar_mins` 30119 · JS `pairOpLate` 35420 · `pairOpTxt` 35421 ⇐ `updPairCard` 35531 · `pairDetails` 35611 · الأشكال (`M.chips` · `M.pl` بـ`pairDay` 35428).
+> `p187_pair_stuck_swap` — `_pair_op` 1338 (التبديل الجاري: العمر · النوع · مرات الرفض · ينتظر سعراً) ⇐ `_pair_snapshot` 1348 (`op`) · `PAIR_STUCK_S` 30135 = 900 ث ⇐ `_pair_stuck_tick` 30151 (إشعار واحد + إشعار الاكتمال · يُنادى من فرع grid_pair بـ`notifier_loop` 30225) · العدّ العربي `_ar_cnt` 30138 · `_ar_mins` 30144 · JS `pairOpLate` 35449 · `pairOpTxt` 35450 ⇐ `updPairCard` 35561 · `pairDetails` 35641 · الأشكال (`M.chips` · `M.pl` بـ`pairDay` 35457).
 > الفحص: `devtests/pair/t_usd.py` (الدولار من جهة المنصة = الدفاتر · لا ينزل تحت الصفر · كل تبديل صرف ما يقدر · هوية الربح).
 
 ## 🔀 v3.36.91 — شبكة عملتين: ربح اليوم حسب «الربح يذهب إلى»
-> `p186_pair_two_profits` — `_pair_snapshot` 1338 يحمل `today_other` (من `daily_other`) · JS `pairDay` 35428 (الرئيسية · الثانية · نصفان ⇐ «+0.2 XRP · +0.4 LINK») ⇐ `cmpToday` 34336 (السطر المختصر) · `updPairCard` 35531 (البطاقة) · `pairDetails` 35611 (⚙ التفاصيل).
+> `p186_pair_two_profits` — `_pair_snapshot` 1338 يحمل `today_other` (من `daily_other`) · JS `pairDay` 35457 (الرئيسية · الثانية · نصفان ⇐ «+0.2 XRP · +0.4 LINK») ⇐ `cmpToday` 34361 (السطر المختصر) · `updPairCard` 35561 (البطاقة) · `pairDetails` 35641 (⚙ التفاصيل).
 
 ## 🧹 v3.36.90 — إزالة إعلانات الإدراج والشطب · الإشارات المبكرة = أسواق التوقعات
-> `p185_no_listings` — كتلة الإشارات المبكرة أُعيدت بلا إعلانات: `EARLY_FILE` 16376 · `early_fetch_pm` 16392 · `early_build` 16441 (أسواق التوقعات فقط) · `early_tick` 16457 (يحذف `ann` القديمة من الملف · قفزة ⇐ إشعار للحدث في اليوم) · `early_view` 16505 · `early_tape` 16511 · JS `earlyRender` 37686 (قسم واحد 🎲) · `newsMini` 37698 · `_NEWS_T` 16121 بلا موضوع `listing` · لا `early_fetch_ann` ولا `_early_mine` ولا `/api/v5/support/announcements`.
+> `p185_no_listings` — كتلة الإشارات المبكرة أُعيدت بلا إعلانات: `EARLY_FILE` 16401 · `early_fetch_pm` 16417 · `early_build` 16466 (أسواق التوقعات فقط) · `early_tick` 16482 (يحذف `ann` القديمة من الملف · قفزة ⇐ إشعار للحدث في اليوم) · `early_view` 16530 · `early_tape` 16536 · JS `earlyRender` 37716 (قسم واحد 🎲) · `newsMini` 37728 · `_NEWS_T` 16146 بلا موضوع `listing` · لا `early_fetch_ann` ولا `_early_mine` ولا `/api/v5/support/announcements`.
 
 ## ⚡🗞️ v3.36.89 — الإشارات المبكرة · الأخبار داخل «📈 شريط الأسعار والأحداث»
-> `p184_early` — `EARLY_FILE` 16376 (`Holy_Early.json`) · `_early_mine` 16392 (عملات البوتات + الشريط) · `early_fetch_pm` 16392 (Polymarket كل 30 دقيقة · موضوعاتنا لا رهانات السعر · `pmh` تاريخ كل سوق) · `_early_ago` 16435 · `early_fetch_ann` 16441 (OKX عبر `_okx_pub` · Binance عبر `_http_json` · كل 15 دقيقة · 30 يوماً) · `_early_pair_only` 16477 · `early_build` 16482 · `early_tick` 16457 (من `news_loop` 16366 · قفزة ⇐ إشعار للحدث في اليوم · إعلان يذكر عملتك · الشطب عاجل · الحد والهدوء مشتركان عبر `NEWS_FILE` `sent`) · `early_view` 16505 (`/api/early`) · `early_tape` 16511 · `_news_cfg` 16148 (`early`) · `news_set` 16337 (`early`) · JS `openNews(tab)` 37681 (تبويبان) · `earlyRender` 37686 · `newsMini` 37698 ⇐ `pxaRender` 37244 (مربع بأسفل نافذة الشريط) · زر `newsBtn` أُزيل من الشريط · النافذة «📈 شريط الأسعار والأحداث» · فحص المصادر الحقيقية `ci/early_check.py`.
+> `p184_early` — `EARLY_FILE` 16401 (`Holy_Early.json`) · `_early_mine` 16417 (عملات البوتات + الشريط) · `early_fetch_pm` 16417 (Polymarket كل 30 دقيقة · موضوعاتنا لا رهانات السعر · `pmh` تاريخ كل سوق) · `_early_ago` 16460 · `early_fetch_ann` 16466 (OKX عبر `_okx_pub` · Binance عبر `_http_json` · كل 15 دقيقة · 30 يوماً) · `_early_pair_only` 16502 · `early_build` 16507 · `early_tick` 16482 (من `news_loop` 16391 · قفزة ⇐ إشعار للحدث في اليوم · إعلان يذكر عملتك · الشطب عاجل · الحد والهدوء مشتركان عبر `NEWS_FILE` `sent`) · `early_view` 16530 (`/api/early`) · `early_tape` 16536 · `_news_cfg` 16173 (`early`) · `news_set` 16362 (`early`) · JS `openNews(tab)` 37711 (تبويبان) · `earlyRender` 37716 · `newsMini` 37728 ⇐ `pxaRender` 37274 (مربع بأسفل نافذة الشريط) · زر `newsBtn` أُزيل من الشريط · النافذة «📈 شريط الأسعار والأحداث» · فحص المصادر الحقيقية `ci/early_check.py`.
 
 ## 🧭📰🏦🗞️ v3.36.88 — فحص نظام المؤشرات · شريط السوق والأحداث · صناديق ETF · الأخبار المهمة فقط
-> `p180_ind_audit` — مكتبة الإشارات `_SG_LIB` (= `ci/sig_check6.py`): `sma` 19929 (مجموع نافذته) · `pivots_prev` 20137 (كتل الساعة من `T`) · `xup` 20177 (التساوي ليس تقاطعاً) · `mirror` يمرّر `T` · `_fc_lc` 19400 (كل 4 شموع على الساعة) · `_no_nan` 29049 ⇐ `Handler._json` 31251 (`allow_nan=False` ثم تنظيف) · `_mac_rows` 18603 (`SG_MLAG + 4`) · `GP_VER` 22318 = 2 · `FC_VER` 19110 = 6 · الفحص `devtests/t_ind_audit.py` · على الأسعار الحقيقية `ci/ind_real_check.py`.
-> `p181_tape_events` — `tape_items` 16525 (تنبيهات السوق 24 ساعة · `news_tape` · الخبر الأمريكي القادم · `mkt_view` · ذاكرة 30 ث) ⇐ `indic_view` 16566 (`items`) · `_cal_ar` 18099 · JS `indicSync` 37633 (جمل بدل قراءات العملات) · `tkAgo` 37671 · `tapeTap` 37674 (ضغطة لا سحب ⇒ `openInd`/`openNews`).
-> `p182_etf` — `ETF_A` 17144 · `_etf_parse` 17149 · `_mkt_etf` 17176 (كل 3 ساعات · `Holy_Market.json` `etf`) · `_mkt_build` 17295 (صف لكل صندوق خارج الجو العام) · مداخل الدليل `etf_btc/eth/sol`.
-> `p183_news` — `NEWS_FEEDS` 16108 · `_news_parse` 16169 (RSS 2.0 · Atom · RDF) · `news_fetch` 16208 (كل 15 دقيقة · 72 ساعة · المواقع العربية العامة بالكريبتو والاقتصاد فقط) · `news_build` 16230 (موضوع + مصدران أو جهة رسمية) · `news_tick` 16275 (إشعار · الحد اليومي · الموضوع كل 6 ساعات · الهدوء · أول تشغيل صامت) · `news_view` 16318 · `news_set` 16337 · `news_tape` 16355 · `news_loop` 16366 · `/api/news` · `news_set` بـ`/api/control` · JS `openNews` 37680 · `newsRender` 37701 · زر `newsBtn` 34065.
+> `p180_ind_audit` — مكتبة الإشارات `_SG_LIB` (= `ci/sig_check6.py`): `sma` 19954 (مجموع نافذته) · `pivots_prev` 20162 (كتل الساعة من `T`) · `xup` 20202 (التساوي ليس تقاطعاً) · `mirror` يمرّر `T` · `_fc_lc` 19425 (كل 4 شموع على الساعة) · `_no_nan` 29074 ⇐ `Handler._json` 31276 (`allow_nan=False` ثم تنظيف) · `_mac_rows` 18628 (`SG_MLAG + 4`) · `GP_VER` 22343 = 2 · `FC_VER` 19135 = 6 · الفحص `devtests/t_ind_audit.py` · على الأسعار الحقيقية `ci/ind_real_check.py`.
+> `p181_tape_events` — `tape_items` 16550 (تنبيهات السوق 24 ساعة · `news_tape` · الخبر الأمريكي القادم · `mkt_view` · ذاكرة 30 ث) ⇐ `indic_view` 16591 (`items`) · `_cal_ar` 18124 · JS `indicSync` 37663 (جمل بدل قراءات العملات) · `tkAgo` 37701 · `tapeTap` 37704 (ضغطة لا سحب ⇒ `openInd`/`openNews`).
+> `p182_etf` — `ETF_A` 17169 · `_etf_parse` 17174 · `_mkt_etf` 17201 (كل 3 ساعات · `Holy_Market.json` `etf`) · `_mkt_build` 17320 (صف لكل صندوق خارج الجو العام) · مداخل الدليل `etf_btc/eth/sol`.
+> `p183_news` — `NEWS_FEEDS` 16133 · `_news_parse` 16194 (RSS 2.0 · Atom · RDF) · `news_fetch` 16233 (كل 15 دقيقة · 72 ساعة · المواقع العربية العامة بالكريبتو والاقتصاد فقط) · `news_build` 16255 (موضوع + مصدران أو جهة رسمية) · `news_tick` 16300 (إشعار · الحد اليومي · الموضوع كل 6 ساعات · الهدوء · أول تشغيل صامت) · `news_view` 16343 · `news_set` 16362 · `news_tape` 16380 · `news_loop` 16391 · `/api/news` · `news_set` بـ`/api/control` · JS `openNews` 37710 · `newsRender` 37731 · زر `newsBtn` 34065.
 
 ## 🖥️💲↔️ v3.36.87 — إشعار واحد للإصدار وإشعار واحد للبوتات · بلا «آخر التداولات» بعد التشغيل · تذكير السعر كل ساعة · اتجاه الشريطين
-> `p179_boot_px_dir` — 🖥️ `_BOOT` 23944 (`quiet` = التشغيل + 600 ثم جولة الحارس + `BOOT_QUIET_S` 120) · `boot_quiet` 23948 · `_hb_write` 23953 (النبضة بحقل `v` = الإصدار) · `_boot_notice_inner` 23965 (إشعار واحد: الإصدار · تحدّثت من · بالإصدار نفسه · أول تشغيل · متوقفة كم) · `_graceful_bye` 23987 (إشعار التوقف بالفصحى) · 🤖 `_wd_boot_pass` 8433 (إطلاق المعلَّمة كما كان ثم إشعار واحد «تعمل N من M» · الديمو خارجه · ثم يقصّر الصمت) · `watchdog_loop` 8463 · 🔕 `_TG_QUIET` 29022 (لكل خيط) ⇐ `tg_send` 29060 (يعود بلا إرسال) ⇐ `notifier_loop` 30200 (أول سطر بكل دورة: `_TG_QUIET.on = boot_quiet()` — المؤشرات تتقدم كما هي فلا يعود القديم) · `_feed_number` 7097 (أسطر البوتات الجديدة أثناء الصمت = 0 · `dash|` تبقى جديدة) · 💲 `NOTE_PX_REPEAT` 31008 · `notes_px_tick` 31035 (`px_done` ثم كل ساعة `px_last` حتى `px_off`) · `notes_do` 30869 (`px_off` 30884 · سعر جديد يحذف الثلاثة) · JS `noteCard` 37894 («🔁 وصل السعر — يذكّرك كل ساعة» + زر «🔕 أوقف تذكير السعر») · `notePxOff` 37959 · ↔️ `ticker_cfg` 15921 (`dir`) · `ticker_set` 31842 (`ticker_dir`) · JS `openTicker` 37584 (`tk_dir`) · `tkSave` 37625 · `class Tape` 37728 (`setDir` 37756 · `target`/`kick`/`halt`/`cur`/`glide` بالاتجاه) · `TAPES.p.setDir` 37146 · `TAPES.i.setDir` 37669.
+> `p179_boot_px_dir` — 🖥️ `_BOOT` 23969 (`quiet` = التشغيل + 600 ثم جولة الحارس + `BOOT_QUIET_S` 120) · `boot_quiet` 23973 · `_hb_write` 23978 (النبضة بحقل `v` = الإصدار) · `_boot_notice_inner` 23990 (إشعار واحد: الإصدار · تحدّثت من · بالإصدار نفسه · أول تشغيل · متوقفة كم) · `_graceful_bye` 24012 (إشعار التوقف بالفصحى) · 🤖 `_wd_boot_pass` 8433 (إطلاق المعلَّمة كما كان ثم إشعار واحد «تعمل N من M» · الديمو خارجه · ثم يقصّر الصمت) · `watchdog_loop` 8463 · 🔕 `_TG_QUIET` 29047 (لكل خيط) ⇐ `tg_send` 29085 (يعود بلا إرسال) ⇐ `notifier_loop` 30225 (أول سطر بكل دورة: `_TG_QUIET.on = boot_quiet()` — المؤشرات تتقدم كما هي فلا يعود القديم) · `_feed_number` 7097 (أسطر البوتات الجديدة أثناء الصمت = 0 · `dash|` تبقى جديدة) · 💲 `NOTE_PX_REPEAT` 31033 · `notes_px_tick` 31060 (`px_done` ثم كل ساعة `px_last` حتى `px_off`) · `notes_do` 30894 (`px_off` 30909 · سعر جديد يحذف الثلاثة) · JS `noteCard` 37924 («🔁 وصل السعر — يذكّرك كل ساعة» + زر «🔕 أوقف تذكير السعر») · `notePxOff` 37989 · ↔️ `ticker_cfg` 15946 (`dir`) · `ticker_set` 31867 (`ticker_dir`) · JS `openTicker` 37614 (`tk_dir`) · `tkSave` 37655 · `class Tape` 37758 (`setDir` 37786 · `target`/`kick`/`halt`/`cur`/`glide` بالاتجاه) · `TAPES.p.setDir` 37176 · `TAPES.i.setDir` 37669.
 
 ## 💲🗺️ v3.36.86 — تذكير الملاحظة عند سعر · عقدة Earn صغيرة · ⚙️ بلا Earn
-> `p178_note_px` — `notes_do` 30869 (`px` · `px_done` · سعر جديد يُعيد التذكير) · `_NOTE_PX_RX` 31006 · `_note_px_parse` 31011 (العملة ⇐ «-USDT» · السعر > 0 · الاتجاه: auto من `_acc_price` الآن · up ⇒ ≥ · down ⇒ ≤ · لا سعر ⇒ يُحدَّد بأول فحص) · `notes_px_tick` 31035 (كل 20 ثانية مع `notes_remind_loop` 31097 · عملة واحدة = طلب سعر عام واحد · مرة واحدة · العنوان وسعر العملة فقط · السجل سطر عام) · JS `noteCard` 37894 («💲 تذكير بالسعر») · `noteEdit` 37919 (`notePxS` · `notePxD` · `notePxP`) · `noteSave` 37954 · 🗺️ `_flow_earn_node` 14873 (`tot_usd`) · `flEarn` 39470 (ثلاثة أسطر بالدولار — العملات في صفحة Earn) · ⚙️ بلا مجموعة «🏦 Earn» (زر 🏦 Earn بالشريط العلوي يفتحه).
+> `p178_note_px` — `notes_do` 30894 (`px` · `px_done` · سعر جديد يُعيد التذكير) · `_NOTE_PX_RX` 31031 · `_note_px_parse` 31036 (العملة ⇐ «-USDT» · السعر > 0 · الاتجاه: auto من `_acc_price` الآن · up ⇒ ≥ · down ⇒ ≤ · لا سعر ⇒ يُحدَّد بأول فحص) · `notes_px_tick` 31060 (كل 20 ثانية مع `notes_remind_loop` 31122 · عملة واحدة = طلب سعر عام واحد · مرة واحدة · العنوان وسعر العملة فقط · السجل سطر عام) · JS `noteCard` 37924 («💲 تذكير بالسعر») · `noteEdit` 37949 (`notePxS` · `notePxD` · `notePxP`) · `noteSave` 37984 · 🗺️ `_flow_earn_node` 14873 (`tot_usd`) · `flEarn` 39502 (ثلاثة أسطر بالدولار — العملات في صفحة Earn) · ⚙️ بلا مجموعة «🏦 Earn» (زر 🏦 Earn بالشريط العلوي يفتحه).
 
 ## 🔔🕐🏦 v3.36.85 — الإشعارات القديمة لا تعود جديدة · أسطر المحركات بالفصحى · توقيت البرنامج · Earn بكلمات واضحة · Earn كأنه بوت
-> `p174_feed_msa` — **السبب:** 🔔 = أحدث 60 سطراً من كل البوتات · حذف بوت يُخرج أسطره ⇒ تدخل أسطر أقدم لبوتات أخرى والصفحة كانت تعدّ كل سطر لم تره جديداً · `_FEED_REG` 7093 · `_feed_number` 7097 (رقم أول ظهور لكل سطر بين **كل** المرشّحين قبل القصّ والإخفاء · `n` · `m` أكبر رقم · `b` تشغيل اللوحة) · `feed_all` 7126 · JS `pollNotif` 34454 (جديد = رقم أكبر مما قيل للصفحة · `NBOOT` · `NMAXN`) · **الفصحى للعرض:** `_ENG_MSA` 7048 · `eng_msa` 7065 (كلمة كاملة · الأطول أولاً) · `history_view` 7075 (`/api/history`) · `last_event` بالكرت — الملف وكل ما يقرؤه (الأرباح · الرقابة · الصحة) بكلمات المحرك · `style_baseline.json` + مفاتيح الجدول.
-> `p175_tz` — أول التشغيل: `TZ_FILE` 46 · `tz_posix` 50 (+180 ⇐ «HTZ-3») · `_tz_set` · `_tz_boot` 71 (قبل أي قراءة للوقت · `HOLY_TZ_FILE` · `HOLY_TZ0` للمحركات) · `TZ_ZONES` 7893 (38 منطقة: −12:00 … +14:00 بأنصاف وأرباع الساعات) · `tz_label` · `_tz_old_runners` · `tz_view` 7932 (`DATA.tz`) · `tz_do` 7942 · POST `/api/tz` 31698 · `_ONE_SRC` 7830 (`_tz_follow`: المحرك الذي يعمل يتبع Holy_TZ.txt كل 10 ثوانٍ — لينكس/ماك) · JS `TZS` · `tzBody` 37023 · `tzSave` 37032 · ⚙️ «🕐 التوقيت» · نموذجا الدوري ومسار القيمة «— بتوقيت البرنامج».
-> `p176_earn_clear` — `_pk_needs` 27828 (`per`: حصة كل بوت ⇐ `_PK_PER` 27882) · `park_view` 28482 (`per` بكل صف) · JS `parkHtml` 42067 (`.pkper` «🤖 حصة كل بوت») · `pkExample` 42106 (جدول الركن بمثال حقيقي من أكبر حاجة دولار وأرقام المالك) · «🌾 حصاد» بدل «فتات» · «✅ بعته» بدل 🧹 · «❓ كيف تُحسب الأرقام».
-> `p177_earn_map` — `_eb_tick` (`days[d]["wc"][محفظة][عملة]`) · `_ct_earn_book` 13981 (يوم انتهى ⇒ مرة واحدة: `earn|محفظة|عملة` بعملتها · `earn_days` · يحترم «بداية جديدة») · `_CT_TL["earn"]` · `_ct_name` («XRP · 🏦 Earn · 👛 W1») · `_flow_earn_wallets` 14856 · `_flow_earn_node` 14873 · `flow_view` 14894 (`earn` لكل محفظة · محفظة Earn بلا بوت لها مسار) · JS `flEarn` 39470 (عقدة «🏦 Earn» بلا خط · الضغط ⇐ `openEarnW`).
+> `p174_feed_msa` — **السبب:** 🔔 = أحدث 60 سطراً من كل البوتات · حذف بوت يُخرج أسطره ⇒ تدخل أسطر أقدم لبوتات أخرى والصفحة كانت تعدّ كل سطر لم تره جديداً · `_FEED_REG` 7093 · `_feed_number` 7097 (رقم أول ظهور لكل سطر بين **كل** المرشّحين قبل القصّ والإخفاء · `n` · `m` أكبر رقم · `b` تشغيل اللوحة) · `feed_all` 7126 · JS `pollNotif` 34479 (جديد = رقم أكبر مما قيل للصفحة · `NBOOT` · `NMAXN`) · **الفصحى للعرض:** `_ENG_MSA` 7048 · `eng_msa` 7065 (كلمة كاملة · الأطول أولاً) · `history_view` 7075 (`/api/history`) · `last_event` بالكرت — الملف وكل ما يقرؤه (الأرباح · الرقابة · الصحة) بكلمات المحرك · `style_baseline.json` + مفاتيح الجدول.
+> `p175_tz` — أول التشغيل: `TZ_FILE` 46 · `tz_posix` 50 (+180 ⇐ «HTZ-3») · `_tz_set` · `_tz_boot` 71 (قبل أي قراءة للوقت · `HOLY_TZ_FILE` · `HOLY_TZ0` للمحركات) · `TZ_ZONES` 7893 (38 منطقة: −12:00 … +14:00 بأنصاف وأرباع الساعات) · `tz_label` · `_tz_old_runners` · `tz_view` 7932 (`DATA.tz`) · `tz_do` 7942 · POST `/api/tz` 31723 · `_ONE_SRC` 7830 (`_tz_follow`: المحرك الذي يعمل يتبع Holy_TZ.txt كل 10 ثوانٍ — لينكس/ماك) · JS `TZS` · `tzBody` 37053 · `tzSave` 37062 · ⚙️ «🕐 التوقيت» · نموذجا الدوري ومسار القيمة «— بتوقيت البرنامج».
+> `p176_earn_clear` — `_pk_needs` 27853 (`per`: حصة كل بوت ⇐ `_PK_PER` 27907) · `park_view` 28507 (`per` بكل صف) · JS `parkHtml` 42099 (`.pkper` «🤖 حصة كل بوت») · `pkExample` 42138 (جدول الركن بمثال حقيقي من أكبر حاجة دولار وأرقام المالك) · «🌾 حصاد» بدل «فتات» · «✅ بعته» بدل 🧹 · «❓ كيف تُحسب الأرقام».
+> `p177_earn_map` — `_eb_tick` (`days[d]["wc"][محفظة][عملة]`) · `_ct_earn_book` 13981 (يوم انتهى ⇒ مرة واحدة: `earn|محفظة|عملة` بعملتها · `earn_days` · يحترم «بداية جديدة») · `_CT_TL["earn"]` · `_ct_name` («XRP · 🏦 Earn · 👛 W1») · `_flow_earn_wallets` 14856 · `_flow_earn_node` 14873 · `flow_view` 14894 (`earn` لكل محفظة · محفظة Earn بلا بوت لها مسار) · JS `flEarn` 39502 (عقدة «🏦 Earn» بلا خط · الضغط ⇐ `openEarnW`).
 
 ## 🏦 v3.36.84 — علامة المنصة بمكانها (المختصر كتابة · الكرت شارة بكل الأشكال) · Earn خانات (خانة لكل محفظة ⇐ صفحتها)
-> `p172_compact_ex_text` — السطر المختصر `cmpApply` 34351: اسم المنصة **كتابة فقط** بأول السطر الثاني (`exText` 42062 · `.cm-exn` 32791 — كانت الشارة داخل صندوق عمودي فتمتد بعرض السطر) · الكرت الكامل يحتفظ بالشارة `exBadge` 42063 **وبكل الأشكال**: `skHead` 41907 (ج · ب) و`skO` 41933 (OKX) يرسمان رأسهما بنفسهما ⇐ الشارة بجنب الرمز (`M.ex` من `skModel` · لا شارة للديمو) + قاعدة تمنع خط الرمز من تكبير نص الشارة.
-> `p173_earn_tiles` — `_eb_tick` 27232 (ربح كل محفظة وحدها `days[d]["w"][name]` 27268) · `_eb_sums` 27280 (`w`: محفظة واحدة) · `_earn_coins` 27418 (صفوف العملات من محافظ معيّنة) · `_earn_wkey` 27479 (أول 6 أرقام من مفتاح API — فقط حين تتشارك محفظتان منصة) · `_earn_tiles` 27487 (خانة لكل محفظة: ما في Earn · ربح اليوم · الفتات الأخضر · حالة الركن) · `earn_view(now, wallet)` 27506 (`wallets` = الخانات · `wallet` = صفحة محفظة: عملاتها وركنها وحدها) · GET `/api/earn?w=` 31474 · `earn_do` 28733 (🧹 بـ`w` ⇐ تلك المحفظة وحدها) · JS `earnRe` 42121 · `earnTile` 42125 · `openEarn` 42133 (الخانات + الإشعارات + تشغيل الركن ونطاقه) · `openEarnW` 42148 (صفحة المحفظة + «→ كل المحافظ») · `parkHtml(r, part)` 42067 (`cfg` للرئيسية · `rows` لصفحة المحفظة) · `.erws` 33964.
+> `p172_compact_ex_text` — السطر المختصر `cmpApply` 34376: اسم المنصة **كتابة فقط** بأول السطر الثاني (`exText` 42094 · `.cm-exn` 32816 — كانت الشارة داخل صندوق عمودي فتمتد بعرض السطر) · الكرت الكامل يحتفظ بالشارة `exBadge` 42095 **وبكل الأشكال**: `skHead` 41939 (ج · ب) و`skO` 41965 (OKX) يرسمان رأسهما بنفسهما ⇐ الشارة بجنب الرمز (`M.ex` من `skModel` · لا شارة للديمو) + قاعدة تمنع خط الرمز من تكبير نص الشارة.
+> `p173_earn_tiles` — `_eb_tick` 27257 (ربح كل محفظة وحدها `days[d]["w"][name]` 27293) · `_eb_sums` 27305 (`w`: محفظة واحدة) · `_earn_coins` 27443 (صفوف العملات من محافظ معيّنة) · `_earn_wkey` 27504 (أول 6 أرقام من مفتاح API — فقط حين تتشارك محفظتان منصة) · `_earn_tiles` 27512 (خانة لكل محفظة: ما في Earn · ربح اليوم · الفتات الأخضر · حالة الركن) · `earn_view(now, wallet)` 27531 (`wallets` = الخانات · `wallet` = صفحة محفظة: عملاتها وركنها وحدها) · GET `/api/earn?w=` 31499 · `earn_do` 28758 (🧹 بـ`w` ⇐ تلك المحفظة وحدها) · JS `earnRe` 42153 · `earnTile` 42157 · `openEarn` 42165 (الخانات + الإشعارات + تشغيل الركن ونطاقه) · `openEarnW` 42180 (صفحة المحفظة + «→ كل المحافظ») · `parkHtml(r, part)` 42099 (`cfg` للرئيسية · `rows` لصفحة المحفظة) · `.erws` 33964.
 
 ## 🔌 v3.36.83 — طبقة المنصات (البرنامج يتكلم «لغة OKX» ولكل منصة مترجم) · Earn حسب منصة المحفظة · شارة المنصة على الكروت
-> `p168_exch_layer` — `ExchangeAdapter` 26680 (المترجم: `pub` · `get` · `post` · `get_on` · `key_test` · `engine_runner` · `features`) · `_ExOKX` 26720 (الكود الأصلي: `_okx_get_raw` · `_okx_post_raw` · `_okx_get_on_raw` · `_okx_key_test` 26858) · `EXCHANGES` 26749 · `ex_register` 26752 (منصة جديدة = سطر) · `ex_get` 26762 · `_ex_keymap` 26778 (مفتاح ⇐ منصة: المحافظ ثم البوتات · كل 30 ثانية) · `ex_for_key` 26808 · `ex_id_of_wallet` 26817 · `ex_id_of_bot` 26821 · **الموجّه** `_okx_get` 26833 · `_okx_post` 26839 · `_okx_get_on` (كل طلب موقّع لمنصة مفتاحه) · `key_test` 26850 (بمنصة المحفظة) · `wallet_op` 26428 (المحفظة تحمل `exchange` · منصة بلا Passphrase يكفيها مفتاحان) · `wallet_keys` 24072 (البوت يرث المنصة) · `_launch_do` 7926 (بوت غير OKX ⇐ مشغّل منصته `engine_runner` مثل مشغّل الديمو · بلا مشغّل ⇐ لا ينطلق) · GET `/api/exchanges` 31472.
-> `p169_earn_per_exchange` — `_wallet_earn` 27061 (Earn بمترجم منصة المحفظة · لا يدعم ⇐ `unsupported` بلا طلب) · `ex_spec` 27031 (مواصفة العملة على منصة) · `_earn_key` 27217 (OKX بالعملة وحدها · غيرها «منصة|عملة») · `_earn_wallets` 27325 · `_earn_held`/`_earn_rates_round` 27353 (العائد من منصة كل عملة) · `earn_view` (صف لكل منصة × عملة · `unsup`) · `_pk_wallets` 27595 (منصات تنقل Earn فقط · `ex`) · `_pk_bot_on` 27607 (بوت على نفس المنصة والحساب) · `_pk_needs` 27828 (`eid`) · JS `EXS` 42060 · `exBadge` 42063 (أيقونة المنصة من موقعها وقت العرض + اسمها المختصر).
-> `p170_exch_badges` — `"ex"` ببيانات كل بوت (`ex_id_of_bot`) · `_acc_ex` 2176 (منصة المُراكِم = منصة محفظته) · الشارة برؤوس الكروت الخمسة وكرت المُراكِم والسطر المختصر (لا شارة للديمو) · 💰 محفظتي و🔗 الارتباط · اختيار المنصة `nw_ex` 34172 · `nwExFill` 39766 · `exOpt` 39771 (اسم المنصة بقوائم المحافظ بنماذج النشر حين تتعدد).
-> `p171_exch_audit` — `ex_keys_ok` 26812 (المفاتيح كاملة حسب المنصة: الرسوم · الرقابة · الأرصدة · المُراكِم · حذف الأوامر) · `_ex_tag` 26826 + `okx_errmsg` 26927 (نص الرفض باسم المنصة التي ردّت) · `_acc_spec` 2276 (`ex`: المُراكِم يبيع بمواصفة منصته) · الرقابة: الأدلة فقط حيث تعطيها المنصة 9352 · بيانات السوق العامة (الأسعار · الإشارات · المؤشرات · التوقعات) تبقى من OKX.
+> `p168_exch_layer` — `ExchangeAdapter` 26705 (المترجم: `pub` · `get` · `post` · `get_on` · `key_test` · `engine_runner` · `features`) · `_ExOKX` 26745 (الكود الأصلي: `_okx_get_raw` · `_okx_post_raw` · `_okx_get_on_raw` · `_okx_key_test` 26883) · `EXCHANGES` 26774 · `ex_register` 26777 (منصة جديدة = سطر) · `ex_get` 26787 · `_ex_keymap` 26803 (مفتاح ⇐ منصة: المحافظ ثم البوتات · كل 30 ثانية) · `ex_for_key` 26833 · `ex_id_of_wallet` 26842 · `ex_id_of_bot` 26846 · **الموجّه** `_okx_get` 26858 · `_okx_post` 26864 · `_okx_get_on` (كل طلب موقّع لمنصة مفتاحه) · `key_test` 26875 (بمنصة المحفظة) · `wallet_op` 26453 (المحفظة تحمل `exchange` · منصة بلا Passphrase يكفيها مفتاحان) · `wallet_keys` 24097 (البوت يرث المنصة) · `_launch_do` 7926 (بوت غير OKX ⇐ مشغّل منصته `engine_runner` مثل مشغّل الديمو · بلا مشغّل ⇐ لا ينطلق) · GET `/api/exchanges` 31472.
+> `p169_earn_per_exchange` — `_wallet_earn` 27086 (Earn بمترجم منصة المحفظة · لا يدعم ⇐ `unsupported` بلا طلب) · `ex_spec` 27056 (مواصفة العملة على منصة) · `_earn_key` 27242 (OKX بالعملة وحدها · غيرها «منصة|عملة») · `_earn_wallets` 27350 · `_earn_held`/`_earn_rates_round` 27378 (العائد من منصة كل عملة) · `earn_view` (صف لكل منصة × عملة · `unsup`) · `_pk_wallets` 27620 (منصات تنقل Earn فقط · `ex`) · `_pk_bot_on` 27632 (بوت على نفس المنصة والحساب) · `_pk_needs` 27853 (`eid`) · JS `EXS` 42092 · `exBadge` 42095 (أيقونة المنصة من موقعها وقت العرض + اسمها المختصر).
+> `p170_exch_badges` — `"ex"` ببيانات كل بوت (`ex_id_of_bot`) · `_acc_ex` 2176 (منصة المُراكِم = منصة محفظته) · الشارة برؤوس الكروت الخمسة وكرت المُراكِم والسطر المختصر (لا شارة للديمو) · 💰 محفظتي و🔗 الارتباط · اختيار المنصة `nw_ex` 34197 · `nwExFill` 39798 · `exOpt` 39803 (اسم المنصة بقوائم المحافظ بنماذج النشر حين تتعدد).
+> `p171_exch_audit` — `ex_keys_ok` 26837 (المفاتيح كاملة حسب المنصة: الرسوم · الرقابة · الأرصدة · المُراكِم · حذف الأوامر) · `_ex_tag` 26851 + `okx_errmsg` 26952 (نص الرفض باسم المنصة التي ردّت) · `_acc_spec` 2276 (`ex`: المُراكِم يبيع بمواصفة منصته) · الرقابة: الأدلة فقط حيث تعطيها المنصة 9352 · بيانات السوق العامة (الأسعار · الإشارات · المؤشرات · التوقعات) تبقى من OKX.
 
 ## 💰🏦🅿️ v3.36.82 — كل المحفظة برقم واحد · كرت Earn · ⏰ ذكّرني · الركن التلقائي في Earn المرن
-> `p159_wallet_total` — JS `wAll` 42196 · `wAllLine` (الرقم الكبير بـ💰 محفظتي = التداول + Earn المرن + الثابت + التمويل · سطر الأجزاء · «مجموع كل المحافظ») — عرض فقط.
-> `p160_earn_card` — `EARN_BOOK_FILE` 27158 (`Holy_EarnBook.json`) · `earn_cfg` · `_eb_tick` 27232 (ربح اليوم = نمو `earnings` بين قراءتين لكل محفظة·قسم·عملة · النقص لا يُحسب · يناديه `_wallet_earn` 27061) · `_eb_day_close` 27297 (إشعار واحد بنهاية اليوم) · `_earn_rates_round` 27353 (العائد الحقيقي من `lending-rate-history` العام — `rate` بالرصيد هو أقل سعر إقراض) · `_earn_apr_check` 27386 (مرة باليوم لكل عملة) · `earn_view` 27418 (الكرت · الفتات الأخضر ≥ 1.5 × minSz و> 2$) · `earn_do` 28733 (الإعدادات · 🧹) · GET `/api/earn` 31474 · POST `/api/earn` 31703 · الزر `bEarn` 34052 · JS `openEarn` 42119 · `earnRow` 42166 · ⚙️ «🏦 Earn والركن التلقائي».
-> `p161_note_remind` — `_note_rem_parse` 30953 · `notes_do` 30869 (`rem` · `rem_done`) · `notes_remind_tick` 30971 (العنوان فقط · 🔔 دائماً · `tg_send(nolog=True)` 29060) · `notes_remind_loop` (خيط 46128) · JS `noteRemIn` 37892.
-> `p162_earn_park` (+ `p163`…`p166`) — `PARK_FILE` 27540 (`Holy_EarnPark.json`: coins · ops · ev · log · uid · scan) · `park_cfg` 27558 (متوقف افتراضياً · 20/10/30 · الحد 100$) · `_pk_uid_round` 27625 (رقم الحساب لكل مفتاح مرة) · `_pk_future` 27689 (شبكات: دولار تحت + عملات بيع فوق · DCA: ما بقي + دورة كاملة · الدوري · مسار القيمة) · `_pk_needs` 27828 (+ `_gd_free_claims` + المُراكِمات + `_cw_held`) · `park_bill_ours` 27929 (للرقابة) · `_park_cover` 27952 (لمراقبة الدولار 11024 · 11477) · `_pk_free` 28049 (الحر = الكلي − المحجوز) · `_pk_young` 28060 · `_pk_pulled` 28079 · `_pk_step0` 28175 (تحويل بـclientId · شراء/سحب Earn · الرد الضائع من `transfer-state` ثم رصيد التمويل · مهلة الإعادة `t_next`) · `_pk_advance` 28312 · `_pk_wallet` 28329 (القرار من `WDET`+`WEARN` · حركة وحدة لكل محفظة) · `park_tick` 28442 · `park_loop` (خيط 46129) · `park_view` 28482 · `park_do` 28529 · POST `/api/park` 31693 · الرقابة: الحركة معروفة 9519 · سطر «🅿️ ركن Earn» 9568 (`p165`: مرة وحدة) · JS `parkHtml` 42067.
+> `p159_wallet_total` — JS `wAll` 42228 · `wAllLine` (الرقم الكبير بـ💰 محفظتي = التداول + Earn المرن + الثابت + التمويل · سطر الأجزاء · «مجموع كل المحافظ») — عرض فقط.
+> `p160_earn_card` — `EARN_BOOK_FILE` 27183 (`Holy_EarnBook.json`) · `earn_cfg` · `_eb_tick` 27257 (ربح اليوم = نمو `earnings` بين قراءتين لكل محفظة·قسم·عملة · النقص لا يُحسب · يناديه `_wallet_earn` 27086) · `_eb_day_close` 27322 (إشعار واحد بنهاية اليوم) · `_earn_rates_round` 27378 (العائد الحقيقي من `lending-rate-history` العام — `rate` بالرصيد هو أقل سعر إقراض) · `_earn_apr_check` 27411 (مرة باليوم لكل عملة) · `earn_view` 27443 (الكرت · الفتات الأخضر ≥ 1.5 × minSz و> 2$) · `earn_do` 28758 (الإعدادات · 🧹) · GET `/api/earn` 31499 · POST `/api/earn` 31728 · الزر `bEarn` 34077 · JS `openEarn` 42151 · `earnRow` 42198 · ⚙️ «🏦 Earn والركن التلقائي».
+> `p161_note_remind` — `_note_rem_parse` 30978 · `notes_do` 30894 (`rem` · `rem_done`) · `notes_remind_tick` 30996 (العنوان فقط · 🔔 دائماً · `tg_send(nolog=True)` 29085) · `notes_remind_loop` (خيط 46128) · JS `noteRemIn` 37892.
+> `p162_earn_park` (+ `p163`…`p166`) — `PARK_FILE` 27565 (`Holy_EarnPark.json`: coins · ops · ev · log · uid · scan) · `park_cfg` 27583 (متوقف افتراضياً · 20/10/30 · الحد 100$) · `_pk_uid_round` 27650 (رقم الحساب لكل مفتاح مرة) · `_pk_future` 27714 (شبكات: دولار تحت + عملات بيع فوق · DCA: ما بقي + دورة كاملة · الدوري · مسار القيمة) · `_pk_needs` 27853 (+ `_gd_free_claims` + المُراكِمات + `_cw_held`) · `park_bill_ours` 27954 (للرقابة) · `_park_cover` 27977 (لمراقبة الدولار 11024 · 11477) · `_pk_free` 28074 (الحر = الكلي − المحجوز) · `_pk_young` 28085 · `_pk_pulled` 28104 · `_pk_step0` 28200 (تحويل بـclientId · شراء/سحب Earn · الرد الضائع من `transfer-state` ثم رصيد التمويل · مهلة الإعادة `t_next`) · `_pk_advance` 28337 · `_pk_wallet` 28354 (القرار من `WDET`+`WEARN` · حركة وحدة لكل محفظة) · `park_tick` 28467 · `park_loop` (خيط 46129) · `park_view` 28507 · `park_do` 28554 · POST `/api/park` 31718 · الرقابة: الحركة معروفة 9519 · سطر «🅿️ ركن Earn» 9568 (`p165`: مرة وحدة) · JS `parkHtml` 42067.
 
 ## 🏦📝 v3.36.81 — المحفظة تقرأ Earn والتمويل · الكتم ينحفظ · 📝 الملاحظات
-> `p156_wallet_earn` — `WEARN` 27023 · `_earn_px` 27051 · `_wallet_earn` 27061 (قراءة فقط GET: `/finance/savings/balance` · `/finance/staking-defi/orders-active` · `/asset/balances` · كل قسم وحده بقيمته وربحه المتجمّع وعائده · كل دقيقتين · `WEARN_FORCE` من 🔄) · `balances_once` 28778 يناديها لكل محفظة · `settings_payload` 26401 (`earn` تحت المحفظة) · JS `earnHtml` 42179 (تحت حساب التداول في 💰 محفظتي) — **لا يدخل رصيداً حراً لأي بوت ولا أي مجموع ربح ولا أي سطر سجل**.
-> `p157_mute_saved` — `TG_MUTED` يُقرأ من `monitor_config.json` («tg_muted») بالسطر 200 · `act == "mute"` 31779 يحفظه · سطر ⚙️ «✈️ تنبيهات تيليغرام» يقول ما يشمله (كل البوتات واللوحة والتطبيق والإشارات والأسعار والسوق — عدا رسالة الاختبار وصورة البطاقة حين تطلبها).
-> `p158_notes` — `NOTES_FILE` 30797 (`Holy_Notes.json`) · `NOTES_DIR` (`notes_img/`) · `notes_view` 30815 · `_note_img_put` 30832 (النوع بأول البايتات · الحجم · الاسم يصنعه الخادم) · `note_img_path` 30861 · `notes_do` 30869 (حفظ/تعديل · تثبيت · حذف مع الصور · صورة ملاحظة ثانية ما تنأخذ) · GET `/api/notes` و`/note_img/<اسم>` 31470 (بعد فحص الجلسة) · POST `/api/notes` 31708 (قبل سطر السجل — لا يُكتب بالسجلات) · الزر `bNotes` 34054 (بين 🛡️ و🗄️) · JS `openNotes` 37907 · `noteEdit` 37919 · `noteShrink` 37944 (تصغير ≤ 1600 بكسل JPEG بالصفحة).
+> `p156_wallet_earn` — `WEARN` 27048 · `_earn_px` 27076 · `_wallet_earn` 27086 (قراءة فقط GET: `/finance/savings/balance` · `/finance/staking-defi/orders-active` · `/asset/balances` · كل قسم وحده بقيمته وربحه المتجمّع وعائده · كل دقيقتين · `WEARN_FORCE` من 🔄) · `balances_once` 28803 يناديها لكل محفظة · `settings_payload` 26426 (`earn` تحت المحفظة) · JS `earnHtml` 42211 (تحت حساب التداول في 💰 محفظتي) — **لا يدخل رصيداً حراً لأي بوت ولا أي مجموع ربح ولا أي سطر سجل**.
+> `p157_mute_saved` — `TG_MUTED` يُقرأ من `monitor_config.json` («tg_muted») بالسطر 200 · `act == "mute"` 31804 يحفظه · سطر ⚙️ «✈️ تنبيهات تيليغرام» يقول ما يشمله (كل البوتات واللوحة والتطبيق والإشارات والأسعار والسوق — عدا رسالة الاختبار وصورة البطاقة حين تطلبها).
+> `p158_notes` — `NOTES_FILE` 30822 (`Holy_Notes.json`) · `NOTES_DIR` (`notes_img/`) · `notes_view` 30840 · `_note_img_put` 30857 (النوع بأول البايتات · الحجم · الاسم يصنعه الخادم) · `note_img_path` 30886 · `notes_do` 30894 (حفظ/تعديل · تثبيت · حذف مع الصور · صورة ملاحظة ثانية ما تنأخذ) · GET `/api/notes` و`/note_img/<اسم>` 31495 (بعد فحص الجلسة) · POST `/api/notes` 31733 (قبل سطر السجل — لا يُكتب بالسجلات) · الزر `bNotes` 34079 (بين 🛡️ و🗄️) · JS `openNotes` 37937 · `noteEdit` 37949 · `noteShrink` 37974 (تصغير ≤ 1600 بكسل JPEG بالصفحة).
 
 ## 🔢 v3.36.80 — «شبكة عملتين»: عدد المستويات فوق وتحت بيد المالك · يتوقف عند آخر مستوى تكفيه العملة أو حد المنصة
-> `p155_pair_levels` — `_pair_args` 24645 (`up_max` / `dn_max` · الكميات اختيارية: فارغ = بلا حد) · `pair_plan` 24687 (فوق: حتى العدد · بقدر الكمية · ويتوقف حين يصغر المستوى عن 1.5 × أدنى حجم — **بلا رفض** · تحت: حتى العدد · بقدر الرئيسية · لا تصفير من فوق إلا بملاحظة · `notes` تقول أين يتوقف ولماذا) · `deploy_pair` 24844 (الحر لا يكفي ⇐ `short` 24866: يُعاد الحساب على الحر ويتوقف عند آخر مستوى يكفيه — كان يرفض · ولا مستوى ⇐ يرفض بالأرقام) · `redeploy_info` فرع «pair» 25719 (`up_max`/`dn_max`) · `openDeployPair` 41095 (حقلا «⬇️/⬆️ عدد المستويات (الأقصى)») · `paBody` 41127 · `paPlanHtml` 41138 (`.pa_note` 41143) · `TUT.grid_pair` 34806 (خطوة «عدد المستويات» + «هل فيه خسارة؟»).
+> `p155_pair_levels` — `_pair_args` 24670 (`up_max` / `dn_max` · الكميات اختيارية: فارغ = بلا حد) · `pair_plan` 24712 (فوق: حتى العدد · بقدر الكمية · ويتوقف حين يصغر المستوى عن 1.5 × أدنى حجم — **بلا رفض** · تحت: حتى العدد · بقدر الرئيسية · لا تصفير من فوق إلا بملاحظة · `notes` تقول أين يتوقف ولماذا) · `deploy_pair` 24869 (الحر لا يكفي ⇐ `short` 24891: يُعاد الحساب على الحر ويتوقف عند آخر مستوى يكفيه — كان يرفض · ولا مستوى ⇐ يرفض بالأرقام) · `redeploy_info` فرع «pair» 25719 (`up_max`/`dn_max`) · `openDeployPair` 41127 (حقلا «⬇️/⬆️ عدد المستويات (الأقصى)») · `paBody` 41159 · `paPlanHtml` 41170 (`.pa_note` 41175) · `TUT.grid_pair` 34831 (خطوة «عدد المستويات» + «هل فيه خسارة؟»).
 
 ## 🔀 v3.36.79 — «شبكة عملتين»: عملة رئيسية مثل الدولار وعملة ثانية تتداول على سعرها بها عبر USDT · محرك منفصل · البطاقة · الديمو برجلين
 > **المحرك الجديد ملف منفصل** `devtests/pair/eng/main_pair.py` (`main.py` و`dca.py` ما تغيّروا) — مضمّن `_GRIDX_B64` 40881 · `GRIDX_SRC` 41057 · `engine_for` 42496 (grid_pair ⇒ main.py من GRIDX) · `_BOT_KINDS["grid_pair"]` (fam «pair» · cur «coin») · `_NONGRID`.
-> `p146_pair_core` + `p147_pair_coinbooks` — `_pair_parts` 1265 · `_pair_coin_events` 1271 (معرّف `pair:<t×10>:<j>`) · `_pair_snapshot` 1283 (أقرب 30 مستوى لكل جهة · البيعات · `bf`/`sc`/`pb`/`ps` — p152) · `bot_snapshot` (اليوم من `daily` · حقل `pair`) · `_gd_free_claims` 8972 (الرئيسية · الثانية · USDT المحجوز · قبل الولادة من الإعداد) · `price_loop` 29007 (`PX[الزوج] = PX[الثانية] ÷ PX[الرئيسية]`) · `coin_ledger_tick` المصدر الرابع «pair» 13737 · `ledger_tick` يتخطاه (دفتر الدولار).
-> `p148_pair_notices` — `notifier_loop` 30251 (رسالة لكل بيعة بالرئيسية عبر `last_trade.n`) · `reconcile` و`alltime_view` يتخطونه · `export_md` بالرئيسية · `_gone_archive`/`archive_view` ربحه عملة.
-> `p149_pair_deploy` — `PAIR_MAX_LV`… 24639 · `_pair_args` 24645 · `_pair_min_step` 24682 (≈ 1.2%) · `pair_plan` 24687 (= معادلة `_born` بالمحرك · ربح الدورة بالعمولات الأربع وفرق السعر) · `_pair_taken` 24765 (واحد لكل زوج · الديمو منفصل) · `_pair_free` 24777 · `deploy_pair` 24844 · `/api/pair_plan` 31890 · `/api/deploy_pair` 31892.
+> `p146_pair_core` + `p147_pair_coinbooks` — `_pair_parts` 1265 · `_pair_coin_events` 1271 (معرّف `pair:<t×10>:<j>`) · `_pair_snapshot` 1283 (أقرب 30 مستوى لكل جهة · البيعات · `bf`/`sc`/`pb`/`ps` — p152) · `bot_snapshot` (اليوم من `daily` · حقل `pair`) · `_gd_free_claims` 8972 (الرئيسية · الثانية · USDT المحجوز · قبل الولادة من الإعداد) · `price_loop` 29032 (`PX[الزوج] = PX[الثانية] ÷ PX[الرئيسية]`) · `coin_ledger_tick` المصدر الرابع «pair» 13737 · `ledger_tick` يتخطاه (دفتر الدولار).
+> `p148_pair_notices` — `notifier_loop` 30276 (رسالة لكل بيعة بالرئيسية عبر `last_trade.n`) · `reconcile` و`alltime_view` يتخطونه · `export_md` بالرئيسية · `_gone_archive`/`archive_view` ربحه عملة.
+> `p149_pair_deploy` — `PAIR_MAX_LV`… 24639 · `_pair_args` 24670 · `_pair_min_step` 24707 (≈ 1.2%) · `pair_plan` 24712 (= معادلة `_born` بالمحرك · ربح الدورة بالعمولات الأربع وفرق السعر) · `_pair_taken` 24790 (واحد لكل زوج · الديمو منفصل) · `_pair_free` 24802 · `deploy_pair` 24869 · `/api/pair_plan` 31915 · `/api/deploy_pair` 31892.
 > `p150_pair_usdhold` — `_gd_gather` 9127 (`pair_hold` تحت USDT) · `_cw_low` و`_tp_budget` يطرحونه (ولا بوت ياخذ دولاره).
-> `p151_pair_form` — زر «🔀 شبكة عملتين» · `openDeployPair` 41095 · `paBody` 41127 · `paPlan` 41133 · `paPlanHtml` 41138 · `TUT.grid_pair` 34806 · `TUT_SETS.pair`.
-> `p152_pair_card` — `pairMN` 35412 · `buildPairCard` 35484 · `updPairCard` 35531 · `pairPause` 35587 (الاستئناف يسأل أول) · `pairLevels` 35598 · `pairDetails` 35611 · `skKind` «pair» + فرع `skModel` 41853 · `cmpToday`/`cmpState` · القوائم (`CMP_T` · `CMP_RGB` · `BT_LBL` · `flIco` · `gtLabel` · `_FREE_T` · `_PV_TYPE_ALL` · `_WD_E` · `ico` · `_RD_FORM` «pair» + `redeploy_info` + `rdOpen`) · `_pv_cfg_txt` · خارج `calcFund` ومقارنة الدولار · `_control_do` 26035 (⏸/▶️ بالنسبة عبر `_pair_pause` 25760 · أزرار الشبكي مرفوضة) · `_pair_del_wait` 25793 + `delete_bot` 25816 + `delete_purge` 46417 (لا حذف وتبديله بالطريق).
-> `p153_pair_demo` — `_DEMO_PAIR_TAIL` 7385 (`_PairPaper`: رجلان كلٌّ `_BtEx` نفسه بمحفظة مشتركة · `_pair_route` بالـinstId · `_pair_fakes` · `_feed_loop` للرجلين) · `demo_runner_src(pair)` 7660 · `_demo_write_runner(d, pair)` 7776 · `_launch_do` (المشغّل برجلين لـgrid_pair) · `_demo_bal` يتخطى محفظته · `deploy_demo_pair` 24797 · `paDemo` 41131.
-> `p154_pair_nopending` — `balances_once` 28803 (لا سؤال عن أوامر «SOL-XRP» — لا زوج بالمنصة).
+> `p151_pair_form` — زر «🔀 شبكة عملتين» · `openDeployPair` 41127 · `paBody` 41159 · `paPlan` 41165 · `paPlanHtml` 41170 · `TUT.grid_pair` 34831 · `TUT_SETS.pair`.
+> `p152_pair_card` — `pairMN` 35441 · `buildPairCard` 35514 · `updPairCard` 35561 · `pairPause` 35617 (الاستئناف يسأل أول) · `pairLevels` 35628 · `pairDetails` 35641 · `skKind` «pair» + فرع `skModel` 41885 · `cmpToday`/`cmpState` · القوائم (`CMP_T` · `CMP_RGB` · `BT_LBL` · `flIco` · `gtLabel` · `_FREE_T` · `_PV_TYPE_ALL` · `_WD_E` · `ico` · `_RD_FORM` «pair» + `redeploy_info` + `rdOpen`) · `_pv_cfg_txt` · خارج `calcFund` ومقارنة الدولار · `_control_do` 26060 (⏸/▶️ بالنسبة عبر `_pair_pause` 25785 · أزرار الشبكي مرفوضة) · `_pair_del_wait` 25818 + `delete_bot` 25841 + `delete_purge` 46449 (لا حذف وتبديله بالطريق).
+> `p153_pair_demo` — `_DEMO_PAIR_TAIL` 7385 (`_PairPaper`: رجلان كلٌّ `_BtEx` نفسه بمحفظة مشتركة · `_pair_route` بالـinstId · `_pair_fakes` · `_feed_loop` للرجلين) · `demo_runner_src(pair)` 7660 · `_demo_write_runner(d, pair)` 7776 · `_launch_do` (المشغّل برجلين لـgrid_pair) · `_demo_bal` يتخطى محفظته · `deploy_demo_pair` 24822 · `paDemo` 41131.
+> `p154_pair_nopending` — `balances_once` 28828 (لا سؤال عن أوامر «SOL-XRP» — لا زوج بالمنصة).
 
 ## 🎯 v3.36.78 — الإشارة الصحيحة (فحص 18): الساعة على الأربع التالية · الأربع ساعات ويّا 🤝 حال السوق · اليوم كما هو · 📏 مسار كل إشارة
-> `p144_engine_options` (+ `p144_engine_v2.txt`) — `GP_P` (+ h · win · help · grade) · `GP_TPX` 22274 · `_GPdq` 22276 · `_gp_keys` 22353 (+ combo 2 الصارمة · «عضو + مساعد» st) · `_gp_outs` 22387 (h · «tp») · `_gp_pb` 22427 (العادي بالجهتين) · `_gp_states` 22435 (S-comp · S-brd · S-btc) · `_gp_svol` 22480 (S-vol) · `gp_walk` 22493 (h · win بنافذة للنتائج والعادي · combo · help + S · `path` · `U2`) · `_gp_path` 22632 · `gp_pathst` 22643 · `gp_pack` 22665 (+ «U2» · «px» · «px1») · `gp_build` 22750 (`_gp_states` للمساعدين) · `gp_now` 22783 (+ cdb · المساعدون بالحي).
-> `p145_right_signal` — `GP_PF` 22275 (`1H` h 4 · `4H` help + combo 2 · `1D` كما هو) · `gp_build` (قاعدة كل إطار `pf`) · `gp_now` (قاعدة بناء الحزمة) · `gp_proven` 22865 (+ متوسط الحركة > 0 لمجاميع الجهة) · `gp_hz` 22874 (المدة بالكلام) · `_gp_pxln` 22882 (سطر المسار) · `_gp_facts` 22887 (المدة الحقيقية · المسار · الشرط) · `gp_coin_now` 22936 · `gp_view` 22954 (+ «hz» · «helpers» · أسماء المساعدين) · `GP_NM` 21577 (+ S-comp · S-brd · S-btc · S-vol) · `gpG` 37275 · `gpCell` 37277 (المسار تحت النسبة · ✅ بالشرط نفسه) · `gpDet` 37288 (⏳ المدة · 🤝) · `gpTab` 37304 (سطر شرح المدة) · `.gp-px` 33523 · `APP_VERSION` 3.36.78.
+> `p144_engine_options` (+ `p144_engine_v2.txt`) — `GP_P` (+ h · win · help · grade) · `GP_TPX` 22299 · `_GPdq` 22301 · `_gp_keys` 22378 (+ combo 2 الصارمة · «عضو + مساعد» st) · `_gp_outs` 22412 (h · «tp») · `_gp_pb` 22452 (العادي بالجهتين) · `_gp_states` 22460 (S-comp · S-brd · S-btc) · `_gp_svol` 22505 (S-vol) · `gp_walk` 22518 (h · win بنافذة للنتائج والعادي · combo · help + S · `path` · `U2`) · `_gp_path` 22657 · `gp_pathst` 22668 · `gp_pack` 22690 (+ «U2» · «px» · «px1») · `gp_build` 22775 (`_gp_states` للمساعدين) · `gp_now` 22808 (+ cdb · المساعدون بالحي).
+> `p145_right_signal` — `GP_PF` 22300 (`1H` h 4 · `4H` help + combo 2 · `1D` كما هو) · `gp_build` (قاعدة كل إطار `pf`) · `gp_now` (قاعدة بناء الحزمة) · `gp_proven` 22890 (+ متوسط الحركة > 0 لمجاميع الجهة) · `gp_hz` 22899 (المدة بالكلام) · `_gp_pxln` 22907 (سطر المسار) · `_gp_facts` 22912 (المدة الحقيقية · المسار · الشرط) · `gp_coin_now` 22961 · `gp_view` 22979 (+ «hz» · «helpers» · أسماء المساعدين) · `GP_NM` 21602 (+ S-comp · S-brd · S-btc · S-vol) · `gpG` 37305 · `gpCell` 37307 (المسار تحت النسبة · ✅ بالشرط نفسه) · `gpDet` 37318 (⏳ المدة · 🤝) · `gpTab` 37334 (سطر شرح المدة) · `.gp-px` 33548 · `APP_VERSION` 3.36.78.
 > الفحص: `devtests/t_groups.py` (36 — ⑰) · `ui_sig` (35 + 5) · `ci/sig_check18.py` (كل خيار على الأسعار الحقيقية — HANDOFF §٧ر١٦٥).
 
 ## 🧩 v3.36.77 — المؤشرات من جديد: مجاميع للعملة وللسوق · 🏦 بيانات العقود · 🇺🇸 كوينبيس · 💵 العملات المستقرة · 🗓️ الأخبار الأمريكية · 🧹 الجداول والميل انشالوا
-> `p138_group_engine` — **🧩 المحرّك**: `GP_FR` 22268 · `GP_FRN` 22269 · `GP_HIST` 22270 (ساعة 2160 · 4 ساعات 3000 · يوم 2600) · `GP_MV` 22271 · `GP_BIGX` 22272 · `GP_P` 22273 (dmin 30 · lift 5% · gap 2% · cap 2 · combo) · `GP_SAY` 22277 (📲 للمجموعة المثبتة: ≥ العادي + 3% على 30) · `GP_ONE` 22278 · `GP_JOBS` 22279 (dir · big · rs) · `GP_GROUPS` 22284 (🪙 8 · 🌐 7: القسم · الأيقونة · الاسم · الشغل · ما يقوله الإشعار · fam/add/no · المستوى) · `GP_SECN` 22315 · `GP_MKTWIDE` 22316 · `GP_FILE` 22317 (`Holy_Groups.json`) · `GP_VER` 22318 · `_gp_codes` 22321 · `gp_members` 22332 · `_gp_fires` 22341 · `_gp_keys` 22353 (المؤشرات + التوليفات — نفسها للتاريخ وللحي) · `_gp_med` 22377 · `_gp_outs` 22387 (نتيجة كل شمعة لكل شغل) · `_gp_pb` 22427 (العادي) · `gp_walk` 22435 (بترتيب الزمن · الأبطال · ما كان سيصل) · `gp_score` 22653 · `gp_pack` 22665 · `_gp_surge` 22695 · `_gp_wide` 22704 (🌊 🚀 📊 🧭 على التاريخ أو آخر الشموع) · `gp_build` 22750 (البناء اليومي بالعامل) · `gp_now` 22783 (الفحص الحي).
-> `p139_groups_wired` — `SG_N` 20558 (الساعة 2160) · `sg_scan_calc` 21052 (آخر الشموع · `_gp_wide` · `build` ⇒ `gp_build` · `gpn` ⇒ `gp_now`) · `sg_tick` 21490 (`_gp_need` · `Holy_Groups.json` · `st["gpn"]` · يمسح `Holy_Board.json`) · `GP_NM` 21577 (الأسماء المحايدة — بدل `SB_ROWS` · + P-fund) · `AN_TY` 21947 (بلا «tend») · `_an_facts` 22128 (بلا الميل) · `an_feed` 22207 (+ `_gp_facts` · `dup` لكل إشعار) · `AN_TY.update` 22820 (نوع `g_<المجموعة>` لكل مجموعة) · `GP_DUP` 22821 · `gp_load` 22825 · `_gp_need` 22837 · `gp_name` 22845 · `_gp_grp` 22855 · `_gp_best` 22859 · `gp_proven` 22865 · `_gp_facts` 22887 (النص · عملاتك بس · السوق · 📲 للمثبتة) · `gp_recs` 22926 (⚙️) · `gp_coin_now` 22936 (🔮) · `gp_view` 22954 (`/api/groups`) · `sg_view` 22985 (+ `gpr` · `frs`) · `fc_api` 19891 (`gp`) · **انشال:** `SB_*` · `_sb_*` · `sb_feed` · `sb_view` · `sb_off` · `/api/board` · `TD_P` · `td_walk` · `td_score` · `td_prep` · `td_pack`.
-> `p140_groups_tab` — `.gp-secs` … 33519 (CSS بمتغيرات المظهر) · `GPV` 37269 · `gpLoad` · `gpSec` · `gpCoin` · `gpNm` · `gpG` · `gpRec` · `gpCell` 37277 · `gpNow` 37284 · `gpDet` 37288 · `gpCard` 37296 · `gpTab` 37304 (🪙 العملات · 🌐 السوق) · `sgCfg` 37367 (🔴 · 🪙 المجاميع بنسبها · 🪙 الحقائق · 🌐 المجاميع · 🌐 الحقائق) · `fcGp` 37448 (🔮 سطر 🧩) · **انشال:** `sbLoad` · `sbTable` · `sbRow` · `sbCell` · `fcTdTop` · `fcTd` وCSS `.sb-*` (بقى `.sb-tabs` · `.sb-top`).
-> `p141_pro_no_lookahead` — `SG_PLAG` 20564 (قراءة العقود بعد يومها) · `_sg_ctx` (مفاتيح العقود + `SG_PLAG`).
-> `p142_new_data` — `PRO_EVERY` (+ oi · top · fund · basis · cbp · stb) · `pro_tick` (كل عملات المجاميع) · `_pro_q` 17827 · `_pro_top_sig` 17833 · `_pro_fund_sig` 17839 · `_pro_basis_sig` 17845 · `_pro_oi_sig` 17851 · `_mkt_cbp_sig` 17863 · `_mkt_stb_sig` 17869 · `_SG_PSF` 17880 · `_SG_MSF` 17882 · `_sg_oi_px` 17885 · `_sg_mkt2` 17899 (العلاوة مقابل إغلاق OKX · المستقرة · مواعيد الأخبار) · `_sg_cal_ev` 17918 (M-cal) · `_pro_page` 18145 · `_pro_rubik` 18163 · `_pro_oi` 18190 · `_pro_top` 18195 · `_pro_fund` 18200 · `_pro_basis` 18229 · `_pro_cbp` 18261 · `_pro_stb` 18292 · `_SG_XNM` (+ P-oi · P-top · P-basis · M-cbp · M-stb · M-cal) · `_sg_mkt` (+ `cdb`) · `_an_newdata` 21989 (أسطر 📈) · `_cal_facts` 22025 (🗓️ قبل نص ساعة) · `AN_TY["cal"]` · `p143_version_words` — `APP_VERSION` 3.36.77 · نص التجربة و⚙️ واللوحة المصغرة.
+> `p138_group_engine` — **🧩 المحرّك**: `GP_FR` 22293 · `GP_FRN` 22294 · `GP_HIST` 22295 (ساعة 2160 · 4 ساعات 3000 · يوم 2600) · `GP_MV` 22296 · `GP_BIGX` 22297 · `GP_P` 22298 (dmin 30 · lift 5% · gap 2% · cap 2 · combo) · `GP_SAY` 22302 (📲 للمجموعة المثبتة: ≥ العادي + 3% على 30) · `GP_ONE` 22303 · `GP_JOBS` 22304 (dir · big · rs) · `GP_GROUPS` 22309 (🪙 8 · 🌐 7: القسم · الأيقونة · الاسم · الشغل · ما يقوله الإشعار · fam/add/no · المستوى) · `GP_SECN` 22340 · `GP_MKTWIDE` 22341 · `GP_FILE` 22342 (`Holy_Groups.json`) · `GP_VER` 22343 · `_gp_codes` 22346 · `gp_members` 22357 · `_gp_fires` 22366 · `_gp_keys` 22378 (المؤشرات + التوليفات — نفسها للتاريخ وللحي) · `_gp_med` 22402 · `_gp_outs` 22412 (نتيجة كل شمعة لكل شغل) · `_gp_pb` 22452 (العادي) · `gp_walk` 22460 (بترتيب الزمن · الأبطال · ما كان سيصل) · `gp_score` 22678 · `gp_pack` 22690 · `_gp_surge` 22720 · `_gp_wide` 22729 (🌊 🚀 📊 🧭 على التاريخ أو آخر الشموع) · `gp_build` 22775 (البناء اليومي بالعامل) · `gp_now` 22808 (الفحص الحي).
+> `p139_groups_wired` — `SG_N` 20583 (الساعة 2160) · `sg_scan_calc` 21077 (آخر الشموع · `_gp_wide` · `build` ⇒ `gp_build` · `gpn` ⇒ `gp_now`) · `sg_tick` 21515 (`_gp_need` · `Holy_Groups.json` · `st["gpn"]` · يمسح `Holy_Board.json`) · `GP_NM` 21602 (الأسماء المحايدة — بدل `SB_ROWS` · + P-fund) · `AN_TY` 21972 (بلا «tend») · `_an_facts` 22153 (بلا الميل) · `an_feed` 22232 (+ `_gp_facts` · `dup` لكل إشعار) · `AN_TY.update` 22845 (نوع `g_<المجموعة>` لكل مجموعة) · `GP_DUP` 22846 · `gp_load` 22850 · `_gp_need` 22862 · `gp_name` 22870 · `_gp_grp` 22880 · `_gp_best` 22884 · `gp_proven` 22890 · `_gp_facts` 22912 (النص · عملاتك بس · السوق · 📲 للمثبتة) · `gp_recs` 22951 (⚙️) · `gp_coin_now` 22961 (🔮) · `gp_view` 22979 (`/api/groups`) · `sg_view` 23010 (+ `gpr` · `frs`) · `fc_api` 19916 (`gp`) · **انشال:** `SB_*` · `_sb_*` · `sb_feed` · `sb_view` · `sb_off` · `/api/board` · `TD_P` · `td_walk` · `td_score` · `td_prep` · `td_pack`.
+> `p140_groups_tab` — `.gp-secs` … 33519 (CSS بمتغيرات المظهر) · `GPV` 37299 · `gpLoad` · `gpSec` · `gpCoin` · `gpNm` · `gpG` · `gpRec` · `gpCell` 37307 · `gpNow` 37314 · `gpDet` 37318 · `gpCard` 37326 · `gpTab` 37334 (🪙 العملات · 🌐 السوق) · `sgCfg` 37397 (🔴 · 🪙 المجاميع بنسبها · 🪙 الحقائق · 🌐 المجاميع · 🌐 الحقائق) · `fcGp` 37478 (🔮 سطر 🧩) · **انشال:** `sbLoad` · `sbTable` · `sbRow` · `sbCell` · `fcTdTop` · `fcTd` وCSS `.sb-*` (بقى `.sb-tabs` · `.sb-top`).
+> `p141_pro_no_lookahead` — `SG_PLAG` 20589 (قراءة العقود بعد يومها) · `_sg_ctx` (مفاتيح العقود + `SG_PLAG`).
+> `p142_new_data` — `PRO_EVERY` (+ oi · top · fund · basis · cbp · stb) · `pro_tick` (كل عملات المجاميع) · `_pro_q` 17852 · `_pro_top_sig` 17858 · `_pro_fund_sig` 17864 · `_pro_basis_sig` 17870 · `_pro_oi_sig` 17876 · `_mkt_cbp_sig` 17888 · `_mkt_stb_sig` 17894 · `_SG_PSF` 17905 · `_SG_MSF` 17907 · `_sg_oi_px` 17910 · `_sg_mkt2` 17924 (العلاوة مقابل إغلاق OKX · المستقرة · مواعيد الأخبار) · `_sg_cal_ev` 17943 (M-cal) · `_pro_page` 18170 · `_pro_rubik` 18188 · `_pro_oi` 18215 · `_pro_top` 18220 · `_pro_fund` 18225 · `_pro_basis` 18254 · `_pro_cbp` 18286 · `_pro_stb` 18317 · `_SG_XNM` (+ P-oi · P-top · P-basis · M-cbp · M-stb · M-cal) · `_sg_mkt` (+ `cdb`) · `_an_newdata` 22014 (أسطر 📈) · `_cal_facts` 22050 (🗓️ قبل نص ساعة) · `AN_TY["cal"]` · `p143_version_words` — `APP_VERSION` 3.36.77 · نص التجربة و⚙️ واللوحة المصغرة.
 > الفحص: `devtests/t_groups.py` (31) · `t_newdata.py` (19) · `t_market` (32) · `t_plain` (14) · `ui_sig` (35 + 5) · `ci/sig_check16.py` (المجاميع على الأسعار الحقيقية) · `ci/sig_check17.py` (البيانات الجديدة) — HANDOFF §٧ر١٦٤.
 
 ## 🔔 v3.36.76 — الإشعارات منظّمة · 🎯 الميل اليومي · 🔮 على نفس الأساس · 🧹 كود المحلل القديم انشال
-> `p131_tendency_engine` — **🎯 الميل اليومي**: `TD_P` 22262 (dmin 50 · up 0.60 · dn 0.52 · dec 1.0 · cap 2 · k 1 · mv 0.002 — فحص 15 ثبّتها) · `_td_fires` 22321 (قاعدة الجداول: الجهتان معاً ⇒ لا شيء) · `_td_fam` · `td_walk` 22377 (بترتيب الزمن: سجل كل صف للعملات معاً · الأبطال بما عُرف وقتها · فجوة الأمان · بطلان من كل أسرة · ميل العملة وحكمه) · `td_score` 22653 · `td_prep` 22665 (كل عملة بكامل تاريخها اليومي — يستعمله ci/sig_check15.py) · `td_pack` 22695 · `sg_scan_calc` 21052 (اليومي بكامل تاريخه ⇒ «td»).
-> `p132_grade_move` — `SB_MV` 21591 = 0.2% · `_sb_grade` 21748 (أصغر منها لا يُحسب) · `p133_poc_hourly` — `_an_levels` 21731 (`h1`: 720 شمعة ساعة · السعر النموذجي × الحجم · 40 خانة).
-> `p134_notify_cards` — `AN_TY` 21947 (14 نوعاً: الأيقونة · الاسم · المجموعة urgent/coin/mkt · المستوى الافتراضي) · `AN_LV` · `AN_DUP` (bstorm 6 س · wave/surge 12 س) · `AN_COOL` 6 س · `_an_lv_cfg` 21180 (an_lv · القديم an_types) · `_an_mv`/`_an_mine_mv` 22113 · `_an_facts` 22128 (سطور البطاقات · 🎯 · 🪙 · 🔴 🌊 🚀 ⚡) · `an_feed` 22207 (`A["td"]` · سطر 🔮 الغد) · `_sg_deliver` 21331 (المستويات · الطارئ يوقف البطاقات · بطاقة لكل عملة · `st["cool"]` · الحد 12 · الهدوء) · `_sg_flush` 21401 · الصفحة: `sgCfg` 37367 (📲 · 👁 · ⛔ لكل نوع) · `anLog` 37361 (وصلك/بالنافذة/…) · `.an-ty`/`.an-seg`/`.an-tag` 33515.
-> `p135_cleanup_catalog` — انشال: `sg_build` · `_sg_search` · `_sg_compass_hist` · `sg_catlist` · `sg_record` · `sg_rebuild` · `sg_est`/`sg_estimate` · `sg_fc` · `_sg_process` · `_sg_analyst` · `_sg_rec` … (39 دالة · 20 ثابتاً · 12 دالة صفحة) · `sg_cfg` 21187 (on · coins · cap 12 · quiet · ch · alv) · `sg_set` 21222 · `sg_view` 22985 · `sg_api` 23012 · `sg_tick` 21490 (بلا دليل · ينظّف بقايا الحالة وcatalog.json مرة).
-> `p136_fc_same_basis` — `fc_api` 19891 (`an` · `rec` · `hz2` · `td`) · `fcTdTop` 37448 · `fcTd` 37453 · `fcRng` 37452 · `fcRender` 37456 · `.fc-tdt`/`.fc-td` 33516 · `p137_range_month` — `AN_HZ` 21964 (+ «1m» · «3m») · `AN_WIN` 21966 (90 شمعة) · `_an_range` 21971 · `_an_issue` 22095 (الشهر يوم 1 · الأشهر الثلاثة يناير/أبريل/يوليو/أكتوبر).
+> `p131_tendency_engine` — **🎯 الميل اليومي**: `TD_P` 22287 (dmin 50 · up 0.60 · dn 0.52 · dec 1.0 · cap 2 · k 1 · mv 0.002 — فحص 15 ثبّتها) · `_td_fires` 22346 (قاعدة الجداول: الجهتان معاً ⇒ لا شيء) · `_td_fam` · `td_walk` 22402 (بترتيب الزمن: سجل كل صف للعملات معاً · الأبطال بما عُرف وقتها · فجوة الأمان · بطلان من كل أسرة · ميل العملة وحكمه) · `td_score` 22678 · `td_prep` 22690 (كل عملة بكامل تاريخها اليومي — يستعمله ci/sig_check15.py) · `td_pack` 22720 · `sg_scan_calc` 21077 (اليومي بكامل تاريخه ⇒ «td»).
+> `p132_grade_move` — `SB_MV` 21616 = 0.2% · `_sb_grade` 21773 (أصغر منها لا يُحسب) · `p133_poc_hourly` — `_an_levels` 21756 (`h1`: 720 شمعة ساعة · السعر النموذجي × الحجم · 40 خانة).
+> `p134_notify_cards` — `AN_TY` 21972 (14 نوعاً: الأيقونة · الاسم · المجموعة urgent/coin/mkt · المستوى الافتراضي) · `AN_LV` · `AN_DUP` (bstorm 6 س · wave/surge 12 س) · `AN_COOL` 6 س · `_an_lv_cfg` 21205 (an_lv · القديم an_types) · `_an_mv`/`_an_mine_mv` 22138 · `_an_facts` 22153 (سطور البطاقات · 🎯 · 🪙 · 🔴 🌊 🚀 ⚡) · `an_feed` 22232 (`A["td"]` · سطر 🔮 الغد) · `_sg_deliver` 21356 (المستويات · الطارئ يوقف البطاقات · بطاقة لكل عملة · `st["cool"]` · الحد 12 · الهدوء) · `_sg_flush` 21426 · الصفحة: `sgCfg` 37397 (📲 · 👁 · ⛔ لكل نوع) · `anLog` 37391 (وصلك/بالنافذة/…) · `.an-ty`/`.an-seg`/`.an-tag` 33515.
+> `p135_cleanup_catalog` — انشال: `sg_build` · `_sg_search` · `_sg_compass_hist` · `sg_catlist` · `sg_record` · `sg_rebuild` · `sg_est`/`sg_estimate` · `sg_fc` · `_sg_process` · `_sg_analyst` · `_sg_rec` … (39 دالة · 20 ثابتاً · 12 دالة صفحة) · `sg_cfg` 21212 (on · coins · cap 12 · quiet · ch · alv) · `sg_set` 21247 · `sg_view` 23010 · `sg_api` 23037 · `sg_tick` 21515 (بلا دليل · ينظّف بقايا الحالة وcatalog.json مرة).
+> `p136_fc_same_basis` — `fc_api` 19916 (`an` · `rec` · `hz2` · `td`) · `fcTdTop` 37478 · `fcTd` 37483 · `fcRng` 37482 · `fcRender` 37486 · `.fc-tdt`/`.fc-td` 33541 · `p137_range_month` — `AN_HZ` 21989 (+ «1m» · «3m») · `AN_WIN` 21991 (90 شمعة) · `_an_range` 21996 · `_an_issue` 22120 (الشهر يوم 1 · الأشهر الثلاثة يناير/أبريل/يوليو/أكتوبر).
 > الفحص: `devtests/t_tendency.py` (11) · `t_market` (33) · `t_board` (26) · `t_sigs` (26 — الحي فقط) · `ui_sig` (36 + 5) · `ci/sig_check15.py` (الميل والمدى — HANDOFF §٧ر١٦٣).
 
 ## 📈 v3.36.75 — السوق: الآن والمتوقع (المحلل من الصفر كخبير تداول · بعد فحصي 13 و14)
-> `p130_market_now` — **🔎 الحاضر** (بعامل الفحص): `AN_TREND` 21666 · `_an_ema` 21669 · `_an_sd` · `_an_lr` · `_an_trend_seq` 21688 (صاعد/نازل/عرضي يتأكد بيومين) · `_an_since` · `_an_volstate` 21720 (تذبذب 30 يوم مقابل السنة: هادئ < 25 · هائج > 75) · `_an_levels` 21731 (قمم وقيعان 30 يوم + منطقة أكثر تداول) · `_an_rsi` · `_an_coin` 21780 (سطور العملة: الاتجاه · القصير · مقابل البيتكوين وترتيبها · التذبذب · الحجم ×24 ساعة/معدل 20 يوم · الدعم والمقاومة · السيولة · التشبّع) · `an_present` 21862 (السوق: البيتكوين · كم فوق متوسط 50 · موسم البيتكوين/البديلة · الحركة · المزاج · أكثر حركة) · `sg_scan_calc` 21052 يرجّع `"an"` (`an_scan`).
-> **🔮 المدى وسجله**: `AN_TY` 21947 (العشرة: trend · rs · vol · lvl · out · ad للعملة · mtrend · storm · wave · fng للسوق) · `AN_FILE` (`Holy_Market.json`) · `AN_HZ` 21964 (4h ⇐ `c1`×√4 · 1d ⇐ `c4`×√6 · 1w ⇐ `c`×√7) · `AN_Z` 1.2816 · `_an_range` 21971 · `an_scan` 22051 · `_an_load` 22061 · `_an_grade` 22071 (بنهايته من إغلاقات الساعة · البيتكوين وحده `btc_*` · 3 أيام بلا شمعة ⇒ ينشال) · `_an_issue` 22095 (بإغلاق إطاره بس · 1w يوم الاثنين) · `_an_facts` 22113 (ما تغيّر · كل نوع بزره · الكسر من `lvd` = مستويات إغلاق أمس) · `an_feed` 22207 (يحفظ · يحكم · يصدر · `lvd` بإغلاق اليوم · مرة كل 20 ساعة) · `an_view` 22245 ⇐ `/api/market` 31416.
-> **الجولة والتسليم**: `sg_tick` 21490 (`build_now = False` — الدليل القديم ما ينبني · `an_feed` بدل إشعارات المحلل) · `sg_cfg` 21187 (`cap` 12 داخلي · `sum` None · `atypes` من `an_types`) · `sg_set` 21222 (`atypes` + رسائل «📈 تنبيهات السوق») · `_sg_deliver` 21331 («📈 السوق — تنبيهات جديدة» · «🔕 وصلت حد تنبيهات السوق اليوم») · `_sg_flush` 21401 («🌙 تنبيهات السوق أثناء ساعات الهدوء»).
-> **الصفحة**: `.an-card` 33509 (+ `.an-l` · `.an-rng` · `.an-rr` · `.an-mv`) · `openInd` 37248 («📈 السوق — الآن والمتوقع» · `now`⇒🪙 · `an`⇒🌐 · `cat`⇒📋) · `sgTab` 37258 · `ANV`/`ANO` 37333 · `anLoad` 37334 · `anLines` · `anRng` 37337 · `anHelp` 37340 · `anMkt` 37346 · `anCoin` 37353 · `anCoins` 37357 · `anLog` 37361 · `sgSet` 37366 · `sgCfg` 37367 (🪙 عملاتك · 🌐 السوق كله · العملات · الهدوء · القناة) · `sgRender` 37393 (🌐 · 🪙 · 📋 · 📜 · ⚙️) · `sgFcTop` 37398 («📈 السوق الآن» بـ🔮) · `sgFcAn`/`sgFc`/`fcAn` ترجّع فاضي · `sgMini` 37399 (لوحة الشريط) · `holyGoNow` 39185 (`sig` ⇒ 🪙) · انشالت: `sgAn` · `sgCatUI` · `sgCat` · `sgLog` · `sgEst` · `sgRecDl` · `sgRow` · `sgHead` · `SGCOMP` · **ميت للإصدار B**: `_sg_build` · `sg_catlist` · `sg_fc` · `/api/signals_cat`.
+> `p130_market_now` — **🔎 الحاضر** (بعامل الفحص): `AN_TREND` 21691 · `_an_ema` 21694 · `_an_sd` · `_an_lr` · `_an_trend_seq` 21713 (صاعد/نازل/عرضي يتأكد بيومين) · `_an_since` · `_an_volstate` 21745 (تذبذب 30 يوم مقابل السنة: هادئ < 25 · هائج > 75) · `_an_levels` 21756 (قمم وقيعان 30 يوم + منطقة أكثر تداول) · `_an_rsi` · `_an_coin` 21805 (سطور العملة: الاتجاه · القصير · مقابل البيتكوين وترتيبها · التذبذب · الحجم ×24 ساعة/معدل 20 يوم · الدعم والمقاومة · السيولة · التشبّع) · `an_present` 21887 (السوق: البيتكوين · كم فوق متوسط 50 · موسم البيتكوين/البديلة · الحركة · المزاج · أكثر حركة) · `sg_scan_calc` 21077 يرجّع `"an"` (`an_scan`).
+> **🔮 المدى وسجله**: `AN_TY` 21972 (العشرة: trend · rs · vol · lvl · out · ad للعملة · mtrend · storm · wave · fng للسوق) · `AN_FILE` (`Holy_Market.json`) · `AN_HZ` 21989 (4h ⇐ `c1`×√4 · 1d ⇐ `c4`×√6 · 1w ⇐ `c`×√7) · `AN_Z` 1.2816 · `_an_range` 21996 · `an_scan` 22076 · `_an_load` 22086 · `_an_grade` 22096 (بنهايته من إغلاقات الساعة · البيتكوين وحده `btc_*` · 3 أيام بلا شمعة ⇒ ينشال) · `_an_issue` 22120 (بإغلاق إطاره بس · 1w يوم الاثنين) · `_an_facts` 22138 (ما تغيّر · كل نوع بزره · الكسر من `lvd` = مستويات إغلاق أمس) · `an_feed` 22232 (يحفظ · يحكم · يصدر · `lvd` بإغلاق اليوم · مرة كل 20 ساعة) · `an_view` 22270 ⇐ `/api/market` 31416.
+> **الجولة والتسليم**: `sg_tick` 21515 (`build_now = False` — الدليل القديم ما ينبني · `an_feed` بدل إشعارات المحلل) · `sg_cfg` 21212 (`cap` 12 داخلي · `sum` None · `atypes` من `an_types`) · `sg_set` 21247 (`atypes` + رسائل «📈 تنبيهات السوق») · `_sg_deliver` 21356 («📈 السوق — تنبيهات جديدة» · «🔕 وصلت حد تنبيهات السوق اليوم») · `_sg_flush` 21426 («🌙 تنبيهات السوق أثناء ساعات الهدوء»).
+> **الصفحة**: `.an-card` 33534 (+ `.an-l` · `.an-rng` · `.an-rr` · `.an-mv`) · `openInd` 37278 («📈 السوق — الآن والمتوقع» · `now`⇒🪙 · `an`⇒🌐 · `cat`⇒📋) · `sgTab` 37288 · `ANV`/`ANO` 37363 · `anLoad` 37364 · `anLines` · `anRng` 37367 · `anHelp` 37370 · `anMkt` 37376 · `anCoin` 37383 · `anCoins` 37387 · `anLog` 37391 · `sgSet` 37396 · `sgCfg` 37397 (🪙 عملاتك · 🌐 السوق كله · العملات · الهدوء · القناة) · `sgRender` 37423 (🌐 · 🪙 · 📋 · 📜 · ⚙️) · `sgFcTop` 37428 («📈 السوق الآن» بـ🔮) · `sgFcAn`/`sgFc`/`fcAn` ترجّع فاضي · `sgMini` 37429 (لوحة الشريط) · `holyGoNow` 39217 (`sig` ⇒ 🪙) · انشالت: `sgAn` · `sgCatUI` · `sgCat` · `sgLog` · `sgEst` · `sgRecDl` · `sgRow` · `sgHead` · `SGCOMP` · **ميت للإصدار B**: `_sg_build` · `sg_catlist` · `sg_fc` · `/api/signals_cat`.
 > الفحص: `devtests/t_market.py` (20) · `ui_sig` (انكتب من جديد — 35 + 5) · `ci/sig_check13.py` · `ci/sig_check14.py` (الدليل — HANDOFF §٧ر١٦٢).
 
 ## ⏳ v3.36.74 — وقف الشراء المؤقت: العدد يلحق السعر
-> `p129_tp_follow` — `_tp_split` 11137 (الفايتة ≥ السعر · والتي تحته) · سجل الرقابة بـ`_cash_watch` 11441 (`n` الفايتة · `w` تنتظر · `k` يغطيه الدولار) · `_cw_card` 11570 (+`w`) · `_tp_open` 11388 (`na` · `nw` · `ka` · `kw` · الرسائل) · الصفحة: `accChipsOf` 35159 (⏳ و📦 من `accx` الحي للمؤقت) · `tempOpen` 35147 (الفايتة · والتي تنتظر).
+> `p129_tp_follow` — `_tp_split` 11137 (الفايتة ≥ السعر · والتي تحته) · سجل الرقابة بـ`_cash_watch` 11441 (`n` الفايتة · `w` تنتظر · `k` يغطيه الدولار) · `_cw_card` 11570 (+`w`) · `_tp_open` 11388 (`na` · `nw` · `ka` · `kw` · الرسائل) · الصفحة: `accChipsOf` 35188 (⏳ و📦 من `accx` الحي للمؤقت) · `tempOpen` 35176 (الفايتة · والتي تنتظر).
 > الفحص: `devtests/t_temp_follow.py` (♾️ ➕ 🎚️ بقصة SUI).
 
 ## 📋 v3.36.73 — جداول المؤشرات (السوق · كل عملة) · كل صف يتنبأ ويُحكم من الصفر
-> `p127_board_engine` — الإطارات: `SG_BAR` 20554 (+ «1H» = `c1` · `SG_SEC`/`SG_LK`/`SG_HZ`/`SG_N` 720/`SG_MIN`/`SG_FN`/`SG_NST_AGE` بالساعة) · `_fc_cache` (خطوة الساعة) · `_sg_events`/`_sg_extra` بـ`dx` (لا `F-` على الساعة) · الفحص `sg_scan_calc` يحسب `SB_FR` ويرجّع «e1» 21095 (ما انطلق على الشمعة نفسها) + `_sb_surge`/`_sb_wide` · `sg_tick`: `due` بعلامتين (`b_` للجداول كل شمعة · `t_` للمحلل حين يجهز دليله — 21549) · `sb_feed` بعد كل فحص 21553 · المحلل يأخذ 4H و1D بس · الجلب الجزئي ما يمحو ⚠️.
-> الجداول: `SB_FR` 21585 · `SB_FRN` · `SB_FILE` (`Holy_Board.json`) · `SB_MKT` «MKT» · `SB_ALL` «*» · `SB_MINN` 10 · `SB_ONE` · `SB_ROWS` 21593 (70 صفاً — الرقم ثابت · اسم محايد) · `SB_NUM`/`SB_NM` · `SB_COMBOS` 21671 (101+ — فاضية لحد فحص 13) · `_sb_load` 21675 · `_sb_surge` 21685 (🚀) · `_sb_wide` 21694 (🌊 الساعة · 📊 عدد العملات بتخلّف · 🧭 البوصلة) · `_sb_count` 21738 ([✅ · ❌ · أيام مختلفة · آخر يوم]) · `_sb_grade` 21748 (الشمعة الجاية من نفس الإطار · ما تحرك ⇒ ما ينحسب · قديم ينشال) · `_sb_fired` 21780 (المؤشرات + التوليفات: الاتفاق يبدأ الآن) · `sb_feed` 21803 · `sb_view` 21837 (`/api/board?s=` 31414) · `sb_off` 21861 (`act == "sb_off"` 31860) · قراءات جديدة بـ`_SG_XNM` 20686 (`W-surge` · `W-breadth` · `W-comp`).
-> `p128_board_page` — تبويب «🎯 المؤشرات»: `SBV`/`SBS`/`SBSORT`/`SBO` 37269 · `sbLoad` 37270 (كل دقيقة) · `sbOff` · `sbSort` · `sbScore` 37276 (ويلسون لمن له ≥ 10) · `sbCell` 37278 · `sbRow` 37285 · `sbTable` 37291 (🌐 السوق + عملاتك · ⭐ · 🧪 قيد الاختبار · ⏸ موقوفة · «📊 اتجاه المؤشرات الآن» للعملة) · `sgInd` 37327 · CSS `.sb-*` 33518 · انشالت `sgIndCoin`/`sgIndRow`/`sgIndTen`.
+> `p127_board_engine` — الإطارات: `SG_BAR` 20579 (+ «1H» = `c1` · `SG_SEC`/`SG_LK`/`SG_HZ`/`SG_N` 720/`SG_MIN`/`SG_FN`/`SG_NST_AGE` بالساعة) · `_fc_cache` (خطوة الساعة) · `_sg_events`/`_sg_extra` بـ`dx` (لا `F-` على الساعة) · الفحص `sg_scan_calc` يحسب `SB_FR` ويرجّع «e1» 21095 (ما انطلق على الشمعة نفسها) + `_sb_surge`/`_sb_wide` · `sg_tick`: `due` بعلامتين (`b_` للجداول كل شمعة · `t_` للمحلل حين يجهز دليله — 21549) · `sb_feed` بعد كل فحص 21553 · المحلل يأخذ 4H و1D بس · الجلب الجزئي ما يمحو ⚠️.
+> الجداول: `SB_FR` 21610 · `SB_FRN` · `SB_FILE` (`Holy_Board.json`) · `SB_MKT` «MKT» · `SB_ALL` «*» · `SB_MINN` 10 · `SB_ONE` · `SB_ROWS` 21618 (70 صفاً — الرقم ثابت · اسم محايد) · `SB_NUM`/`SB_NM` · `SB_COMBOS` 21696 (101+ — فاضية لحد فحص 13) · `_sb_load` 21700 · `_sb_surge` 21710 (🚀) · `_sb_wide` 21719 (🌊 الساعة · 📊 عدد العملات بتخلّف · 🧭 البوصلة) · `_sb_count` 21763 ([✅ · ❌ · أيام مختلفة · آخر يوم]) · `_sb_grade` 21773 (الشمعة الجاية من نفس الإطار · ما تحرك ⇒ ما ينحسب · قديم ينشال) · `_sb_fired` 21805 (المؤشرات + التوليفات: الاتفاق يبدأ الآن) · `sb_feed` 21828 · `sb_view` 21862 (`/api/board?s=` 31439) · `sb_off` 21886 (`act == "sb_off"` 31885) · قراءات جديدة بـ`_SG_XNM` 20711 (`W-surge` · `W-breadth` · `W-comp`).
+> `p128_board_page` — تبويب «🎯 المؤشرات»: `SBV`/`SBS`/`SBSORT`/`SBO` 37299 · `sbLoad` 37300 (كل دقيقة) · `sbOff` · `sbSort` · `sbScore` 37306 (ويلسون لمن له ≥ 10) · `sbCell` 37308 · `sbRow` 37315 · `sbTable` 37321 (🌐 السوق + عملاتك · ⭐ · 🧪 قيد الاختبار · ⏸ موقوفة · «📊 اتجاه المؤشرات الآن» للعملة) · `sgInd` 37357 · CSS `.sb-*` 33543 · انشالت `sgIndCoin`/`sgIndRow`/`sgIndTen`.
 > الفحص: `devtests/t_board.py` (26) · `ui_sig` (الجداول بالمتصفح) · `ci/sig_check13.py` (الجداول بالماضي · التوليفات · وقت التنبيه).
 
 ## 🖥️ v3.36.72 — ويدجت الحاسوب (نفس ويدجتي الموبايل) · برنامج ويندوز 2.1
-> `p123_desktop_widgets` — `WIDGET_PAGE` 29401 (صفحة `/widget?k=bots|px` بلا بيانات: canvas ينقل `WidgetArt.render`/`renderPx` من التطبيق 2.3 · المفتاح من `#d=` ⇒ ترويسة `X-Holy-Device` لـ`/api/app/widget` · وإلا `/api/widget` بـ`X-Dash-Pin` · كل 60 ث · الضغط يفتح `holy_main`) · الطريق `/widget` 31352 (قبل حارس الدخول) · `/api/widget` 31410 (بعد الدخول والـPIN = `app_widget_view`) · الصفحة: `winWgSec` 39386 (💻 «🖥️ ويدجت سطح المكتب» / «🖥️ ويدجت لأي حاسوب») · `winHw` 39393 (`hw:bots` · `hw:px` · `hw:top` · `hw:state`) · `wgSync` 39394 · `wgPop` 39395.
-> `p124_win_hello` · `p125_win_hello_diag` — `winHello` 39321 (يعاد بـ4.2 و8 ث بعد شاشة الافتتاح · «hello-fail …» يقول ليش · `#top .brand` · `#top`) · `p126_winold_21` — `winOldBar` 39341 (`cur<2`: التنزيل لبرنامج 1.x بس · 2.0 بلا WebView2 ⇒ نصّب WebView2).
-> البرنامج المدمج: `WIN_EXE_CODE` 46588 = 6 · `WIN_EXE_NAME` 46589 = "2.1" (`windows/embed.py`) · المصدر `windows/holy_win.c` 2.1.0 (build 210): صنف «HolyWidget» (WS_POPUP|WS_THICKFRAME · أداة بلا شريط مهام · زوايا 20 · الحافة 7 · `wg_bots`/`wg_px`/`wg_bots_on`/`wg_px_on`/`wg_top` بـholy.ini · قائمة الأيقونة · `--widget=bots|px` · `ensure_env` بيئة WebView2 وحدة) · فحص ويندوز `ci/win_check.ps1` 7b.
+> `p123_desktop_widgets` — `WIDGET_PAGE` 29426 (صفحة `/widget?k=bots|px` بلا بيانات: canvas ينقل `WidgetArt.render`/`renderPx` من التطبيق 2.3 · المفتاح من `#d=` ⇒ ترويسة `X-Holy-Device` لـ`/api/app/widget` · وإلا `/api/widget` بـ`X-Dash-Pin` · كل 60 ث · الضغط يفتح `holy_main`) · الطريق `/widget` 31377 (قبل حارس الدخول) · `/api/widget` 31435 (بعد الدخول والـPIN = `app_widget_view`) · الصفحة: `winWgSec` 39418 (💻 «🖥️ ويدجت سطح المكتب» / «🖥️ ويدجت لأي حاسوب») · `winHw` 39425 (`hw:bots` · `hw:px` · `hw:top` · `hw:state`) · `wgSync` 39426 · `wgPop` 39395.
+> `p124_win_hello` · `p125_win_hello_diag` — `winHello` 39353 (يعاد بـ4.2 و8 ث بعد شاشة الافتتاح · «hello-fail …» يقول ليش · `#top .brand` · `#top`) · `p126_winold_21` — `winOldBar` 39373 (`cur<2`: التنزيل لبرنامج 1.x بس · 2.0 بلا WebView2 ⇒ نصّب WebView2).
+> البرنامج المدمج: `WIN_EXE_CODE` 46620 = 6 · `WIN_EXE_NAME` 46621 = "2.1" (`windows/embed.py`) · المصدر `windows/holy_win.c` 2.1.0 (build 210): صنف «HolyWidget» (WS_POPUP|WS_THICKFRAME · أداة بلا شريط مهام · زوايا 20 · الحافة 7 · `wg_bots`/`wg_px`/`wg_bots_on`/`wg_px_on`/`wg_top` بـholy.ini · قائمة الأيقونة · `--widget=bots|px` · `ensure_env` بيئة WebView2 وحدة) · فحص ويندوز `ci/win_check.ps1` 7b.
 > الفحص: `devtests/t_desktop_widget.py` (17) · `ci/sig_check12.py` يقارن الفلترين (النتائج بـHANDOFF §٧ر١٥٩).
 
 ## 🎯 v3.36.71 — المؤشرات بكلام واضح · تبويب واحد · إعداد واحد · 🔮 على نفس المؤشرات
-> `p121_plain_indicators` — **الجدول الواحد**: `_SG_NM` 20571 (الأنظمة الـ36: اسم الصعود · اسم الهبوط · معنى كل جهة — الفني من `SYS`) · `_SG_XNM` 20645 (الباقي: الأسرة · الاسمين · المعنيين · الفني — العشرة `O-*` · `F-*` · `X-*` · `W-crash` · `M-*` · `P-*` · `P-fund` لـ🔮) · `SG_GRP` 20735 (7 أسر: المفتاح · الأيقونة · الاسم · ماذا تقيس) · `_sg_plain` 20760 (رمز ⇒ أسرة العرض · الاسمين · المعنيين · الفني — `P-*` ⇒ «pro») · `sg_plain_all` 20774 (للنافذة · محفوظ بـ`_SG["plain"]`) · `_sg_meta` يأخذ الأسماء من الجدول ⇒ `_sg_name` = الجدول بكل مكان.
-> **إعداد واحد**: `SG_MINC` 21178 = 15 · `SG_RNDC` = True (ثابتين — `sg_cfg` 21187 يتجاهل `sg_min`/`sg_rnd` القديمة · `sg_set` و`_sg_cfg_merge` ما يقبلونها) · `sg_view` 22985 يرجّع `plain` + `grp` (قبل بناء السجل أيضاً) والإشارات المفردة النشطة كلها (+ 60 مجموعة) · بحث `sg_catlist` يلقى الفني والمعنى.
-> **الصفحة**: التبويبات (`sgRender` 37393): 🧠 المحلل · 🎯 المؤشرات · 📚 المجموعات · 📜 السجل · ⚙️ الإشعارات — `sgIndLoad` 37259 (معدل العشرة `/api/indicators`) · `sgPl` 37261 · `sgIndAvg` 37262 («📊 اتجاه المؤشرات الآن» — وصف لا توقع) · `sgIndRow` 37267 (إشارة نشطة: الاسم · المعنى · «صدق … من …» · العشوائي · الفني صغير) · `sgIndTen` 37272 (أحد العشرة بحاله الآن) · `sgIndCoin` 37277 (البطاقة: المعدل · «نشطة الآن» · الأسر) · `sgInd` 37295 (التبويب · عملات العشرة تبين قبل السجل) · `sgCfg` 37392 (النسبة وحدها) · **انشالت**: `sgNow` · `sgCoin` · `indRender` · `indLoad` · `indTog` (أرقامها بالأقسام القديمة صارت تأشر للجديد) · `openSig('now')` ⇒ `ind`.
-> `p122_fc_same_indicators` — `fc_api` 19891 يرجّع `plain` · `FCK` 37444 (مفاتيح 🔮 ⇒ رموز الجدول) · `fcPl` 37445 (اسم الحال · المعنى · الفني) · `fcAn` 37448 («🧠 المحلل (غداً / الشهر القادم)» أول «يوم» و«شهر») · «📊 ميل المؤشرات … وصف لا توقع».
+> `p121_plain_indicators` — **الجدول الواحد**: `_SG_NM` 20596 (الأنظمة الـ36: اسم الصعود · اسم الهبوط · معنى كل جهة — الفني من `SYS`) · `_SG_XNM` 20670 (الباقي: الأسرة · الاسمين · المعنيين · الفني — العشرة `O-*` · `F-*` · `X-*` · `W-crash` · `M-*` · `P-*` · `P-fund` لـ🔮) · `SG_GRP` 20760 (7 أسر: المفتاح · الأيقونة · الاسم · ماذا تقيس) · `_sg_plain` 20785 (رمز ⇒ أسرة العرض · الاسمين · المعنيين · الفني — `P-*` ⇒ «pro») · `sg_plain_all` 20799 (للنافذة · محفوظ بـ`_SG["plain"]`) · `_sg_meta` يأخذ الأسماء من الجدول ⇒ `_sg_name` = الجدول بكل مكان.
+> **إعداد واحد**: `SG_MINC` 21203 = 15 · `SG_RNDC` = True (ثابتين — `sg_cfg` 21212 يتجاهل `sg_min`/`sg_rnd` القديمة · `sg_set` و`_sg_cfg_merge` ما يقبلونها) · `sg_view` 23010 يرجّع `plain` + `grp` (قبل بناء السجل أيضاً) والإشارات المفردة النشطة كلها (+ 60 مجموعة) · بحث `sg_catlist` يلقى الفني والمعنى.
+> **الصفحة**: التبويبات (`sgRender` 37423): 🧠 المحلل · 🎯 المؤشرات · 📚 المجموعات · 📜 السجل · ⚙️ الإشعارات — `sgIndLoad` 37289 (معدل العشرة `/api/indicators`) · `sgPl` 37291 · `sgIndAvg` 37292 («📊 اتجاه المؤشرات الآن» — وصف لا توقع) · `sgIndRow` 37297 (إشارة نشطة: الاسم · المعنى · «صدق … من …» · العشوائي · الفني صغير) · `sgIndTen` 37302 (أحد العشرة بحاله الآن) · `sgIndCoin` 37307 (البطاقة: المعدل · «نشطة الآن» · الأسر) · `sgInd` 37325 (التبويب · عملات العشرة تبين قبل السجل) · `sgCfg` 37422 (النسبة وحدها) · **انشالت**: `sgNow` · `sgCoin` · `indRender` · `indLoad` · `indTog` (أرقامها بالأقسام القديمة صارت تأشر للجديد) · `openSig('now')` ⇒ `ind`.
+> `p122_fc_same_indicators` — `fc_api` 19916 يرجّع `plain` · `FCK` 37474 (مفاتيح 🔮 ⇒ رموز الجدول) · `fcPl` 37475 (اسم الحال · المعنى · الفني) · `fcAn` 37478 («🧠 المحلل (غداً / الشهر القادم)» أول «يوم» و«شهر») · «📊 ميل المؤشرات … وصف لا توقع».
 > الفحص: `devtests/t_plain.py` (حارس القاعدة 16) · `ci/sig_check12.py` (المحلل يعيش بالماضي — النتائج بـHANDOFF §٧ر١٥٨).
 
 ## 🪙 v3.36.70 — ويدجت الأسعار (التطبيق 2.3)
 
-> `p119_price_widget` — `app_widget_view` 29277 يرجّع «px» من `app_widget_px` 29375 (عملات الشريط · السعر `_wpx_s` 29333 · التغيّر · الخط 0…1000) · الخطوط بالخلفية `_wpx_refresh` 29351 (شموع 30m × 48 · كل 5 د `WPX_SP_EVERY`) · الصفحة: صف «🪙 ويدجت الأسعار» بلوحة 📱 + `appPinPrices` 39408 · `APP_APK_*` = 2.3 (الرمز 14) · التطبيق: `android/java/com/holy/dash/HolyPxWidget.java` · `WidgetArt.renderPx/badge/spark/speakPx` · `HolyWidget.any/draw` (smali) · `MainActivity$Bridge.pinPrices` · `build.py axml_add_receiver`. · `p120_price_widget_fill`: المربعات لحد 96 dp إذا العملات أقل من المكان (التطبيق وحده — نفس أسطر اللوحة).
+> `p119_price_widget` — `app_widget_view` 29302 يرجّع «px» من `app_widget_px` 29400 (عملات الشريط · السعر `_wpx_s` 29358 · التغيّر · الخط 0…1000) · الخطوط بالخلفية `_wpx_refresh` 29376 (شموع 30m × 48 · كل 5 د `WPX_SP_EVERY`) · الصفحة: صف «🪙 ويدجت الأسعار» بلوحة 📱 + `appPinPrices` 39440 · `APP_APK_*` = 2.3 (الرمز 14) · التطبيق: `android/java/com/holy/dash/HolyPxWidget.java` · `WidgetArt.renderPx/badge/spark/speakPx` · `HolyWidget.any/draw` (smali) · `MainActivity$Bridge.pinPrices` · `build.py axml_add_receiver`. · `p120_price_widget_fill`: المربعات لحد 96 dp إذا العملات أقل من المكان (التطبيق وحده — نفس أسطر اللوحة).
 
 
 ## 🧠 v3.36.69 — المحلل: 📊 المؤشرات هي المحلل (🎯 بداخلها) · مجموعات متفقة مثبتة بالفترات الأربع · غداً والشهر القادم
 
-> `p115_analyst_engine` — المدد `SG_HZ` 20556 (4 ساعات × 6 = غداً · يومي × 30 = الشهر القادم · `SG_HZW` · `SG_PMIN` · `SG_W`) · `SG_N` 20558 (اليومي 2600) · `_sg_sig` 20995 (تذبذب العملة قبل الدخول × √المدة ⇒ بُعد الهدف والوقف) · `_sg_out` 21013 (الحَكَم: الهدف قبل الوقف · الاثنين = خسارة · وإلا حركة السعر بعد العمولة) · `_sg_search` 21038 (جديد: اتفاق صارم بلا معاكس — 🌊 ليس «ضد» نفسه وقراءة السوق وحدها بلا فلتر · 4 فترات · `c4` = غلب العشوائي بكل فترة · `pp` لكل فترة · `nd` نوافذ مستقلة · لا 💎) · `_sg_backfill` 21436 (تاريخ أقدم مرة وحدة) من `_sg_refresh` 21455 · `sg_scan_calc` 21052 يحمل `s` و`m50`/`m200` · `_sg_grade` 21481 بالهدف/الوقف · `_sg_pass` 21250 يشترط `c4` · `SG_CAT_VER` 3.
+> `p115_analyst_engine` — المدد `SG_HZ` 20581 (4 ساعات × 6 = غداً · يومي × 30 = الشهر القادم · `SG_HZW` · `SG_PMIN` · `SG_W`) · `SG_N` 20583 (اليومي 2600) · `_sg_sig` 21020 (تذبذب العملة قبل الدخول × √المدة ⇒ بُعد الهدف والوقف) · `_sg_out` 21038 (الحَكَم: الهدف قبل الوقف · الاثنين = خسارة · وإلا حركة السعر بعد العمولة) · `_sg_search` 21063 (جديد: اتفاق صارم بلا معاكس — 🌊 ليس «ضد» نفسه وقراءة السوق وحدها بلا فلتر · 4 فترات · `c4` = غلب العشوائي بكل فترة · `pp` لكل فترة · `nd` نوافذ مستقلة · لا 💎) · `_sg_backfill` 21461 (تاريخ أقدم مرة وحدة) من `_sg_refresh` 21480 · `sg_scan_calc` 21077 يحمل `s` و`m50`/`m200` · `_sg_grade` 21506 بالهدف/الوقف · `_sg_pass` 21275 يشترط `c4` · `SG_CAT_VER` 3.
 
-> `p116_analyst_window` — `_sg_strict_on` 23008 (المجموعة شغّالة = كل إشاراتها بجهتها ولا معاكس) بـ`_sg_process` 21548 (والإطلاق edge بنفس القاعدة · `nowv` يحفظ `s`/`m50`/`m200` · `st["nst"]` حالات «الآن في السوق» `SG_NST` 22994) · `_sg_analyst` 23018 (الكلمة buy/buyc/wait/avoid/risk · `hz` غداً/الشهر: الاتجاه · الدقة · الهدف · الوقف · لماذا من `SG_WHY` · `nst` · الاتجاه) · `sg_view` 22985 (`an` لكل عملة · `mkt`) · الصفحة: `openInd` 37248 نافذة وحدة بستة تبويبات · `openSig` 37256 اسم بديل · `sgHz` 37396 · `sgAnCoin` 37400 · `sgAnMkt` 37406 · `sgAn` 37414 · `sgRender` 37393 (تبويب 📈 يحمّل `indLoad` داخل `#ind_body`) · لا 💎 بالواجهة.
+> `p116_analyst_window` — `_sg_strict_on` 23033 (المجموعة شغّالة = كل إشاراتها بجهتها ولا معاكس) بـ`_sg_process` 21573 (والإطلاق edge بنفس القاعدة · `nowv` يحفظ `s`/`m50`/`m200` · `st["nst"]` حالات «الآن في السوق» `SG_NST` 23019) · `_sg_analyst` 23043 (الكلمة buy/buyc/wait/avoid/risk · `hz` غداً/الشهر: الاتجاه · الدقة · الهدف · الوقف · لماذا من `SG_WHY` · `nst` · الاتجاه) · `sg_view` 23010 (`an` لكل عملة · `mkt`) · الصفحة: `openInd` 37278 نافذة وحدة بستة تبويبات · `openSig` 37286 اسم بديل · `sgHz` 37426 · `sgAnCoin` 37430 · `sgAnMkt` 37436 · `sgAn` 37444 · `sgRender` 37423 (تبويب 📈 يحمّل `indLoad` داخل `#ind_body`) · لا 💎 بالواجهة.
 
-> `p117_analyst_notify` — `_sg_tyk` 21318 (المفتاح: 🌊 😨 🗞️ بنوعها · العملة 🟢 buy / 🔴 sell بالجهة) · `_sg_why` 21323 · `_sg_block` 21333 (جديد: «🟢 دخول شراء — … · غداً» · تحليل لا أسعار ولا أسماء مؤشرات) · `_sg_nst_block` 21357 (🔎 حالة جديدة · مرة باليوم) · قراءة السوق غير المثبتة لا تصل (عدا 🌊) · `sg_record` 21369 + `_sg_mon` 21387 (الإجراء `sg_rec` · 3000 محكوم) · `sg_fc` 23033 (`an` لكل عملة بـ🔮) · الصفحة: `sgLog` 37345 (📅 الشهري · 📥) · `sgCfg` 37392 (🪙 عملاتك: 🟢 · 🔴 · 🔎 · 🌐 السوق) · `sgRecDl` 37419 (`holySave` ⇒ `holy_analyst_record.csv`) · `sgFcAn` 37400 (🧠 ملخص المحلل) · `sgMini` 37404.
+> `p117_analyst_notify` — `_sg_tyk` 21343 (المفتاح: 🌊 😨 🗞️ بنوعها · العملة 🟢 buy / 🔴 sell بالجهة) · `_sg_why` 21348 · `_sg_block` 21358 (جديد: «🟢 دخول شراء — … · غداً» · تحليل لا أسعار ولا أسماء مؤشرات) · `_sg_nst_block` 21382 (🔎 حالة جديدة · مرة باليوم) · قراءة السوق غير المثبتة لا تصل (عدا 🌊) · `sg_record` 21394 + `_sg_mon` 21412 (الإجراء `sg_rec` · 3000 محكوم) · `sg_fc` 23058 (`an` لكل عملة بـ🔮) · الصفحة: `sgLog` 37375 (📅 الشهري · 📥) · `sgCfg` 37422 (🪙 عملاتك: 🟢 · 🔴 · 🔎 · 🌐 السوق) · `sgRecDl` 37449 (`holySave` ⇒ `holy_analyst_record.csv`) · `sgFcAn` 37430 (🧠 ملخص المحلل) · `sgMini` 37404.
 
 > `p118_analyst_quiet` — `SG_NST_NOTE` (🔎 يُشعَر بس بـ`X-ad` و`P-tk`) بعد `SG_NST_AGE` · عناوين الرسائل بـ`_sg_deliver`/`_sg_flush` باسم المحلل.
 
 ## 🗑️ v3.36.68 — «📊 تنبيهات المؤشرات» القديمة أُزيلت · 🎯 المكان الوحيد
 
-> `p114_remove_old_alerts` — كتلة القديمة (`ina_*` · `INA_*` · `mkt_scan` · `_mkt_rows/_at` · `MKT_REAL` · `_ina_rel/_levels/_lvtxt`) انقصّت ⇒ بقى بسطر 23238: `INA_SQ_MIN` + `_ina_sq` 23244 (الانضغاط بـ📊) + `MKT_COINS` (عملات القياس بـ🎯) · `indic_loop` و`fc_loop` بلا «أو التنبيهات» · `O-botv` (القاع المؤكد بالحجم) بـ`_sg_old` سطر 20828 + اسمه بـ`_SG_XNM` · 🌊 بـ`_sg_process`/`sg_estimate` بلا شرط القديمة · الصفحة: `pxaRender` 37244 (🔔 الأسعار + 🎯 بس) · بلا `inaPanel/inaSet/inaTest/INAV/INAO` · بلا أوامر `ina_set/ina_test` · `SG_CAT_VER` (نسخة الدليل: دليل أقدم بلا `O-botv` يُعاد بناؤه وحده · `cv` بالدليل).
+> `p114_remove_old_alerts` — كتلة القديمة (`ina_*` · `INA_*` · `mkt_scan` · `_mkt_rows/_at` · `MKT_REAL` · `_ina_rel/_levels/_lvtxt`) انقصّت ⇒ بقى بسطر 23238: `INA_SQ_MIN` + `_ina_sq` 23269 (الانضغاط بـ📊) + `MKT_COINS` (عملات القياس بـ🎯) · `indic_loop` و`fc_loop` بلا «أو التنبيهات» · `O-botv` (القاع المؤكد بالحجم) بـ`_sg_old` سطر 20828 + اسمه بـ`_SG_XNM` · 🌊 بـ`_sg_process`/`sg_estimate` بلا شرط القديمة · الصفحة: `pxaRender` 37274 (🔔 الأسعار + 🎯 بس) · بلا `inaPanel/inaSet/inaTest/INAV/INAO` · بلا أوامر `ina_set/ina_test` · `SG_CAT_VER` (نسخة الدليل: دليل أقدم بلا `O-botv` يُعاد بناؤه وحده · `cv` بالدليل).
 
 ## 🪙 v3.36.67 — عملات الإشارات بيد المالك
 
-> `p113_signal_coins` — السيرفر: `sg_set` 21222 (عملة جديدة ⇒ جولة `sg_tick` بالخلفية · رسالة «🪙 أُضيفت …») · `sg_view` يرجّع `bad` (المنصة لا تعرفها) و`short` (تاريخ قصير) بسطر 22994 · الصفحة: قسم «🪙 عملات إشعاراتك» `#sg_coins` بسطر 37404 (عملاتك بـ✕ `.sg-cn` · «➕ أضف» `#sg_cadd` · «↩️ مثل الشريط» · عملات القياس مطوية `details`) · `sgCoinAdd` 37385 (الاسم ⇒ `-USDT` · رفض الغلط · ≤ 40) · `sgCoinTog` · CSS `.sg-add` `.sg-cn`.
+> `p113_signal_coins` — السيرفر: `sg_set` 21247 (عملة جديدة ⇒ جولة `sg_tick` بالخلفية · رسالة «🪙 أُضيفت …») · `sg_view` يرجّع `bad` (المنصة لا تعرفها) و`short` (تاريخ قصير) بسطر 22994 · الصفحة: قسم «🪙 عملات إشعاراتك» `#sg_coins` بسطر 37404 (عملاتك بـ✕ `.sg-cn` · «➕ أضف» `#sg_cadd` · «↩️ مثل الشريط» · عملات القياس مطوية `details`) · `sgCoinAdd` 37415 (الاسم ⇒ `-USDT` · رفض الغلط · ≤ 40) · `sgCoinTog` · CSS `.sg-add` `.sg-cn`.
 
 ## 🎯 v3.36.66 — الإشارات: كل المؤشرات وتركيباتها بسجلها · البوصلة · إشعارات بنسبتك · داخل 🔮
 
-> `p112_signals` (+ `p112_signals_server.py` يحمل كود السيرفر) — **السيرفر** من سطر 19928: `_SG_LIB` 19928 = كتلة `ci/sig_check6.py` حرفياً (المؤشرات + الأنظمة الـ36 + `mirror` + `fwd` · `t_sigs` ① يتأكد) · الثوابت `SG_DIR` 20550 · `SG_MLAG` 20563 (تأخر النشر: الخوف والطمع 0 · VIX/الدولار/السندات/النبرة 1 · عدم اليقين 2 · المخاطر الجيوسياسية 8) · `_SG_NM` 20571 (أسماء الأنظمة بالعربي شراء/بيع) · `_SG_XNM` (القديمة · 🔮 · 🧲 · 💪 · 🌊 · 😨 · 🗞️ · 🏦).
-> **الأحداث** (نفس `ci/sig_check7.py`): `_sg_lib` 20747 (مساحة أسماء خاصة) · `_sg_meta` 20759 · `_sg_type` 20792 (🧲/🔻 فيها X-ad · 📈/📉 كلها اتجاه+زخم · 🟢/🔴 · وحدها: 🌊 😨 🗞️) · `_sg_series` 20792 · `_sg_old` 20810 (📊 العشر + الحكم + 🟢 القاع) · `_sg_extra` 20836 (🔮 · 🧲 · 💪 · 😨🗞️ مؤخّرة · 🏦) · `_sg_events` 20905 (عملة · فريم ⇒ `{(رمز, جهة): [شموع ≥ t0]}`) · `_sg_mkt` 20930 · `_sg_crash` 20978 (🌊 ≥ 30% من ≥ 10 عملات z ≤ −2.5).
-> **الدليل** (عامل منفصل · بلا شبكة): `_sg_search` 21038 (كل إشارة وحدها + شعاع 2…6 مثل `ci/sig_check9.py` · تعلّم 60% · اختبار 40% · 💎 6–30 حالة ≥ 75%) · `_sg_compass_states` 21013 (منعّمة 3 أيام) · `_sg_compass_hist` 21048 · `sg_build` 21052 ⇒ `_signals/catalog.json` · `sg_scan_calc` 21052 (آخر شمعة: الشغّالة الآن والسابقة + 🌊) · `sg_child` 21109 (بعملية: كل دوال الجلب والإرسال معطّلة · `nice`) · `_sg_spawn` 21129 (`--holy-sig` · خيط في البرنامج المجمّع أو `HOLY_SIG_THREAD=1`) · المدخل `"--holy-sig"` بسطر 46600.
-> **الإعدادات والسجل**: `sg_cfg` 21187 (`sg_on/thr/min/rnd/rare/rmin/types/fr/coins/cap/quiet/sum/ch` بـ`Holy_Settings`) · `_sg_universe` 21206 (عملاتك + الشريط + `MKT_COINS` ⇒ ≤ 34) · `_sg_cat` 21222 · `_sg_rec` 21236 (الاختبار + الحي · 💎 كل التاريخ) · `_sg_pass` 21250 · `sg_estimate` 21267 (إشعارات بالأسبوع: مجموعات عملة·نوع·شمعة من أحداث الاختبار) · `sg_set` 21222.
-> **النصوص والإرسال**: `_sg_ar` 21274 (العدد ومعدوده) · `_sg_wlb` 21281 (حد ويلسون الأدنى — ترتيب «الأصدق» و«أقواها») · `_sg_mktwide` 21292 / `_sg_days` (قراءة للسوق كله ⇒ «اختبارها في N أيام مختلفة» من `nd` · `_sg_dtxt` الأيام بالكلام · `_sg_rec` يرجّع `d` = الحالات المستقلة: أيام مختلفة لا عملات · `_sg_pass` يقارن «أقل عدد» بها) · `_sg_chunks` 21292 (تيليغرام ≤ 3800 حرف) · `_sg_block` 21333 (إشعار عملة لنوع) · `_sg_tg` 21306 (تيليغرام/التطبيق قناة `ind` تفتح `sig` · الكتم) · `_sg_deliver` 21331 (رسالة للجولة · الحد اليومي · 🌙 الهدوء · 🗓️ الملخص) · `_sg_flush` 21401 · `_sg_compass` 21415 · `_sg_comp_block` 21435 · `_sg_refresh` 21455 (`_fc_cache` بملف `_signals/candles.json` · 4400/1100) · `_sg_grade` 21481 (السجل الحي بعد 18/7 شموع صافي بعد 0.2%) · `_sg_res_block` 21528 · `_sg_process` 21548 (أُطلقت = كلها شغّالة الآن ولم تكن كلها في السابقة · مرة كل LK · لا تكرار يوم/3 أيام إلا +10 نقاط) · `_sg_mkt_block` 21639 (🌊 لا يتكرر إذا «📊 تنبيهات المؤشرات» مفعّلة) · `_sg_cidx` 21481 · `sg_tick` 21490 · `sg_loop` 22970 (كل 5 د · الخيط بسطر 46137).
-> **العرض**: `sg_view` 22985 · `sg_catlist` 23001 · `sg_test` 23001 · `sg_rebuild` 23012 · `sg_api` 23012 · `sg_fc` 23033 (🔮) · `_sg_cfg_merge` 23051 · `sg_est` 23072 · المسارات `/api/signals` و`/api/signals_cat` بسطر 31412 · أوامر `sg_set/sg_est/sg_test/sg_rebuild` بسطر 31858.
-> **الصفحة**: `openSig` 37047 (`<h2>🎯 الإشارات …` · 4 تبويبات) · `sgRow` 37261 · `sgHead` 37265 (🧭 + 60 يوماً) · `sgCoin` 37261 · `sgNow` 37294 · `sgCatUI` 37331 · `sgCat` 37342 · `sgLog` 37345 · `sgEst` 37355 (المؤشر ⇒ التقدير حياً) · `sgCfg` 37392 · `sgRender` 37393 · `sgFcTop` 37398 / `sgFc` 37172 (🔮 فوق النافذة وعلى كل عملة بسطر 37463) · `sgMini` 37176 (إعدادات الشريط) · ⚙️ صف «الإشارات وإشعاراتها» بسطر 37093 · `holyGoNow` `sig` بسطر 39197 · CSS `.sg-*` بسطر 33528.
+> `p112_signals` (+ `p112_signals_server.py` يحمل كود السيرفر) — **السيرفر** من سطر 19928: `_SG_LIB` 19953 = كتلة `ci/sig_check6.py` حرفياً (المؤشرات + الأنظمة الـ36 + `mirror` + `fwd` · `t_sigs` ① يتأكد) · الثوابت `SG_DIR` 20575 · `SG_MLAG` 20588 (تأخر النشر: الخوف والطمع 0 · VIX/الدولار/السندات/النبرة 1 · عدم اليقين 2 · المخاطر الجيوسياسية 8) · `_SG_NM` 20596 (أسماء الأنظمة بالعربي شراء/بيع) · `_SG_XNM` (القديمة · 🔮 · 🧲 · 💪 · 🌊 · 😨 · 🗞️ · 🏦).
+> **الأحداث** (نفس `ci/sig_check7.py`): `_sg_lib` 20772 (مساحة أسماء خاصة) · `_sg_meta` 20784 · `_sg_type` 20817 (🧲/🔻 فيها X-ad · 📈/📉 كلها اتجاه+زخم · 🟢/🔴 · وحدها: 🌊 😨 🗞️) · `_sg_series` 20817 · `_sg_old` 20835 (📊 العشر + الحكم + 🟢 القاع) · `_sg_extra` 20861 (🔮 · 🧲 · 💪 · 😨🗞️ مؤخّرة · 🏦) · `_sg_events` 20930 (عملة · فريم ⇒ `{(رمز, جهة): [شموع ≥ t0]}`) · `_sg_mkt` 20955 · `_sg_crash` 21003 (🌊 ≥ 30% من ≥ 10 عملات z ≤ −2.5).
+> **الدليل** (عامل منفصل · بلا شبكة): `_sg_search` 21063 (كل إشارة وحدها + شعاع 2…6 مثل `ci/sig_check9.py` · تعلّم 60% · اختبار 40% · 💎 6–30 حالة ≥ 75%) · `_sg_compass_states` 21038 (منعّمة 3 أيام) · `_sg_compass_hist` 21073 · `sg_build` 21077 ⇒ `_signals/catalog.json` · `sg_scan_calc` 21077 (آخر شمعة: الشغّالة الآن والسابقة + 🌊) · `sg_child` 21134 (بعملية: كل دوال الجلب والإرسال معطّلة · `nice`) · `_sg_spawn` 21154 (`--holy-sig` · خيط في البرنامج المجمّع أو `HOLY_SIG_THREAD=1`) · المدخل `"--holy-sig"` بسطر 46600.
+> **الإعدادات والسجل**: `sg_cfg` 21212 (`sg_on/thr/min/rnd/rare/rmin/types/fr/coins/cap/quiet/sum/ch` بـ`Holy_Settings`) · `_sg_universe` 21231 (عملاتك + الشريط + `MKT_COINS` ⇒ ≤ 34) · `_sg_cat` 21247 · `_sg_rec` 21261 (الاختبار + الحي · 💎 كل التاريخ) · `_sg_pass` 21275 · `sg_estimate` 21292 (إشعارات بالأسبوع: مجموعات عملة·نوع·شمعة من أحداث الاختبار) · `sg_set` 21222.
+> **النصوص والإرسال**: `_sg_ar` 21299 (العدد ومعدوده) · `_sg_wlb` 21306 (حد ويلسون الأدنى — ترتيب «الأصدق» و«أقواها») · `_sg_mktwide` 21317 / `_sg_days` (قراءة للسوق كله ⇒ «اختبارها في N أيام مختلفة» من `nd` · `_sg_dtxt` الأيام بالكلام · `_sg_rec` يرجّع `d` = الحالات المستقلة: أيام مختلفة لا عملات · `_sg_pass` يقارن «أقل عدد» بها) · `_sg_chunks` 21317 (تيليغرام ≤ 3800 حرف) · `_sg_block` 21358 (إشعار عملة لنوع) · `_sg_tg` 21331 (تيليغرام/التطبيق قناة `ind` تفتح `sig` · الكتم) · `_sg_deliver` 21356 (رسالة للجولة · الحد اليومي · 🌙 الهدوء · 🗓️ الملخص) · `_sg_flush` 21426 · `_sg_compass` 21440 · `_sg_comp_block` 21460 · `_sg_refresh` 21480 (`_fc_cache` بملف `_signals/candles.json` · 4400/1100) · `_sg_grade` 21506 (السجل الحي بعد 18/7 شموع صافي بعد 0.2%) · `_sg_res_block` 21553 · `_sg_process` 21573 (أُطلقت = كلها شغّالة الآن ولم تكن كلها في السابقة · مرة كل LK · لا تكرار يوم/3 أيام إلا +10 نقاط) · `_sg_mkt_block` 21664 (🌊 لا يتكرر إذا «📊 تنبيهات المؤشرات» مفعّلة) · `_sg_cidx` 21506 · `sg_tick` 21515 · `sg_loop` 22995 (كل 5 د · الخيط بسطر 46137).
+> **العرض**: `sg_view` 23010 · `sg_catlist` 23026 · `sg_test` 23026 · `sg_rebuild` 23037 · `sg_api` 23037 · `sg_fc` 23058 (🔮) · `_sg_cfg_merge` 23076 · `sg_est` 23097 · المسارات `/api/signals` و`/api/signals_cat` بسطر 31412 · أوامر `sg_set/sg_est/sg_test/sg_rebuild` بسطر 31858.
+> **الصفحة**: `openSig` 37077 (`<h2>🎯 الإشارات …` · 4 تبويبات) · `sgRow` 37291 · `sgHead` 37295 (🧭 + 60 يوماً) · `sgCoin` 37291 · `sgNow` 37324 · `sgCatUI` 37361 · `sgCat` 37372 · `sgLog` 37375 · `sgEst` 37385 (المؤشر ⇒ التقدير حياً) · `sgCfg` 37422 · `sgRender` 37423 · `sgFcTop` 37428 / `sgFc` 37202 (🔮 فوق النافذة وعلى كل عملة بسطر 37463) · `sgMini` 37206 (إعدادات الشريط) · ⚙️ صف «الإشارات وإشعاراتها» بسطر 37093 · `holyGoNow` `sig` بسطر 39197 · CSS `.sg-*` بسطر 33528.
 > **الملفات**: `_signals/candles.json` (شموع عامة) · `_signals/catalog.json` (الدليل) · `_signals/job_*` (العامل) · `Holy_Signals.json` (الحي: `pend` · `rec` · `now` · `sent` · `log` · `comp`) — بلا مفاتيح · الفحوص `t_sigs` (59) · `ui_sig` (22+3) · CI `ci/sig_dash_check.py`.
 
 ## ♻️ v3.36.65 — البوت المحذوف يرجع بنموذج نشره معبّأ
 
-> `p111_redeploy` — السيرفر: `_RD_FORM` + `redeploy_info` بسطر 25668 (قراءة فقط: الإعداد المؤرشف ⇒ حقول نموذج النشر · المحفظة باسمها · الديمو بأرصدة بدايته · بلا مفاتيح) · المسار `/api/archive_redeploy` بسطر 31534 · `_delete_bot_do` يرجّع `arch`/`sym` (سطر 25856) · الصفحة: `rdSet` 34264 · `rdOffer` 34268 (بعد 🗑/💣 من `ctl` 34307) · `rdOpen` 34272 (النموذج الصحيح يتعبّى بأزراره) · زر الأرشيف بسطر 37988 · `.rdnote` · نموذج 🪜 `demoFld('st',!!pre.demo)`.
+> `p111_redeploy` — السيرفر: `_RD_FORM` + `redeploy_info` بسطر 25668 (قراءة فقط: الإعداد المؤرشف ⇒ حقول نموذج النشر · المحفظة باسمها · الديمو بأرصدة بدايته · بلا مفاتيح) · المسار `/api/archive_redeploy` بسطر 31534 · `_delete_bot_do` يرجّع `arch`/`sym` (سطر 25856) · الصفحة: `rdSet` 34289 · `rdOffer` 34293 (بعد 🗑/💣 من `ctl` 34332) · `rdOpen` 34297 (النموذج الصحيح يتعبّى بأزراره) · زر الأرشيف بسطر 37988 · `.rdnote` · نموذج 🪜 `demoFld('st',!!pre.demo)`.
 
 ## 🔒 v3.36.64 — الكرت المقفل ينفتح من سطره المختصر · 📉 زر «DCA»
 
@@ -922,13 +930,13 @@
 | 5443 · 5465 · 5521 | `_bt_run` (`rnf` · `_pop_check` · آخر تسجيل) | 🎞️ العيّنات من `_bt_cum` · علامة لكل تسجيل بالدفتر (بعد كل بيعة يراقب الدفتر لحد ما يسجّلها) · آخر تسجيل بعد آخر نقطة علامته بالنهاية |
 | 5537 · 5680 | `_bt_trade` · `_bt_detail` | «💰 ربح البيع والشراء» للشبكة بإعادة الاستثمار من `_bt_cum` · «📦 المفتوح» = الباقي (`od.q` · `od.pot`) · الإعادة نفسها بعلاماتها |
 | 4295 · 4158 | `_va_control` (`va_hg_ri`) · `_va_snapshot` (`ri_now`/`rip_now`) | 💠 زر إعادة استثمار التعاوني: يكتب `set_hg_ri`/`set_hg_ri_pct` بس · الرسالة (من فترة الشبكة الجاية لو وحدة شغّالة) · الكرت: إعداد الفترة الشغّالة |
-| 42107 · 42112 · 42134 | `vaHgRiChip` · `vaHgRi` · `vaHgRiPrev` | 🖥️ الشارة بصندوق الشبكة (القديم) وبالشكلين · النافذة (تشغيل/إيقاف · النسبة · ربح بيعة وحدة · متى يسري) |
-| 47423 · 47424 · 43230 | `uiSkin` (`dash_skin`) · `setSkin` · ⚙️ `#skinRow` | 🃏 شكل البطاقات لهذا الجهاز: القديم (الافتراضي) · ج · ب |
-| 47471 · 47479 · 47570 · 47589 · 47591 | `skOn` · `skOff` · `skinUpd` · `skinLockPaint` · `skAct` | الطبقة فوق البطاقة: تنقل الشارت/السلم/الأوامر وترجعها · ترسم بعد كل تحديث · 🔒 · كل زر يضغط زر البطاقة الأصلي · «⋯» · «🗂️ كل التفاصيل» |
-| 47733 · 47761 · 47773 · 47793 | `skLadder` · `skVa` · `skRec` · `skAcc` | الرسومات: الأوامر الحية 4+4 + الشريط (والنطاق) · الهدف مقابل القيمة · حلقة الدوري + أوامره + المتوسط · المُراكِم |
-| 47803 · 47886 · 47892 · 47901 | `skModel` · `skHead` · `skC` · `skB` | نموذج كل بطاقة من نصها نفسه (10 أنواع · التعاوني رسمتين جنب بعض) · القالبان ج وب |
-| 41348 · 46599 · 47417 | `syncCards` · `renderAccum` · `cardLockPaint` | الربط: بعد `updCard` لكل بوت · بعد كل مُراكِم · القفل يلوّن 🔒 الشكل |
-| 38411 · 38537 | CSS `.card.sk…` · `.sk-*` | الشكلان (ثيمات اللوحة · بلا تمرير جانبي) |
+| 42139 · 42144 · 42166 | `vaHgRiChip` · `vaHgRi` · `vaHgRiPrev` | 🖥️ الشارة بصندوق الشبكة (القديم) وبالشكلين · النافذة (تشغيل/إيقاف · النسبة · ربح بيعة وحدة · متى يسري) |
+| 47455 · 47456 · 43262 | `uiSkin` (`dash_skin`) · `setSkin` · ⚙️ `#skinRow` | 🃏 شكل البطاقات لهذا الجهاز: القديم (الافتراضي) · ج · ب |
+| 47503 · 47511 · 47602 · 47621 · 47623 | `skOn` · `skOff` · `skinUpd` · `skinLockPaint` · `skAct` | الطبقة فوق البطاقة: تنقل الشارت/السلم/الأوامر وترجعها · ترسم بعد كل تحديث · 🔒 · كل زر يضغط زر البطاقة الأصلي · «⋯» · «🗂️ كل التفاصيل» |
+| 47765 · 47793 · 47805 · 47825 | `skLadder` · `skVa` · `skRec` · `skAcc` | الرسومات: الأوامر الحية 4+4 + الشريط (والنطاق) · الهدف مقابل القيمة · حلقة الدوري + أوامره + المتوسط · المُراكِم |
+| 47835 · 47918 · 47924 · 47933 | `skModel` · `skHead` · `skC` · `skB` | نموذج كل بطاقة من نصها نفسه (10 أنواع · التعاوني رسمتين جنب بعض) · القالبان ج وب |
+| 41380 · 46631 · 47449 | `syncCards` · `renderAccum` · `cardLockPaint` | الربط: بعد `updCard` لكل بوت · بعد كل مُراكِم · القفل يلوّن 🔒 الشكل |
+| 38441 · 38567 | CSS `.card.sk…` · `.sk-*` | الشكلان (ثيمات اللوحة · بلا تمرير جانبي) |
 
 | المحرك (المصدر `p3368/eng_new/`) | البصمة | التغيير |
 |---|---|---|
@@ -941,12 +949,12 @@
 | السطر | الاسم | الدور |
 |---|---|---|
 | 17323 · 17337 · 17399 | `deploy` (`_ri` · `cfg["reinvest"]`/`cfg["reinvest_pct"]`) | 💠 نسبة إعادة الاستثمار من نموذج النشر (0–100 · 100 افتراضياً · الرفض بالفصحى قبل المجلد) ⇒ الإعدادات ⇒ `launch()` يشغّل `reinvest.py` من أول لحظة · سطر تيليغرام ورسالة النشر · DEMO يتجاهلها |
-| 33580 · 33586 | `control` (`clone_info`) | 📋 «انسخ الإعدادات» يحمل `reinvest`/`reinvest_pct` |
+| 33605 · 33611 | `control` (`clone_info`) | 📋 «انسخ الإعدادات» يحمل `reinvest`/`reinvest_pct` |
 | 5832 · 5867 · 6174 | `bt_prep` · `_bt_dry_cfg` | 🧪 «💠 يعمل بإعادة الاستثمار X% من أول دورة» — الاختبار يبني إعداداته بـ`deploy()` نفسه ⇒ الصندوق يشغّل الغلاف بنفس النسبة |
-| 46917 · 46925 · 47434 | `gridFormBody` · `nRiSync` · `#n_ri`/`#f_ri`/`#n_rip` | 🖥️ نموذج نشر الجرد (♾️ · ➕ · 🎚️): «💠 إعادة الاستثمار من البداية» + النسبة |
-| 47411 · 47925 · 47936 · 47938 | `CLK` · `uiCardLock` (`dash_clock`) · `cardKey` · `cardLocked` · `cardLockPaint` · `cardLockDeco` · `cardLockFlip` · `cardLockAll` · `uiCardLockToggle` · التقاط `click` | 🔒 القفل لكل جهاز · زر 🔒 برأس كل بطاقة (`.lkwrap` مع الحالة) · النقرة داخل بطاقة مقفلة تنحجب قبل أزرارها (ولا طلب) · 🔒 يفتح هاي البطاقة دقيقة (كل استعمال يجدّد) · 🔓 يقفلها · كل ثانية يعيد الرسم |
-| 41346 · 46520 · 43255 | `syncCards` · `renderAccum` · ⚙️ `bCLock` | `cardLockDeco` بعد بناء كل بطاقة (البوتات · المُراكِم) · «🔒 قفل البطاقات (لهذا الجهاز)» بـ«🛡️ الحماية والتشغيل» |
-| 38403 · 38408 | `.lkbtn` · `.card.lk` · `.lkwrap` | الزر · أزرار البطاقة المقفلة باهتة · الحالة والقفل سوية لو التفّ الرأس |
+| 46949 · 46957 · 47466 | `gridFormBody` · `nRiSync` · `#n_ri`/`#f_ri`/`#n_rip` | 🖥️ نموذج نشر الجرد (♾️ · ➕ · 🎚️): «💠 إعادة الاستثمار من البداية» + النسبة |
+| 47443 · 47957 · 47968 · 47970 | `CLK` · `uiCardLock` (`dash_clock`) · `cardKey` · `cardLocked` · `cardLockPaint` · `cardLockDeco` · `cardLockFlip` · `cardLockAll` · `uiCardLockToggle` · التقاط `click` | 🔒 القفل لكل جهاز · زر 🔒 برأس كل بطاقة (`.lkwrap` مع الحالة) · النقرة داخل بطاقة مقفلة تنحجب قبل أزرارها (ولا طلب) · 🔒 يفتح هاي البطاقة دقيقة (كل استعمال يجدّد) · 🔓 يقفلها · كل ثانية يعيد الرسم |
+| 41378 · 46552 · 43287 | `syncCards` · `renderAccum` · ⚙️ `bCLock` | `cardLockDeco` بعد بناء كل بطاقة (البوتات · المُراكِم) · «🔒 قفل البطاقات (لهذا الجهاز)» بـ«🛡️ الحماية والتشغيل» |
+| 38433 · 38438 | `.lkbtn` · `.card.lk` · `.lkwrap` | الزر · أزرار البطاقة المقفلة باهتة · الحالة والقفل سوية لو التفّ الرأس |
 
 | الاسم | سطر `p3367/vpath.py` | الدور |
 |---|---|---|
@@ -960,8 +968,8 @@
 | 3635 · 3667 · 3677 · 3687 | `_VA_SET` (`hg_pct`/`hg_usd`/`hg_ri`/`hg_ri_pct`) · `_va_hg` · `_va_hg_nf` · `_va_hg_grid` | المفاتيح الحية · إعدادات التعاوني (الحماية + درجة + دولار — وإلا None = 🛡️ v3.36.5) · معامل الربح الصافي (`net_factor` نفسه) · أوامر الشبكة وذاكرتها من `grid/grid_state_<SYM>.json` (قراءة بس) |
 | 3824 · 4024 | `va_plan` · `_va_plan_hg` | 📋 تحت سعر التشغيل جدول المسار نفسه بلا شبكة · فوقه سلّم الشبكة (سعر التشغيل × (1+الدرجة)ⁿ · كمية الدرجة · ربح الدورة الصافي) |
 | 4059 · 4281 · 4445 · 4545 · 4713 | `_va_snapshot` · `_va_control` (`va_set`) · `_va_msg` · `deploy_va` · `va_plan_api` | الكرت (`hg`: on · ep · n · rel/ri · q · `c_live`/`cash` · `live` · `grid` · `last`/`hist`) · ⚙️ حقول الشبكة (`set_hg_*` · الدرجة/إعادة الاستثمار من الفترة الجاية) · ⏩ مرفوض أثناء الشبكة · الرسائل `hg_on`/`hg_sell`/`hg_off` · النشر + الرفض · جدول النشر |
-| 3230 · 9413 · 50160 | `_rec_ledger_book` · `_gd_free_claims` · `delete_purge` | 📒 «♾️ مسار القيمة — ربح الشبكة #» · 🤝 العملة الحرة أثناء الفترة = الحيّة − المحجوزة ببيعات الشبكة · 🗑 ينتظر 75 دورة + يلغي أوامر الشبكة بمعرّفها من `grid/config_<SYM>.json` |
-| 41826 · 41948 · 42002 · 42140 · 42166 · 42366 | `VA_HINT.grid` · `buildVaCard`/`updVaCard` (`.vatag.hgtag` · `.vahg`) · `vaSettings` (`#vs_hgp`/`#vs_hgu`/`#vs_hgr`/`#vs_hgrp`) · `vaDetails` · `vaFormBody` (`#vd_hgp`/`#vd_hgu`/`#vd_hgr`/`#vd_hgrp`) | 🖥️ العلامة «♾️×💹 تعاوني» · صندوق الشبكة · العملة والكلفة الحيّة · ⚙️ · ⚙ · 🚀 |
+| 3230 · 9413 · 50192 | `_rec_ledger_book` · `_gd_free_claims` · `delete_purge` | 📒 «♾️ مسار القيمة — ربح الشبكة #» · 🤝 العملة الحرة أثناء الفترة = الحيّة − المحجوزة ببيعات الشبكة · 🗑 ينتظر 75 دورة + يلغي أوامر الشبكة بمعرّفها من `grid/config_<SYM>.json` |
+| 41858 · 41980 · 42034 · 42172 · 42198 · 42398 | `VA_HINT.grid` · `buildVaCard`/`updVaCard` (`.vatag.hgtag` · `.vahg`) · `vaSettings` (`#vs_hgp`/`#vs_hgu`/`#vs_hgr`/`#vs_hgrp`) · `vaDetails` · `vaFormBody` (`#vd_hgp`/`#vd_hgu`/`#vd_hgr`/`#vd_hgrp`) | 🖥️ العلامة «♾️×💹 تعاوني» · صندوق الشبكة · العملة والكلفة الحيّة · ⚙️ · ⚙ · 🚀 |
 
 | الاسم | سطر `p3366/vpath.py` | الدور |
 |---|---|---|
@@ -979,8 +987,8 @@
 | 3635 · 3658 · 3696 · 3755 | `_VA_SET` (`guard_on`/`guard_pct`) · `_va_gd` · `_va_p0` · `_va_gd_txt` | المفاتيح الحية · الحماية تعمل؟ + البُعد (بالنسبة = `drop_pct` · بالوقت = `guard_pct` 0.5–50) · سعر البداية كما يقراه المحرك (`p0` · وإلا أول خطوة · وإلا السعر الآن) · سطر 🛡️ بالإعدادات |
 | 3824 · 3882 | `va_plan` · `rebuys` | 📋 الجدول = المحرك: نفس الحالة (Q · C · المستوى · الهدف · n · التذاكر) ⇒ صفوف 🔁 إعادة الشراء بسعر كل تذكرة · صفوف 🛡️ المرفوضة · `rb_px` على البيع · `plan["guard"]` |
 | 4059 · 4281 · 4445 · 4545 · 4713 | `_va_snapshot` · `_va_control` (`va_set`) · `_va_msg` · `deploy_va` · `va_plan_api` | الكرت (`guard_on` · `p0` · `above` · `rb`/`rb_n`/`rb_q` · `gd_skips` · `rb_why` · إرشاد `guard`) · ⚙️ المفتاح والبُعد · الرسائل (إعادة شراء · لا شراء فوق البداية · مؤجّلة + السبب · بيعة فوق البداية) · النشر · جدول النشر |
-| 41826 · 41846 · 41895 · 41948 | `VA_HINT`/`VA_ACT` · `vaActTxt` · `vaRowAct` · `buildVaCard` | 🖥️ إرشاد 🛡️ · نص الحدث · صفوف «🔁 يعيد شراء»/🛡️ بالجدول · سطر 🛡️ بالكرت |
-| 42140 · 42166 · 42352 · 42366 · 38226 | `vaSettings` · `vaDetails` · `vaGuardSync` · `vaFormBody` · `tr.rebuy`/`tr.guard`/`.vahint.guard` | ⚙️ `#vs_guard`/`#vs_gpct` · ⚙ التفاصيل · 🚀 `#vd_guard` + `#vd_gpct` (بالوقت بس) · الطلب · الأنماط |
+| 41858 · 41878 · 41927 · 41980 | `VA_HINT`/`VA_ACT` · `vaActTxt` · `vaRowAct` · `buildVaCard` | 🖥️ إرشاد 🛡️ · نص الحدث · صفوف «🔁 يعيد شراء»/🛡️ بالجدول · سطر 🛡️ بالكرت |
+| 42172 · 42198 · 42384 · 42398 · 38256 | `vaSettings` · `vaDetails` · `vaGuardSync` · `vaFormBody` · `tr.rebuy`/`tr.guard`/`.vahint.guard` | ⚙️ `#vs_guard`/`#vs_gpct` · ⚙ التفاصيل · 🚀 `#vd_guard` + `#vd_gpct` (بالوقت بس) · الطلب · الأنماط |
 
 | الاسم | سطر `p3365/vpath.py` | الدور |
 |---|---|---|
@@ -997,7 +1005,7 @@
 | 5443 · 5646 · 5680 | `_bt_run` · `_bt_summary` · `_bt_detail` | مسار واحد بالمحرك المدمج (`engine_for`) · أرقامه (المحفظة · المحقق · العمولات · الهبوط · الرفض) · بيانات الإعادة |
 | 5715 · 5751 · 5777 · 6174 | `_bt_spec` · `_bt_src` · `_bt_wallet_def` · `_bt_dry_cfg` | قواعد العملة (+ `spec.json`) · المصدر نموذج/بوت · المحفظة المقترحة · الإعدادات بالنشر الحقيقي على جذر مؤقت (داخل العامل) |
 | 5832 · 5893 · 6080 · 6139 · 6154 · 6215 · 6008 | `bt_prep` · `bt_start` · `bt_status` · `bt_path` · `bt_stop` · `_bt_child` · `--holy-bt` | واجهات `/api/bt_*` · العمّال (أولوية منخفضة · اختبار وحد) · التقدّم والملخص · العامل نفسه · مدخله بنفس الملف |
-| 42449 · 42455 · 42458 · 42499 · 42522 · 42557 · 46917 · 38257 | `btFromForm` · `btFromBot` · `btOpen` · `btGo` · `btResults` · `btPlayer` · `gridFormBody` · `.btov` | 🖥️ الأزرار · النافذة فوق النموذج · البدء · الملخص والأعمدة · الإعادة المتحرّكة · حقول نموذج الشبكة · الأنماط |
+| 42481 · 42487 · 42490 · 42531 · 42554 · 42589 · 46949 · 38287 | `btFromForm` · `btFromBot` · `btOpen` · `btGo` · `btResults` · `btPlayer` · `gridFormBody` · `.btov` | 🖥️ الأزرار · النافذة فوق النموذج · البدء · الملخص والأعمدة · الإعادة المتحرّكة · حقول نموذج الشبكة · الأنماط |
 
 ## 🗑 v3.35.2 — حذف بوت مسار القيمة يخيّرك (بيع العملات أو إبقاؤها)
 
@@ -1005,16 +1013,16 @@
 |---|---|---|
 | 4206 · 4215 · 4228 | `_va_del_all` · `_va_del_set` · `_va_del_of` | ملف الحذف المعلّق `Holy_VaDelete.json` (المجلد + `bot_id`) · قراءة/كتابة ذرّية · `bot_id` غريب ينرمى |
 | 4238 · 4250 · 4260 | `_va_del_abort` · `_va_del_do` · `_va_del_tick` | الإلغاء (يمسح `rq_exit` + تيليغرام) · الحذف `delete_purge` بخيط · المتابعة كل دورة: ينتظر البيع ⇐ يحذف / بقت عملات أو 15 دقيقة ⇐ يلغي |
-| 4281 · 36078 | `_va_control` (`va_exit_delete`) · `notifier_loop` | يكتب `rq_exit` + المعلّق · يشغّل المتوقف للبيع بس · سطر واحد يستدعي `_va_del_tick` لبوتات مسار القيمة |
-| 42079 · 42100 · 42101 · 46732 · 38238 | `vaDelete` · `vaDelSell` · `vaDelKeep` · `confirmPurge` · `.vadel` | 🖥️ النافذة بالأرقام والخيارين · 🗑 الدرج يحوّل بوت مسار القيمة لها · الأنماط |
+| 4281 · 36108 | `_va_control` (`va_exit_delete`) · `notifier_loop` | يكتب `rq_exit` + المعلّق · يشغّل المتوقف للبيع بس · سطر واحد يستدعي `_va_del_tick` لبوتات مسار القيمة |
+| 42111 · 42132 · 42133 · 46764 · 38268 | `vaDelete` · `vaDelSell` · `vaDelKeep` · `confirmPurge` · `.vadel` | 🖥️ النافذة بالأرقام والخيارين · 🗑 الدرج يحوّل بوت مسار القيمة لها · الأنماط |
 
 ## 👆 v3.35.1 — اضغط مستوى شراء ⇒ البيع من عنده · «لو بعت الكل هنا»
 
 | السطر | الاسم | الدور |
 |---|---|---|
 | 3788 · 3824 · 4713 | `_va_sim_step` (`lot`) · `va_plan` (`at` ⇐ `up_at`/`at` · `res`/`want`) · `va_plan_api` (`dir` حي قراءة بس · `at`) | البيع بوحدة المنصة · جدول البيع من مستوى مختار · النتيجة لو بعت الكل |
-| 41847 · 41895 · 41914 · 41919 | `vaPlanHTML` · `vaRowAct` · `vaPlanPut` · `vaPlanJump` | 🖥️ الجدولين + العمود + الملخص · تسميات «⏭️ يعبر»/«🔒» · يحفظ التمرير · ينزل لجدول البيع بعد الضغط |
-| 41922 · 41928 · 41934 · 42414 · 38230 | `vaPlanPick` · `vaPlanLive` · `vaPlanLiveAt` · `vaPlanFetch` · `.vapltbl tr.pk` | الضغط/الرجوع · النافذة الحيّة (يعيد الحساب لما يتغيّر مركز البوت) · قبل التشغيل · الأنماط |
+| 41879 · 41927 · 41946 · 41951 | `vaPlanHTML` · `vaRowAct` · `vaPlanPut` · `vaPlanJump` | 🖥️ الجدولين + العمود + الملخص · تسميات «⏭️ يعبر»/«🔒» · يحفظ التمرير · ينزل لجدول البيع بعد الضغط |
+| 41954 · 41960 · 41966 · 42446 · 38260 | `vaPlanPick` · `vaPlanLive` · `vaPlanLiveAt` · `vaPlanFetch` · `.vapltbl tr.pk` | الضغط/الرجوع · النافذة الحيّة (يعيد الحساب لما يتغيّر مركز البوت) · قبل التشغيل · الأنماط |
 
 ## 📉📈 v3.35.0 — مسار القيمة «بالنسبة» + 📋 الجدول
 
@@ -1022,9 +1030,9 @@
 |---|---|---|
 | 3766 · 3771 | `_va_pm` · `_va_next_line` | البوت بالنسبة؟ · سطر «الخطوة القادمة» بالرسائل (موعد أو سعرا المستويين القادمين) |
 | 3788 · 3824 | `_va_sim_step` · `va_plan` | 📋 خطوة المحرك حرفياً (العمولة · السنتات · أقصى أمر · الميزانية · أقل كمية · فوق الكلفة) · الجدول نزولاً لحد امتلاء الميزانية وصعوداً — قبل التشغيل أو من حالة البوت |
-| 4713 · 37487 · 4059 | `va_plan_api` · `/api/va_plan` · `_va_snapshot` | جدول النشر (حساب بس) · الكرت: `plan` · `trigger` · `drop_pct`/`rise_pct` · `anchor`/`lvl` · إرشاد «wait» |
-| 41822 · 42335 · 42414 | `VA_DEFP`/`VAP_HELP` · `vaTrig` · `vaPlanFetch` | 🖥️ الإعدادات المقاسة بالنسبة · اختيار «بالنسبة/بالوقت» · الجدول يتبع الحقول |
-| 41847 · 41940 · 38216 | `vaPlanHTML` · `vaPlanModal` · `.vaplan` | رسم الجدول (ملخص + نزول + صعود) · نافذة «📋 جدول» الحيّة · الأنماط |
+| 4713 · 37517 · 4059 | `va_plan_api` · `/api/va_plan` · `_va_snapshot` | جدول النشر (حساب بس) · الكرت: `plan` · `trigger` · `drop_pct`/`rise_pct` · `anchor`/`lvl` · إرشاد «wait» |
+| 41854 · 42367 · 42446 | `VA_DEFP`/`VAP_HELP` · `vaTrig` · `vaPlanFetch` | 🖥️ الإعدادات المقاسة بالنسبة · اختيار «بالنسبة/بالوقت» · الجدول يتبع الحقول |
+| 41879 · 41972 · 38246 | `vaPlanHTML` · `vaPlanModal` · `.vaplan` | رسم الجدول (ملخص + نزول + صعود) · نافذة «📋 جدول» الحيّة · الأنماط |
 
 ## 🛤️ v3.34.0 — بوت «مسار القيمة» (Value Averaging)
 
@@ -1034,25 +1042,25 @@
 | 3640 · 3644 · 3716 · 3727 | `_is_va` · `_va_p` · `_va_pos` · `_va_next_tgt` | التعرّف على البوت · الإعداد الحي (`set_*`) وإلا الإنشاء (= `P` بالمحرك) · الكمية/الكلفة من `lots[P]` · الهدف القادم |
 | 3734 · 4059 | `_va_cfg_txt` · `_va_snapshot` | ⚙️ سطر الإعدادات بالفصحى (التقارير والكرت) · بيانات الكرت (الهدف · القيمة · الفرق · النطاق · ماذا سيفعل · المحقق/غير المحقق · الميزانية · الخطوات · العمولات) |
 | 4281 · 4445 · 4545 | `_va_control` · `_va_msg` · `deploy_va` | ⏸/▶️ · ⚙️ (تحقق) · ⏩ · ✋ (البوت حي) · رسائل تيليغرام/🔔 بالفصحى · النشر (تحقق كامل · مجلد `va_<العملة>`) |
-| 3311 · 3414 · 3519 · 26146 | `_rec_snapshot` · `_rec_control` · `_rec_msg` · `_gd_rec_scan` | توجيه أول سطر لدوال مسار القيمة · 🛡️ الرقابة (العنوان · الميزانية من `_va_p`) |
-| 50357 · 49579 · 50355 · 37750 | `engine_for` · `_VA_B64`/`VA_SRC` · `VA_VERSION` · `/api/deploy_va` | المحرك المدمج `vpath.py` (بصمة `9149f232` — v3.36.11 💹: 👛 من المحفظة + ⚡) · نقطة النشر |
-| 41820 · 41837 · 41948 · 42002 | `VA_DEF` · `vaChart` · `buildVaCard` · `updVaCard` | 🖥️ الإعدادات الافتراضية المقاسة · رسم الهدف مقابل القيمة + خط التصحيح · الكرت |
-| 42102 · 42140 · 42196 · 42376 · 38197 | `vaExit` · `vaSettings` · `openDeployVa`/`vaMode` · `vaPreview` · `.card.va` | ✋ بيع الكل (النتيجة المتوقعة) · ⚙️ الإعدادات الحية · 🚀 النشر بالوضعين · المعاينة · الأنماط |
+| 3311 · 3414 · 3519 · 26171 | `_rec_snapshot` · `_rec_control` · `_rec_msg` · `_gd_rec_scan` | توجيه أول سطر لدوال مسار القيمة · 🛡️ الرقابة (العنوان · الميزانية من `_va_p`) |
+| 50389 · 49611 · 50387 · 37780 | `engine_for` · `_VA_B64`/`VA_SRC` · `VA_VERSION` · `/api/deploy_va` | المحرك المدمج `vpath.py` (بصمة `9149f232` — v3.36.11 💹: 👛 من المحفظة + ⚡) · نقطة النشر |
+| 41852 · 41869 · 41980 · 42034 | `VA_DEF` · `vaChart` · `buildVaCard` · `updVaCard` | 🖥️ الإعدادات الافتراضية المقاسة · رسم الهدف مقابل القيمة + خط التصحيح · الكرت |
+| 42134 · 42172 · 42228 · 42408 · 38227 | `vaExit` · `vaSettings` · `openDeployVa`/`vaMode` · `vaPreview` · `.card.va` | ✋ بيع الكل (النتيجة المتوقعة) · ⚙️ الإعدادات الحية · 🚀 النشر بالوضعين · المعاينة · الأنماط |
 
 ## 🏦🗞️📖 v3.33.0 — مؤشرات المحترفين · الاقتصاد والأخبار · 🌋 · الدليل بالفصحى
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 19173 · 19217 · 19243 · 19270 | `PRO_FILE` · `_pro_ls` · `_pro_tk` · `_pro_pc` | 🏦 `Holy_Pro.json` · ⚖️ اللونغ/الشورت · 🐂 الشراء العدواني (عقود) · 🎲 بوت/كول — OKX العام كل 6 س |
-| 19295 · 19331 | `_pro_dv` · `_pro_mv` | 🌡️ DVOL من Deribit (صفحات منذ 2021 · كل ساعة) · 🔗 MVRV من CoinMetrics (لكل عملة · «na» أسبوع) |
-| 19391 · 19639 · 19669 | `_pro_*_sig` · `_pro_grade` · `_pro_volx` | الإشارات من التاريخ اللي قبل اليوم بس · 🎯 الصدق مقابل الصدفة (`_fc_grade`) · حجم الحركة بعد علامة (×) |
-| 19707 · 19737 | `_pro_coin` · `_pro_rows` | 🪙 شارات العملة ⚖️🐂🔗 · صفوف كتلة «المحترفون» + 🧭 التمركز |
-| 19998 · 20196 | `_pro_cal` · `_cal_row` · `_cal_name` | 📅 ForexFactory (أمريكي عالي التأثير · يتراكم) · يوم ساخن · أسماء عربية · تقلب أيام الأحداث |
-| 20231 · 20284 · 20341 · 20388 · 20407 | `_dta_read` · `_pro_vix`/`_pro_us10`/`_pro_epu` · `_dxy_of`/`_pro_dxy` · `_pro_gpr` · `_pro_tone` | قارئ Stata 118/119 · CBOE/الخزانة/EPU (CSV) · DXY بمعادلة ICE من أسعار المركزي الأوروبي · GPR · GDELT |
-| 20436 · 20481 · 20525 | `_mac_sig` · `_mac_rows` · `_pro_move` | 🗞️ إشارات الاقتصاد + 🧭 مزاج المخاطرة · 🌋 الحركة القادمة (العلامات المقيسة بس) |
-| 20544 · 20617 · 20668 | `pro_tick` · `_pro_build`/`pro_view` · `_pro_rel` · `pro_loop` | كل مصدر بوقته · من المحفوظ · 🎯 بـ`fc_fetch` كل نص ساعة · حلقة مستقلة (ما تأخر 📊) |
-| 20731 · 20975 · 20982 | `_GUIDE_SECS` · `_GUIDE` · `guide_audit` · `guide_view` | 📖 الأقسام والمداخل (38 · بالقياس) · التدقيق · `/api/guide` |
-| 43370 · 43382 · 43396 · 43364 | `indPro`/`indBlk` · `indP`/`indPDet` · `openGuide`/`gdRender` · `numIso` | 🖥️ الكتلتان (تنطوي · تنحفظ) · شارات وتفاصيل العملة · نافذة الدليل · الأرقام معزولة بالنص العربي |
+| 19198 · 19242 · 19268 · 19295 | `PRO_FILE` · `_pro_ls` · `_pro_tk` · `_pro_pc` | 🏦 `Holy_Pro.json` · ⚖️ اللونغ/الشورت · 🐂 الشراء العدواني (عقود) · 🎲 بوت/كول — OKX العام كل 6 س |
+| 19320 · 19356 | `_pro_dv` · `_pro_mv` | 🌡️ DVOL من Deribit (صفحات منذ 2021 · كل ساعة) · 🔗 MVRV من CoinMetrics (لكل عملة · «na» أسبوع) |
+| 19416 · 19664 · 19694 | `_pro_*_sig` · `_pro_grade` · `_pro_volx` | الإشارات من التاريخ اللي قبل اليوم بس · 🎯 الصدق مقابل الصدفة (`_fc_grade`) · حجم الحركة بعد علامة (×) |
+| 19732 · 19762 | `_pro_coin` · `_pro_rows` | 🪙 شارات العملة ⚖️🐂🔗 · صفوف كتلة «المحترفون» + 🧭 التمركز |
+| 20023 · 20221 | `_pro_cal` · `_cal_row` · `_cal_name` | 📅 ForexFactory (أمريكي عالي التأثير · يتراكم) · يوم ساخن · أسماء عربية · تقلب أيام الأحداث |
+| 20256 · 20309 · 20366 · 20413 · 20432 | `_dta_read` · `_pro_vix`/`_pro_us10`/`_pro_epu` · `_dxy_of`/`_pro_dxy` · `_pro_gpr` · `_pro_tone` | قارئ Stata 118/119 · CBOE/الخزانة/EPU (CSV) · DXY بمعادلة ICE من أسعار المركزي الأوروبي · GPR · GDELT |
+| 20461 · 20506 · 20550 | `_mac_sig` · `_mac_rows` · `_pro_move` | 🗞️ إشارات الاقتصاد + 🧭 مزاج المخاطرة · 🌋 الحركة القادمة (العلامات المقيسة بس) |
+| 20569 · 20642 · 20693 | `pro_tick` · `_pro_build`/`pro_view` · `_pro_rel` · `pro_loop` | كل مصدر بوقته · من المحفوظ · 🎯 بـ`fc_fetch` كل نص ساعة · حلقة مستقلة (ما تأخر 📊) |
+| 20756 · 21000 · 21007 | `_GUIDE_SECS` · `_GUIDE` · `guide_audit` · `guide_view` | 📖 الأقسام والمداخل (38 · بالقياس) · التدقيق · `/api/guide` |
+| 43402 · 43414 · 43428 · 43396 | `indPro`/`indBlk` · `indP`/`indPDet` · `openGuide`/`gdRender` · `numIso` | 🖥️ الكتلتان (تنطوي · تنحفظ) · شارات وتفاصيل العملة · نافذة الدليل · الأرقام معزولة بالنص العربي |
 
 ## 🌐🧲📐 v3.32.0 — مؤشرات السوق · التجميع والتصريف · القوة مقابل البيتكوين · قاعدة البوتات
 
@@ -1060,32 +1068,32 @@
 |---|---|---|
 | 3028 · 3040 · 3064 | `_BOOKS` · `_BOT_KINDS` · `_kinds` | 📐 قاعدة البوتات: الدفاتر (محطات الطريق) · سطر لكل نوع (عملة الربح · العائلة · ملف الحالة · المحرك · الطريق) · القوائم منه |
 | 3071 · 3092 · 3141 | `kind_route` · `kinds_audit` · `_REC_T`/`_NONGRID`/`_LOSS_T` | الطريق بكلام · الرقابة «📐 قاعدة البوتات» (أول قسم بـ`link_audit` 6577) · القوائم المنشتقة |
-| 18801 · 18816 · 18837 · 18873 | `MKT_FILE` · `_mkt_stable` · `_mkt_cb` · `_mkt_cg` | 🌐 `Holy_Market.json` · 💵 DefiLlama (6 س) · 🇺🇸 كوينبيس ÷ OKX × USDT (5 د + إغلاقات يومية) · 🌐 CoinGecko (15 د + لقطة يومية) |
-| 18904 · 18974 · 18998 | `_mkt_build` · `mkt_tick` · `_mkt_rel` | الصفوف + 🧭 الجو العام · ويّا حلقة المؤشرات · 🎯 صدق 💵/🇺🇸 على البيتكوين بعد 7 أيام (بـ`fc_fetch`) |
-| 19045 · 19106 | `_xc_ad` · `_xc_ad_at` · `_xc_rs_at` · `xc_coin` | 🧲 A/D + OBV مقابل السعر (20 يوم) · 💪 العملة ÷ BTC (7/30 + متوسط 20) · صدق 14 يوم — بـ`fc_coin` (`out["x"]`) |
-| 43356 · 43415 | `indMkt` · `indX` · `indXDet` | 🖥️ نافذة 📊: كتلة 🌐 تحت الخوف والطمع · شارات 🧲/💪 · «➕ مؤشرات إضافية» |
+| 18826 · 18841 · 18862 · 18898 | `MKT_FILE` · `_mkt_stable` · `_mkt_cb` · `_mkt_cg` | 🌐 `Holy_Market.json` · 💵 DefiLlama (6 س) · 🇺🇸 كوينبيس ÷ OKX × USDT (5 د + إغلاقات يومية) · 🌐 CoinGecko (15 د + لقطة يومية) |
+| 18929 · 18999 · 19023 | `_mkt_build` · `mkt_tick` · `_mkt_rel` | الصفوف + 🧭 الجو العام · ويّا حلقة المؤشرات · 🎯 صدق 💵/🇺🇸 على البيتكوين بعد 7 أيام (بـ`fc_fetch`) |
+| 19070 · 19131 | `_xc_ad` · `_xc_ad_at` · `_xc_rs_at` · `xc_coin` | 🧲 A/D + OBV مقابل السعر (20 يوم) · 💪 العملة ÷ BTC (7/30 + متوسط 20) · صدق 14 يوم — بـ`fc_coin` (`out["x"]`) |
+| 43388 · 43447 | `indMkt` · `indX` · `indXDet` | 🖥️ نافذة 📊: كتلة 🌐 تحت الخوف والطمع · شارات 🧲/💪 · «➕ مؤشرات إضافية» |
 
 ## 🔔💰 v3.31.1 — مركز الإشعارات الشراء/البيع بس · محفظتي بالموبايل مرتّبة
 
 | السطر | الاسم | الدور |
 |---|---|---|
 | 7232 · 7267 | `_FEED_SKIP` · `feed_all` | 🔔 أسطر سجل البوت اللي ما تطلع إشعار: عبور/حجز الإيقاف · **`[انتظار مؤقت]`** (تبقى بسجل البوت 📜) |
-| 47566 · 47571 · 47576 | `fxChip` · `fxRow` · `openWalletView` | 💰 صف العملة شبكة `.fxr` (الحاسوب سطر · الموبايل سطرين) · الصفر رمادي |
-| 39879 | CSS `.fxr` | الأعمدة: `i n q p c v` · ≤ 600px `"i n p v" "i q q c"` · `.nofx` (USDT) · ≤ 380px |
+| 47598 · 47603 · 47608 | `fxChip` · `fxRow` · `openWalletView` | 💰 صف العملة شبكة `.fxr` (الحاسوب سطر · الموبايل سطرين) · الصفر رمادي |
+| 39911 | CSS `.fxr` | الأعمدة: `i n q p c v` · ≤ 600px `"i n p v" "i q q c"` · `.nofx` (USDT) · ≤ 380px |
 
 ## 🔔📊 v3.31.0 — إشعارات الأسعار لحالها · تنبيهات المؤشرات لحالها (قبل الحركة) · التطبيق 1.8
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 26052 | `pxa_tick` | 🔔 حركة السعر بس (انشال منها «📊 صعود/نزول قوي») |
+| 26077 | `pxa_tick` | 🔔 حركة السعر بس (انشال منها «📊 صعود/نزول قوي») |
 | — | `INA_FILE` · `INA_SENS` · `ina_cfg` | 🗑️ أُزيلت v3.36.68 (🎯 الإشارات بدلها) · كانت: `Holy_IndAlerts.json` · الحساسيات (هادئة · متوسطة · حساسة) · وين توصل · الحد اليومي |
-| 26033 | `_ina_sq` | ⚡ الانضغاط على شموع الساعة (قراءة 📊) — `_ina_rel` و`_ina_levels` أُزيلتا v3.36.68 · ⚡ الانضغاط على شموع الساعة المسكّرة · 📏 الصدق مقابل الصدفة · 🧱 أقرب دعم/مقاومة |
+| 26058 | `_ina_sq` | ⚡ الانضغاط على شموع الساعة (قراءة 📊) — `_ina_rel` و`_ina_levels` أُزيلتا v3.36.68 · ⚡ الانضغاط على شموع الساعة المسكّرة · 📏 الصدق مقابل الصدفة · 🧱 أقرب دعم/مقاومة |
 | — | `ina_tick` · `_ina_send` | 🗑️ أُزيلت v3.36.68 (🎯 الإشارات بدلها) · كانت: 🔄 الانقلاب · ⚡ الانضغاط · 🧱 القرب ⇒ رسالة لحالها (نوع `ind` · `go=ind`) |
 | — | `ina_set` · `ina_test` · `ina_view` · `ina_set`/`ina_test` | 🗑️ أُزيلت v3.36.68 (🎯 الإشارات بدلها) · كانت: الإعدادات والتجربة واللوحة |
-| 18247 | `indic_loop` | يحدّث المؤشرات كل 5 دقائق بس إذا هي شغّالة (v3.36.68: بلا التنبيهات القديمة) |
+| 18272 | `indic_loop` | يحدّث المؤشرات كل 5 دقائق بس إذا هي شغّالة (v3.36.68: بلا التنبيهات القديمة) |
 | — | `inaPanel` | 🗑️ أُزيلت v3.36.68 (🎯 الإشارات بدلها) · كانت: القسم الثاني بـ⚙️ «📈 شريط الأسعار» |
-| 50608 | `APP_APK_CODE` · `APP_APK_NAME` | التطبيق 1.8 (code 9) |
-| 44899 | `pcKpi` | 📊 لوحة التقارير: `data-x` لخانة «🪙 تداول العملات الإجمالي» بالموبايل · الاسم المختصر ≥ 1280px (CSS `.pc-kpi.stats`) |
+| 50640 | `APP_APK_CODE` · `APP_APK_NAME` | التطبيق 1.8 (code 9) |
+| 44931 | `pcKpi` | 📊 لوحة التقارير: `data-x` لخانة «🪙 تداول العملات الإجمالي» بالموبايل · الاسم المختصر ≥ 1280px (CSS `.pc-kpi.stats`) |
 
 ## 🖨️ v3.30.0 — التقرير المصوّر من جديد · 🪙 ربح تداول العملات · 💵 المُراكِمات يوم بيوم · 📆 الشهري × أيام الشهر
 
@@ -1095,31 +1103,31 @@
 | 14879 · 14894 · 14929 | `_ct_events` · `_ct_backfill` · `coin_trade_tick` | كل دورة (المحرر + المعاد) بيومها · أول مرة الباقي من دفتر العملات · يشتغل ويّا `coin_ledger_tick` (نفس القفل) |
 | 15006 · 15051 | `coin_trade_period` · `coin_trade_all` | لكل عملة · لكل بوت · لكل يوم — للشريط واللوحة والتقرير و`/api/ctrade` |
 | 15056 · 15175 | `acc_pl_tick` · `acc_pl_period` | ربح بيع المُراكِمات بيومه (ويّا المنتهي) — يشتغل بحلقة الدفاتر وقبل «إنهاء» المُراكِم |
-| 17330 · 17412 | `trade_book` · `trade_stats` | 📆 الشهري × أيام الشهر · `mtd` هذا الشهر · `months` كل شهر |
+| 17355 · 17437 | `trade_book` · `trade_stats` | 📆 الشهري × أيام الشهر · `mtd` هذا الشهر · `months` كل شهر |
 | 13460 | `profit_view(…, start_hint)` | التقرير يبدي من أول يوم بيه أي ربح · `tot.ctrade` للوحة 📊 |
 | 13883 · 13905 · 14042 | `_rep_src_donut` · `_rep_map_svg` · `report_html` | 🍩 المصادر · 🗺️ لقطة الخريطة · التقرير كله |
-| 37181 · 40043 · 41410 · 44899 | `/api/ctrade` · `#stCtD`/`#stCtA` · `ctModal` · `pcKpi` | الخانتين (12 خانة · 6 بالصف) · نافذة كل بوت · لوحة 📊 |
+| 37211 · 40075 · 41442 · 44931 | `/api/ctrade` · `#stCtD`/`#stCtA` · `ctModal` · `pcKpi` | الخانتين (12 خانة · 6 بالصف) · نافذة كل بوت · لوحة 📊 |
 
 ## 🔮 v3.29.0 — التوقعات من الصفر: نفس مؤشرات 📊 على شموع أطول + شارة صدقها · 🔮 بالشريط الأول فوق 📊
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 21027 | `FC` · `FC_H` · `FC_TFS` · `FC_TRD` · `FC_BT` · `FC_WARM` · `FC_VER` · `_FC_X` | المدايات (يوم ← 4H · أسبوع ← 1D · شهر ← 3D · 3 أشهر ← 1W) · شموع الاتجاه · حدود فحص الماضي · نسخة الحساب · الإضافات |
-| 21235 · 21292 | `_fc_cache` · `fc_candles` · `fc_candles4` · `_fc_group` | شموع اليوم (5.5 سنين) و4 ساعات (250 يوم) — التاريخ مرة وبعدها الجديد · 3 أيام وأسبوع (الاثنين) من اليومي |
-| 21323 · 21352 · 21377 · 21386 | `_fc_lcf` · `_fc_lc` · `_fc_nw` · `_fc_sq` | 🧠 Lorentzian · 〰️ Nadaraya-Watson (ما يعيد الرسم) · ⚡ الانضغاط |
-| 21398 · 21420 | `_fc_pack` · `_fc_read` | حزمة سلاسل لمدى واحد (📊 `_i2_series` + الاتجاه + الإضافات) · القراءة عند شمعة = 📊 `_i2_signals` + الإضافات (نفسها للحاضر والماضي) |
-| 21461 · 21472 · 21490 | `_fc_vote` · `_fc_grade` · `_fc_bt` | 🗳️ «X من N» · 🎯 الشارة مقابل الصدفة (فترات مستقلة) · فحص الماضي المحفوظ (يكمّل من آخر شمعة) |
-| 21544 · 21562 · 21589 | `_fc_rq` · `_fc_rcal` · `_fc_levels` | 📏 النطاق (تعيير نص · فحص نص) · 🧱 الدعم والمقاومة |
-| 21603 · 21623 · 21654 | `_fc_fng` · `_fc_fund` · `_fc_track` | 😨 الخوف والطمع (12 ساعة) · 💸 التمويل (8 ساعات · 3 أشهر) · 📒 السجل الحي |
-| 21686 · 21757 · 21810 · 21834 · 37069 | `fc_coin` · `fc_fetch` · `fc_api` · `fc_loop` · `/api/forecast` | عملة وحدة (4 مدايات) · كل العملات (النافذة تتعبّى وحدة وحدة) · كل نص ساعة (يبدي بعد 90 ث) |
-| 40089 · 43583 · 43588 · 43621 | `#fcBtn` بالشريط الأول · `fcAlign` · `openFc` · `fcRender` | الزر فوق 📊 بنفس العرض · النافذة المختصرة (4 سطور) · التفاصيل مدى مدى |
+| 21052 | `FC` · `FC_H` · `FC_TFS` · `FC_TRD` · `FC_BT` · `FC_WARM` · `FC_VER` · `_FC_X` | المدايات (يوم ← 4H · أسبوع ← 1D · شهر ← 3D · 3 أشهر ← 1W) · شموع الاتجاه · حدود فحص الماضي · نسخة الحساب · الإضافات |
+| 21260 · 21317 | `_fc_cache` · `fc_candles` · `fc_candles4` · `_fc_group` | شموع اليوم (5.5 سنين) و4 ساعات (250 يوم) — التاريخ مرة وبعدها الجديد · 3 أيام وأسبوع (الاثنين) من اليومي |
+| 21348 · 21377 · 21402 · 21411 | `_fc_lcf` · `_fc_lc` · `_fc_nw` · `_fc_sq` | 🧠 Lorentzian · 〰️ Nadaraya-Watson (ما يعيد الرسم) · ⚡ الانضغاط |
+| 21423 · 21445 | `_fc_pack` · `_fc_read` | حزمة سلاسل لمدى واحد (📊 `_i2_series` + الاتجاه + الإضافات) · القراءة عند شمعة = 📊 `_i2_signals` + الإضافات (نفسها للحاضر والماضي) |
+| 21486 · 21497 · 21515 | `_fc_vote` · `_fc_grade` · `_fc_bt` | 🗳️ «X من N» · 🎯 الشارة مقابل الصدفة (فترات مستقلة) · فحص الماضي المحفوظ (يكمّل من آخر شمعة) |
+| 21569 · 21587 · 21614 | `_fc_rq` · `_fc_rcal` · `_fc_levels` | 📏 النطاق (تعيير نص · فحص نص) · 🧱 الدعم والمقاومة |
+| 21628 · 21648 · 21679 | `_fc_fng` · `_fc_fund` · `_fc_track` | 😨 الخوف والطمع (12 ساعة) · 💸 التمويل (8 ساعات · 3 أشهر) · 📒 السجل الحي |
+| 21711 · 21782 · 21835 · 21859 · 37099 | `fc_coin` · `fc_fetch` · `fc_api` · `fc_loop` · `/api/forecast` | عملة وحدة (4 مدايات) · كل العملات (النافذة تتعبّى وحدة وحدة) · كل نص ساعة (يبدي بعد 90 ث) |
+| 40121 · 43615 · 43620 · 43653 | `#fcBtn` بالشريط الأول · `fcAlign` · `openFc` · `fcRender` | الزر فوق 📊 بنفس العرض · النافذة المختصرة (4 سطور) · التفاصيل مدى مدى |
 
 ## 🧮 v3.28.1 — خطأ الرقابة «💰 دفتر الربح» (تقريب نصيب المُراكِمات)
 
 | السطر | الاسم | الدور |
 |---|---|---|
 | 2824 · 2871 | `accum_tick` | نصيب كل مُراكِم من ربح محفظته = `round(ربح × % ÷ 100, 6)` — كل واحد لحاله (ما تغيّر) |
-| 16271 · 16316 | `profit_audit` · `_rt` | 🧮 «بوتات = صناديق» لكل محفظة ويوم: سماحية 1e-6 + نص مليون لكل نصيب مُراكِم · سطر التفصيل يبيّن الفرق |
+| 16296 · 16341 | `profit_audit` · `_rt` | 🧮 «بوتات = صناديق» لكل محفظة ويوم: سماحية 1e-6 + نص مليون لكل نصيب مُراكِم · سطر التفصيل يبيّن الفرق |
 
 ## 🔮 v3.28.0 — التوقعات: يوم · أسبوع · شهر · 3 أشهر (TradingView · أحداث سابقة · الصدق · بلا إشعارات)
 
@@ -1129,90 +1137,90 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 45864 · 45635 | `openFlow` · `flHL` | الخريطة تنفتح من جديد والماوس على مربع قبل البيانات ⇒ بلا «reading 'lines'» |
-| 40035 · 43899 · 43902 | زر `#bFs` · `fsOk` · `fsSync` · `fsToggle` | ⛶ شاشة كاملة بالحاسوب بس · 🗗/Esc يرجّع |
-| 29329 · 29332 · 29356 · 29370 | `_BIO_TRY` · `app_bio_set` · `app_bio_reset_all` · `app_bio_check` | مفتاح البصمة لكل موبايل (sha256 بس) · يتمسح مع تغيير كلمة السر · الفحص |
-| 37277 · 37829 | `/api/app/bio_unlock` (قبل كلمة السر · 6/10 دقائق) · `/api/app/bio` (enroll/off · بجلسة) | البصمة ⇒ نفس جلسة كلمة السر |
-| 36609 · 43895 | صفحة كلمة السر `bio()` · `appBioSync` | التطبيق: زر البصمة يطلب وحده · الربط/الفك وحده حسب القفل |
-| 45780 · 50605 · 50608 | `openWinPanel` · `WIN_EXE_*` · `APP_APK_*` | ويندوز 1.2 (code 3 · نافذة عادية) · التطبيق 1.7 (code 8) |
+| 45896 · 45667 | `openFlow` · `flHL` | الخريطة تنفتح من جديد والماوس على مربع قبل البيانات ⇒ بلا «reading 'lines'» |
+| 40067 · 43931 · 43934 | زر `#bFs` · `fsOk` · `fsSync` · `fsToggle` | ⛶ شاشة كاملة بالحاسوب بس · 🗗/Esc يرجّع |
+| 29354 · 29357 · 29381 · 29395 | `_BIO_TRY` · `app_bio_set` · `app_bio_reset_all` · `app_bio_check` | مفتاح البصمة لكل موبايل (sha256 بس) · يتمسح مع تغيير كلمة السر · الفحص |
+| 37307 · 37859 | `/api/app/bio_unlock` (قبل كلمة السر · 6/10 دقائق) · `/api/app/bio` (enroll/off · بجلسة) | البصمة ⇒ نفس جلسة كلمة السر |
+| 36639 · 43927 | صفحة كلمة السر `bio()` · `appBioSync` | التطبيق: زر البصمة يطلب وحده · الربط/الفك وحده حسب القفل |
+| 45812 · 50637 · 50640 | `openWinPanel` · `WIN_EXE_*` · `APP_APK_*` | ويندوز 1.2 (code 3 · نافذة عادية) · التطبيق 1.7 (code 8) |
 
 ## 🔔 v3.26.9 — النزول البطيء · بعد إعادة التشغيل · رسم أخف · 🎮 · الكروت «C» · التطبيق 1.6
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 25992 · 25999 · 26052 | `PXA_SENS` (h4/k4) · `PXA_COOL4` · `pxa_tick` | نافذة «خلال 4 ساعات» + تبريدها · أي إشعار بالاتجاه يسكّتها 4 ساعات |
-| 26025 · 26846 | `pxa_seed` · `ticker_loop` | بعد إعادة التشغيل: سجل الدقائق من شموع OKX العامة (مرة لكل عملة) |
-| 43845 · 43879 | `Tape` · `glide`/`halt`/`cover` | الحركة الثابتة على كرت الشاشة (Web Animations) · جافاسكربت بس للسحب/التوقف/60·30 |
-| 43905 · 43910 · 43908 · 43911 | `coverSync` · `coverWatch` · `scrollWatch` · `pulseBeat` | نافذة/صفحة فوق اللوحة ⇒ الحركة توقف · التمرير يوقف الكرات · نقطة «مباشر» مع كل تحديث |
-| 47485 · 47492 · 47494 | `gpuInfo` · `hzProbe` · `gpuFill` | ⚙️ «الفريمات»: 🎮 كرت الشاشة أو المعالج + سرعة الشاشة (ويندوز: وين ترفعها) |
-| 38361 · 41320 · 41329 | CSS «C» · `rowsFit` · `icFor` | الأيقونة بدائرة · الأرقام 14px · 2 بالصف · المربع الوحيد ياخذ السطر |
-| 50608 | `APP_APK_*` | التطبيق 1.6 (code 7 · نغمة «قطرة») |
+| 26017 · 26024 · 26077 | `PXA_SENS` (h4/k4) · `PXA_COOL4` · `pxa_tick` | نافذة «خلال 4 ساعات» + تبريدها · أي إشعار بالاتجاه يسكّتها 4 ساعات |
+| 26050 · 26871 | `pxa_seed` · `ticker_loop` | بعد إعادة التشغيل: سجل الدقائق من شموع OKX العامة (مرة لكل عملة) |
+| 43877 · 43911 | `Tape` · `glide`/`halt`/`cover` | الحركة الثابتة على كرت الشاشة (Web Animations) · جافاسكربت بس للسحب/التوقف/60·30 |
+| 43937 · 43942 · 43940 · 43943 | `coverSync` · `coverWatch` · `scrollWatch` · `pulseBeat` | نافذة/صفحة فوق اللوحة ⇒ الحركة توقف · التمرير يوقف الكرات · نقطة «مباشر» مع كل تحديث |
+| 47517 · 47524 · 47526 | `gpuInfo` · `hzProbe` · `gpuFill` | ⚙️ «الفريمات»: 🎮 كرت الشاشة أو المعالج + سرعة الشاشة (ويندوز: وين ترفعها) |
+| 38391 · 41352 · 41361 | CSS «C» · `rowsFit` · `icFor` | الأيقونة بدائرة · الأرقام 14px · 2 بالصف · المربع الوحيد ياخذ السطر |
+| 50640 | `APP_APK_*` | التطبيق 1.6 (code 7 · نغمة «قطرة») |
 
 ## 📈 v3.26.8 — الأسعار بلا وميض · الكروت بنمط واحد · الفريمات · التطبيق 1.5
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 40753 · 40777 | `updCard` · سعر الكرت | لون بس لما يتغيّر الاتجاه · السعر ينكتب مرة لكل تغيّر (بلا `priceFlash` ولا `offsetWidth` ولا `spring`) |
-| 43915 · 43935 · 43940 · 43944 | `LIVE` · `livePx` · `liveFlush` · `tkWrite` | السعر اللحظي ينحفظ ⇒ دفعة ≤4/ث على إطار ⇒ كاتب واحد يغيّر بس اللي تغيّر · لمحة لون ≤ مرة/1.5 ث · عرض ثابت |
-| 43845 · 43873 · 39309 | `Tape` · `measure` · CSS | العرض ينقاس بـ`ResizeObserver` (مو كل إطار) · `fpsSkip` · `contain` على الشريط · لمحة اللون بانتقال |
-| 38348 · 41320 | CSS الكروت · `rowsFit` | نفس الخلفية/الحافة/الشارة (`.ctag`)/المربّعات/الحشوة لكل الأنواع · القيمة الطويلة تاخذ السطر |
-| 45268 · 47470 · 47483 · 47503 | `appStat` · `uiFps` · `setFps` · `fpsSkip` | ⚙️ «الفريمات» 240/120/60/30 (افتراضي 120) · بالتطبيق `HolyApp.setFps` · 60/30 تخفف حركات اللوحة |
-| 45694 · 50608 | سطر 🔐 بـ📱 · `APP_APK_*` | `HolyApp.setLock` · التطبيق 1.5 (code 6) |
+| 40785 · 40809 | `updCard` · سعر الكرت | لون بس لما يتغيّر الاتجاه · السعر ينكتب مرة لكل تغيّر (بلا `priceFlash` ولا `offsetWidth` ولا `spring`) |
+| 43947 · 43967 · 43972 · 43976 | `LIVE` · `livePx` · `liveFlush` · `tkWrite` | السعر اللحظي ينحفظ ⇒ دفعة ≤4/ث على إطار ⇒ كاتب واحد يغيّر بس اللي تغيّر · لمحة لون ≤ مرة/1.5 ث · عرض ثابت |
+| 43877 · 43905 · 39341 | `Tape` · `measure` · CSS | العرض ينقاس بـ`ResizeObserver` (مو كل إطار) · `fpsSkip` · `contain` على الشريط · لمحة اللون بانتقال |
+| 38378 · 41352 | CSS الكروت · `rowsFit` | نفس الخلفية/الحافة/الشارة (`.ctag`)/المربّعات/الحشوة لكل الأنواع · القيمة الطويلة تاخذ السطر |
+| 45300 · 47502 · 47515 · 47535 | `appStat` · `uiFps` · `setFps` · `fpsSkip` | ⚙️ «الفريمات» 240/120/60/30 (افتراضي 120) · بالتطبيق `HolyApp.setFps` · 60/30 تخفف حركات اللوحة |
+| 45726 · 50640 | سطر 🔐 بـ📱 · `APP_APK_*` | `HolyApp.setLock` · التطبيق 1.5 (code 6) |
 
 ## ✨ v3.26.7 — 🔔 الإشعارات بـ⚙️ · الضغط يفتح التطبيق · فحص تيليغرام انشال · لمعة الشعار · التطبيق 1.4
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 50486 | `books_audit` | انشال منه «تقرير تيليغرام = لوحة التقارير» (إنذار كاذب: يوم مقابل أسبوع بعد 62 يوم) |
-| 34591 · 26003 · 37447 | `app_feed_push(text, go, kind)` · `_pxa_send` · `pxa_get` | إشعار السعر للتطبيق `k=price` بلا `go` (الضغط يفتح التطبيق) · قراءة اللوحة |
-| 43423 · 43428 · 43429 · 43747 | `pxaPanel` · `pxaRender` · `pxaLoad` · `openTicker` | لوحة 🔔 بـ⚙️ «📈 شريط الأسعار» (`#tk_pxa`) |
-| 36362 · 36454 · 38049 | `brand_word_svg(glint)` · `brand_fill` · CSS | الكتابة + نسخة متوهّجة بقناع متحرك (`…Lg/Lm/Lf` · `data-glint`) · `--glint` حسب `html[data-mood]` |
-| 43343 · 43340 · 43329 | `glintInit` · `glintRun` · `indBtnSync` | يسلّح الحركة ويشغلها كل 7 ث (توقف: مخفي/خفيف/تقليل الحركة) · مزاج السوق من ملخص المؤشرات |
-| 50608 | `APP_APK_CODE/NAME/B64` | التطبيق 1.4 (code 5) |
+| 50518 | `books_audit` | انشال منه «تقرير تيليغرام = لوحة التقارير» (إنذار كاذب: يوم مقابل أسبوع بعد 62 يوم) |
+| 34616 · 26028 · 37477 | `app_feed_push(text, go, kind)` · `_pxa_send` · `pxa_get` | إشعار السعر للتطبيق `k=price` بلا `go` (الضغط يفتح التطبيق) · قراءة اللوحة |
+| 43455 · 43460 · 43461 · 43779 | `pxaPanel` · `pxaRender` · `pxaLoad` · `openTicker` | لوحة 🔔 بـ⚙️ «📈 شريط الأسعار» (`#tk_pxa`) |
+| 36392 · 36484 · 38079 | `brand_word_svg(glint)` · `brand_fill` · CSS | الكتابة + نسخة متوهّجة بقناع متحرك (`…Lg/Lm/Lf` · `data-glint`) · `--glint` حسب `html[data-mood]` |
+| 43375 · 43372 · 43361 | `glintInit` · `glintRun` · `indBtnSync` | يسلّح الحركة ويشغلها كل 7 ث (توقف: مخفي/خفيف/تقليل الحركة) · مزاج السوق من ملخص المؤشرات |
+| 50640 | `APP_APK_CODE/NAME/B64` | التطبيق 1.4 (code 5) |
 
 ## 🔔 v3.26.6 — «📊 المؤشرات» بالشريط الثاني · «الخوف والطمع» جوّا النافذة · إشعارات الأسعار
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 25992 · 26002 | `PXA_SENS` · `pxa_cfg` | الحساسيات الثلاث (15 د · ساعة · × ATR · درجة 24 ساعة) · الإعداد من app_cfg (`pxa_on` · `pxa_sens` · `pxa_ch` · `pxa_ind` · `pxa_cap`) |
-| 26014 · 26052 | `_pxa_ago` · `pxa_tick` | السعر قبل N ثانية من عيّنات الدقيقة · الجولة: ساعة/ربع (تبريد 90 د · الضعف 1.8×) · درجات 24 ساعة · المؤشرات (6 س) · الحد اليومي · السجل |
-| 26003 | `_pxa_send` | رسالة وحدة للجولة ⇒ تيليغرام (plain) · التطبيق (`go=ind`) · 🔔 المركز · يحترم الكتم |
-| 25996 · 26011 · 26012 | `pxa_set` · `pxa_test` · `pxa_view` | أفعال `/api/control` (تشغيل/إطفاء · الحساسية · القناة · المؤشرات) · 🧪 التجربة · العرض للنافذة |
-| 26846 · 34591 · 18220 · 18761 | `ticker_loop` · `app_feed_push` · `indic_view` · `ind2_view` | الحلقة تشتغل لو الشريط أو الإشعارات شغّالة · `go` للتطبيق · `sum` للزر · `pxa` بالنافذة |
-| 40090 · 43329 · 43348 · 43423 · 43428 · 43429 · 45293 | الزر · `indBtnSync` · `indFng` · `indAl` · `pxaSet` · `pxaTest` · `holyGoNow` | الزر أول عنصر بالشريط الثاني (⬆️/⬇️) · بطاقة «الخوف والطمع» فوق · لوحة 🔔 · ضغطة إشعار الموبايل ⇒ 📊 |
+| 26017 · 26027 | `PXA_SENS` · `pxa_cfg` | الحساسيات الثلاث (15 د · ساعة · × ATR · درجة 24 ساعة) · الإعداد من app_cfg (`pxa_on` · `pxa_sens` · `pxa_ch` · `pxa_ind` · `pxa_cap`) |
+| 26039 · 26077 | `_pxa_ago` · `pxa_tick` | السعر قبل N ثانية من عيّنات الدقيقة · الجولة: ساعة/ربع (تبريد 90 د · الضعف 1.8×) · درجات 24 ساعة · المؤشرات (6 س) · الحد اليومي · السجل |
+| 26028 | `_pxa_send` | رسالة وحدة للجولة ⇒ تيليغرام (plain) · التطبيق (`go=ind`) · 🔔 المركز · يحترم الكتم |
+| 26021 · 26036 · 26037 | `pxa_set` · `pxa_test` · `pxa_view` | أفعال `/api/control` (تشغيل/إطفاء · الحساسية · القناة · المؤشرات) · 🧪 التجربة · العرض للنافذة |
+| 26871 · 34616 · 18245 · 18786 | `ticker_loop` · `app_feed_push` · `indic_view` · `ind2_view` | الحلقة تشتغل لو الشريط أو الإشعارات شغّالة · `go` للتطبيق · `sum` للزر · `pxa` بالنافذة |
+| 40122 · 43361 · 43380 · 43455 · 43460 · 43461 · 45325 | الزر · `indBtnSync` · `indFng` · `indAl` · `pxaSet` · `pxaTest` · `holyGoNow` | الزر أول عنصر بالشريط الثاني (⬆️/⬇️) · بطاقة «الخوف والطمع» فوق · لوحة 🔔 · ضغطة إشعار الموبايل ⇒ 📊 |
 
 ## 📊 v3.26.5 — «المؤشرات» (زر فوق «الخوف والطمع» · 10 مؤشرات · الدقة المقاسة)
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 18270 | `_IND2_K` | العشرة: المفتاح · الاسم · الأيقونة · الوزن الأساسي · شنو يفحص بسطر |
-| 18323 · 18374 · 18403 · 18417 | `_i2_series` · `_i2_vp` · `_i2_avwap` · `_i2_pivots` | السلاسل (ATR · RSI · MACD · ADX ±DI · Supertrend · CMF) · Volume Profile · Anchored VWAP · قمم/قيعان |
-| 18428 · 18555 · 18567 | `_i2_signals` · `_i2_verdict` · `_i2_backtest` | إشارة كل مؤشر (−1..+1 + سطر) — نفس الدالة للحاضر والماضي · الحكم · دقّة كل مؤشر والأوزان (أول 60%) ودقّة المعدل (آخر 40%) |
-| 18610 · 18623 · 18637 | `_i2_candles` · `_i2_taker` · `_i2_book` | OKX العام: شموع · حجم الشراء/البيع · دفتر الأوامر ±1% |
-| 18651 · 18700 · 18740 · 18247 | `ind2_coin` · `_i2_track` · `ind2_fetch` · `indic_loop` | عملة وحدة · الدقّة الحيّة (`Holy_Indic.json`) · كل عملات الشريط · بالحلقة كل 5 دقائق |
-| 18761 · 18783 · 37073 | `ind2_view` · `ind2_api` · `/api/indicators` | العرض (لو ما انحسب ⇒ يبدي بالخلفية) |
-| 40089 · 43329 · 43432 · 43439 | الزر · `indBtnSync` · `openInd` · `indRender` | الزر فوق «الخوف والطمع» (عرضه = عرضه) · النافذة · البطاقات والتفاصيل والدعم/المقاومة |
+| 18295 | `_IND2_K` | العشرة: المفتاح · الاسم · الأيقونة · الوزن الأساسي · شنو يفحص بسطر |
+| 18348 · 18399 · 18428 · 18442 | `_i2_series` · `_i2_vp` · `_i2_avwap` · `_i2_pivots` | السلاسل (ATR · RSI · MACD · ADX ±DI · Supertrend · CMF) · Volume Profile · Anchored VWAP · قمم/قيعان |
+| 18453 · 18580 · 18592 | `_i2_signals` · `_i2_verdict` · `_i2_backtest` | إشارة كل مؤشر (−1..+1 + سطر) — نفس الدالة للحاضر والماضي · الحكم · دقّة كل مؤشر والأوزان (أول 60%) ودقّة المعدل (آخر 40%) |
+| 18635 · 18648 · 18662 | `_i2_candles` · `_i2_taker` · `_i2_book` | OKX العام: شموع · حجم الشراء/البيع · دفتر الأوامر ±1% |
+| 18676 · 18725 · 18765 · 18272 | `ind2_coin` · `_i2_track` · `ind2_fetch` · `indic_loop` | عملة وحدة · الدقّة الحيّة (`Holy_Indic.json`) · كل عملات الشريط · بالحلقة كل 5 دقائق |
+| 18786 · 18808 · 37103 | `ind2_view` · `ind2_api` · `/api/indicators` | العرض (لو ما انحسب ⇒ يبدي بالخلفية) |
+| 40121 · 43361 · 43464 · 43471 | الزر · `indBtnSync` · `openInd` · `indRender` | الزر فوق «الخوف والطمع» (عرضه = عرضه) · النافذة · البطاقات والتفاصيل والدعم/المقاومة |
 
 ## 🔗 v3.26.4 — كل الأنواع بـ«سجل أرباح اليوم» · 🔗 الترابط بالرقابة · قاعدة الترابط
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 17685 · 17686 | `_BOT_KINDS` · `_key_type` | سجل الأنواع السبعة (اسم · أيقونة · دولار/عملة · مصدر الصفقات · وحدة العدّ) — **نوع جديد ينضاف هنا (قاعدة الترابط)** · نوع بوت من مفتاح الدفتر (حي/محذوف) |
-| 17703 | `bot_day_events` | كل صفقة لبوت بيوم من نفس مصدر رقمه (الجرد: 🔴 × المعامل · 💠 · ⚡ — DCA والدوري: `cycles_log`) |
-| 17799 · 17870 · 26879 | `trade_log` · `released_log` · `_today_parts` | السطور لكل الأنواع · `bots` (رقم كل بوت وسطوره · `gone` · `orphan` · `diff`) · `coin_bots`/`coin_rows` · المحرر: نوع كل سطر · المتوقّع للمُراكِم اللي يبدي بيوم جاي 0 · `day_full` من محرّك 🔄 |
-| 12591 · 12822 · 12840 · 12524 · 37075 · 50491 | `link_audit` · `_gd_link_scan` · `link_now` | الأقسام السبعة (الأنواع · سجل اليوم · التداول · المحرر · الدفتر ⇄ البوتات · العملات · الدفاتر) · بجولة `guard_scan` · ❌ ⇒ `_gd_event(kind="link")` وينحلّ لحاله · `/api/link_audit` · `LINK_AUDIT.md` بالتقرير التشخيصي |
-| 43689 · 43691 · 43703 | `dlFlt` · `dlRows` · `dlRender` | نافذة «🧾 سجل أرباح اليوم» — قوائم `.dl-*` (عمودين ≥700px) · فلتر لكل بوت · سطر «✅ مجموع صفقات كل بوت = رقمه» |
-| 44164 · 44096 | قسم 🔗 بنافذة الرقابة · `linkNow` | «🔗 الترابط والحسابات» (`details.lk-sec` لكل قسم · الغلط مفتوح) · زر «🔄 افحص الترابط هسه» |
+| 17710 · 17711 | `_BOT_KINDS` · `_key_type` | سجل الأنواع السبعة (اسم · أيقونة · دولار/عملة · مصدر الصفقات · وحدة العدّ) — **نوع جديد ينضاف هنا (قاعدة الترابط)** · نوع بوت من مفتاح الدفتر (حي/محذوف) |
+| 17728 | `bot_day_events` | كل صفقة لبوت بيوم من نفس مصدر رقمه (الجرد: 🔴 × المعامل · 💠 · ⚡ — DCA والدوري: `cycles_log`) |
+| 17824 · 17895 · 26904 | `trade_log` · `released_log` · `_today_parts` | السطور لكل الأنواع · `bots` (رقم كل بوت وسطوره · `gone` · `orphan` · `diff`) · `coin_bots`/`coin_rows` · المحرر: نوع كل سطر · المتوقّع للمُراكِم اللي يبدي بيوم جاي 0 · `day_full` من محرّك 🔄 |
+| 12591 · 12822 · 12840 · 12524 · 37105 · 50523 | `link_audit` · `_gd_link_scan` · `link_now` | الأقسام السبعة (الأنواع · سجل اليوم · التداول · المحرر · الدفتر ⇄ البوتات · العملات · الدفاتر) · بجولة `guard_scan` · ❌ ⇒ `_gd_event(kind="link")` وينحلّ لحاله · `/api/link_audit` · `LINK_AUDIT.md` بالتقرير التشخيصي |
+| 43721 · 43723 · 43735 | `dlFlt` · `dlRows` · `dlRender` | نافذة «🧾 سجل أرباح اليوم» — قوائم `.dl-*` (عمودين ≥700px) · فلتر لكل بوت · سطر «✅ مجموع صفقات كل بوت = رقمه» |
+| 44196 · 44128 | قسم 🔗 بنافذة الرقابة · `linkNow` | «🔗 الترابط والحسابات» (`details.lk-sec` لكل قسم · الغلط مفتوح) · زر «🔄 افحص الترابط هسه» |
 
 ## 🗺️ v3.26.3 — «📥 الربح المحرر» = «محرر اليوم» · 💵 المبالغ جنب النسب · 📜 «السجل» بكل الكروت
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 15982 · 16046 · 16126 · 16160 | `flow_view` | `ltd` = سطور الدفتر لليوم لكل محفظة · `wday = day_profit_w(...)` · `rel` = `today` · `wait` (من الدفتر) · `src` (منين إجا · 🗑️ `gone`) · `split[].usd` · `rest_usd` · بالرجوع: `today_all` · `today_untag` |
-| 6933 · 37166 | `acc_log` · `/api/acc_log` | سجل المُراكِم (قراءة بس): `days`/`dpct` · `buys` (+`hid`) · `sells` · `moves` · `wlog` · `cout` · تنبيهات `journal_query(bot=…, lv="warn")` |
-| 45915 · 45927 · 45694 | `flRel` · `flRender` · `flInfo` | 💵 `.fl-am` جنب كل نسبة · «🗑️ منه … من بوت انحذف اليوم» · الشريط من `today_all` · النافذة: «📋 منين إجا» + «📊 التوزيع» بعمود المبلغ |
-| 41818 · 42725 · 46115 | `recHist` ⇒ `botHist` · `accLog` | نافذة السجل لكل الأنواع (`BT_LBL`) · نافذة سجل المُراكِم (لون لكل نوع) |
-| 40734 · 42878 | الأزرار | الشبكة `.cbtns2` (`hist` · `.ri` ⇒ 3+3) · DCA `.dcaopts.x3` (`dhist`) · المُراكِم `alog` |
+| 16007 · 16071 · 16151 · 16185 | `flow_view` | `ltd` = سطور الدفتر لليوم لكل محفظة · `wday = day_profit_w(...)` · `rel` = `today` · `wait` (من الدفتر) · `src` (منين إجا · 🗑️ `gone`) · `split[].usd` · `rest_usd` · بالرجوع: `today_all` · `today_untag` |
+| 6933 · 37196 | `acc_log` · `/api/acc_log` | سجل المُراكِم (قراءة بس): `days`/`dpct` · `buys` (+`hid`) · `sells` · `moves` · `wlog` · `cout` · تنبيهات `journal_query(bot=…, lv="warn")` |
+| 45947 · 45959 · 45726 | `flRel` · `flRender` · `flInfo` | 💵 `.fl-am` جنب كل نسبة · «🗑️ منه … من بوت انحذف اليوم» · الشريط من `today_all` · النافذة: «📋 منين إجا» + «📊 التوزيع» بعمود المبلغ |
+| 41850 · 42757 · 46147 | `recHist` ⇒ `botHist` · `accLog` | نافذة السجل لكل الأنواع (`BT_LBL`) · نافذة سجل المُراكِم (لون لكل نوع) |
+| 40766 · 42910 | الأزرار | الشبكة `.cbtns2` (`hist` · `.ri` ⇒ 3+3) · DCA `.dcaopts.x3` (`dhist`) · المُراكِم `alog` |
 
 ## 🔢 v3.26.2 — أرقام الأوامر مثل ما تقراها OKX (الدوري · DCA · المُراكِم) · كسر خروج الدوري
 
@@ -1220,7 +1228,7 @@
 |---|---|---|
 | 2482 · 2491 | `_acc_fmt_qty` (+ هامش ضجيج) · `_okx_num` | كمية المُراكِم على خطوة العملة ⇒ نص خانات عادية (مو «3e-05») |
 | 2555 · 2662 | `acc_sell_now` · `acc_buy_now` | `sz` = `_okx_num(…)` |
-| 49400 · 48469 · 48660 | `_REC_B64` · `_DCA_B64` · `_DCAB_B64` | المحركات المدمجة الجديدة — مصادرها بالـDevKit: `recur/recur.py` · `p3262/patch_engines.py` |
+| 49432 · 48501 · 48692 | `_REC_B64` · `_DCA_B64` · `_DCAB_B64` | المحركات المدمجة الجديدة — مصادرها بالـDevKit: `recur/recur.py` · `p3262/patch_engines.py` |
 
 **بالمحركات (أسطر ملفاتها):** `recur.py` — `_num` 215 · `_spec_retry` 235 · `_place` 337 (الرفض نفسه مرة كل 10 دقائق) · `close_step` 798 (`hold` دقيقة · `_close_dust` · رفض الكمية بعد بيع جزء ⇒ يكمل) · `_SIZE_REJ`/`DUST_USD` 889 · `_close_dust` 893 — `dca.py` · `dca_buy.py` — `_num` 216 · `_spec_retry` 236 (بأول حلقة `run_cycle`) · كل `place_order` بـ`_num`.
 
@@ -1228,40 +1236,40 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 36505 · 36521 | `win_exe_for(url, tok)` · `win_pair(ip)` | الفتحة `عنوان \0 مفتاح \0` · كل تنزيل = حاسوب مربوط (`app_pair` · `win-…` · المهملة: 7 أيام · آخر 2) |
-| 36954 | `/app/holy.exe` | جلسة ⇒ `win_pair` · البرنامج بمفتاحه ⇒ نفس المفتاح · السجل «🔔 انربط» (بلا المفتاح) |
-| 35295 | `app_pair` · `app_dev_watch` | «💻 حاسوب انربط» · حاسوب ساكت ⇒ سطر هادئ |
-| 41330 · 40885 · 40881 | `syncCards` (العدّاد «N بوت · M مُراكِم») · `applyFilter` (يحفظ) · استرجاع `dash_sort`/`dash_q` | 💾 الترتيب بالجهاز · البحث بالجلسة |
-| 46122 | `renderAccum` · `ACC_N` | بلا الملاحظة السمائية · البحث/الترتيب على بطاقات المُراكِم (ورا البوتات) |
-| 45660 | `appRender` (🙈 `HolyApp.watchSettings` · `watchHidden`) | نافذة أندرويد — الحواسيب تبين بقائمة الأجهزة بلا تحذير «ساكت» |
-| 45780 · 45808 | `openWinPanel` · `winUnpair` · `IN_WIN` (`?go=`) | نافذة ويندوز: الحواسيب المربوطة · فصل · 🧪 |
-| 45282 | `holyGoNow` (`app` · `win`) | روابط مباشرة لنافذتي التطبيقات |
-| 50605 | `WIN_EXE_CODE` 2 · `WIN_EXE_NAME` 1.1 · `WIN_EXE_B64` · `APP_APK_*` (4 · 1.3) · `BRAND_ICO_B64` (كلاسيكي) | المدمج — المصادر بالـDevKit: `win/` · `android/` · `brand/` |
+| 36535 · 36551 | `win_exe_for(url, tok)` · `win_pair(ip)` | الفتحة `عنوان \0 مفتاح \0` · كل تنزيل = حاسوب مربوط (`app_pair` · `win-…` · المهملة: 7 أيام · آخر 2) |
+| 36984 | `/app/holy.exe` | جلسة ⇒ `win_pair` · البرنامج بمفتاحه ⇒ نفس المفتاح · السجل «🔔 انربط» (بلا المفتاح) |
+| 35324 | `app_pair` · `app_dev_watch` | «💻 حاسوب انربط» · حاسوب ساكت ⇒ سطر هادئ |
+| 41362 · 40917 · 40913 | `syncCards` (العدّاد «N بوت · M مُراكِم») · `applyFilter` (يحفظ) · استرجاع `dash_sort`/`dash_q` | 💾 الترتيب بالجهاز · البحث بالجلسة |
+| 46154 | `renderAccum` · `ACC_N` | بلا الملاحظة السمائية · البحث/الترتيب على بطاقات المُراكِم (ورا البوتات) |
+| 45692 | `appRender` (🙈 `HolyApp.watchSettings` · `watchHidden`) | نافذة أندرويد — الحواسيب تبين بقائمة الأجهزة بلا تحذير «ساكت» |
+| 45812 · 45840 | `openWinPanel` · `winUnpair` · `IN_WIN` (`?go=`) | نافذة ويندوز: الحواسيب المربوطة · فصل · 🧪 |
+| 45314 | `holyGoNow` (`app` · `win`) | روابط مباشرة لنافذتي التطبيقات |
+| 50637 | `WIN_EXE_CODE` 2 · `WIN_EXE_NAME` 1.1 · `WIN_EXE_B64` · `APP_APK_*` (4 · 1.3) · `BRAND_ICO_B64` (كلاسيكي) | المدمج — المصادر بالـDevKit: `win/` · `android/` · `brand/` |
 
 ## 🎨 v3.26.0 — الهوية · انميشن البداية · حركة التحميل · برنامج ويندوز · الأوامر مرة وحدة
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 34069 | `ex_open_counts` (+ `balances_once`: `oid_b`/`oid_s` · `overview`: `ex_b`/`ex_s`) | «الأوامر المنشورة»: اتحاد أرقام أوامر OKX للبوتات الموجودة — كل أمر مرة وحدة |
-| 36362 · 36396 · 36407 | `BRAND_WORD` · `BRAND_MARK` · `_brand_shadow` · `brand_word_svg` · `brand_mark_svg` · `brand_tile_svg` | الكتابة الرفيعة (خطوط · خيال طويل بقناع) · الشعار (ساقين · جسمين · صاعد — كل خط باسمه للحركة) · اللوح المحفور |
-| 36454 · 36653 | `brand_fill` · `_login_page` · `_page_cache` | يبدّل `__BRAND_*__` بالصفحة والدخول (مرة لكل نسخة) |
-| 36425 · 36435 · 37009 | `brand_favicon_svg` · `brand_ico` (`BRAND_ICO_B64`) · `/favicon.svg` · `/favicon.ico` | أيقونة التبويب/النافذة (بلا دخول) |
-| 36600 | `#splash` (+ CSS `spDraw` · `spWipe` · `spOut`) | انميشن البداية — مرة بالجلسة · ما يمنع الضغط |
-| 40440 | `busySet` · `api(path, body, quiet)` · `LDR()` · `dlFile` | ⏳ الشعار يتحرك بأي تحميل > 0.18 ث (`html.busy`) · التحديث الدوري ساكت |
-| 45276 | `brandWordCanvas` (`BRAND_WORD_JS`) | الكتابة على بطاقة الأرباح (كانفس) |
-| 36472 · 36486 · 36505 · 36954 | `win_exe` · `win_url_ok` · `win_exe_for` · `/app/holy.exe?u=` · `/api/app/info` (`win`) | 💻 برنامج ويندوز: يكتب العنوان بالفتحة (`WIN_URL_TAG`) وينزّله (جلسة اللوحة) |
-| 45780 | `openWinPanel` · `winDownload` · `IN_WIN` (`?holyapp=win`) | نافذة ⚙️ ⇐ 💻 برنامج ويندوز |
-| 50604 | `BRAND_ICO_B64` · `WIN_EXE_CODE` · `WIN_EXE_NAME` · `WIN_EXE_B64` · `APP_APK_*` (1.2) | المدمج — مصادرها بالـDevKit: `brand/` · `win/` · `android/` |
+| 34094 | `ex_open_counts` (+ `balances_once`: `oid_b`/`oid_s` · `overview`: `ex_b`/`ex_s`) | «الأوامر المنشورة»: اتحاد أرقام أوامر OKX للبوتات الموجودة — كل أمر مرة وحدة |
+| 36392 · 36426 · 36437 | `BRAND_WORD` · `BRAND_MARK` · `_brand_shadow` · `brand_word_svg` · `brand_mark_svg` · `brand_tile_svg` | الكتابة الرفيعة (خطوط · خيال طويل بقناع) · الشعار (ساقين · جسمين · صاعد — كل خط باسمه للحركة) · اللوح المحفور |
+| 36484 · 36683 | `brand_fill` · `_login_page` · `_page_cache` | يبدّل `__BRAND_*__` بالصفحة والدخول (مرة لكل نسخة) |
+| 36455 · 36465 · 37039 | `brand_favicon_svg` · `brand_ico` (`BRAND_ICO_B64`) · `/favicon.svg` · `/favicon.ico` | أيقونة التبويب/النافذة (بلا دخول) |
+| 36630 | `#splash` (+ CSS `spDraw` · `spWipe` · `spOut`) | انميشن البداية — مرة بالجلسة · ما يمنع الضغط |
+| 40472 | `busySet` · `api(path, body, quiet)` · `LDR()` · `dlFile` | ⏳ الشعار يتحرك بأي تحميل > 0.18 ث (`html.busy`) · التحديث الدوري ساكت |
+| 45308 | `brandWordCanvas` (`BRAND_WORD_JS`) | الكتابة على بطاقة الأرباح (كانفس) |
+| 36502 · 36516 · 36535 · 36984 | `win_exe` · `win_url_ok` · `win_exe_for` · `/app/holy.exe?u=` · `/api/app/info` (`win`) | 💻 برنامج ويندوز: يكتب العنوان بالفتحة (`WIN_URL_TAG`) وينزّله (جلسة اللوحة) |
+| 45812 | `openWinPanel` · `winDownload` · `IN_WIN` (`?holyapp=win`) | نافذة ⚙️ ⇐ 💻 برنامج ويندوز |
+| 50636 | `BRAND_ICO_B64` · `WIN_EXE_CODE` · `WIN_EXE_NAME` · `WIN_EXE_B64` · `APP_APK_*` (1.2) | المدمج — مصادرها بالـDevKit: `brand/` · `win/` · `android/` |
 
 ## 🤝 v3.25.5 — الرصيد الحر · رفض الخروج · تنبيه الإنشاء · اليوم الخسران
 
 | السطر | الاسم | الدور |
 |---|---|---|
 | 9413 | `_gd_free_claims` · `_FREE_T` | اللي يحتاجه كل بوت **حر** بالمحفظة {عملة: كمية} (الدوري · DCA · بيعات الشبكة الافتراضية) — الرقابة وتنبيه الإنشاء |
-| 26288 | `_gd_cover_scan` (بعد `_gd_rec_scan` بـ`guard_scan`) | لكل محفظة × عملة: المطلوب حر ≤ `availBal` · قراءتين · `cov:<محفظة>:<عملة>` · يكتب فحص «💰» بكرت الدوري |
-| 26253 | `_gd_rec_scan` (`xfail`) | سطر «❌ … بالمحفظة للخروج» بآخر 20 دقيقة ⇒ 🔴 تنبيه |
-| 9477 · 37150 · 43978 | `coin_users` · `/api/coin_users` · `shareCheck` | تنبيه نماذج الإنشاء (الشبكة · DCA · الدوري · المُراكِم) |
-| 16246 | `_loss_day` (داخل `profit_audit`) | دليل خسارة بيوم المحفظة ⇒ الفرق موضّح مو ❌ |
+| 26313 | `_gd_cover_scan` (بعد `_gd_rec_scan` بـ`guard_scan`) | لكل محفظة × عملة: المطلوب حر ≤ `availBal` · قراءتين · `cov:<محفظة>:<عملة>` · يكتب فحص «💰» بكرت الدوري |
+| 26278 | `_gd_rec_scan` (`xfail`) | سطر «❌ … بالمحفظة للخروج» بآخر 20 دقيقة ⇒ 🔴 تنبيه |
+| 9477 · 37180 · 44010 | `coin_users` · `/api/coin_users` · `shareCheck` | تنبيه نماذج الإنشاء (الشبكة · DCA · الدوري · المُراكِم) |
+| 16271 | `_loss_day` (داخل `profit_audit`) | دليل خسارة بيوم المحفظة ⇒ الفرق موضّح مو ❌ |
 
 ## 📉 v3.25.4 — تبويب الخسائر (يحسب بس) · 🔢 علامات «انسلّم»
 
@@ -1270,9 +1278,9 @@
 | 6345 | `LOSS_FILE` (`Holy_Losses.json`) · `LOSS_SRC` · `_loss_load` | السجل: `since` · `items` · `done` (كل خروج انقرا) · `lots` (لقطة أوامر الدوري) |
 | 6358 | `_loss_split` | خروج يدوي لأكثر من أمر بالدوري ⇒ نتيجة كل أمر من نفس التنفيذ |
 | 6398 | `loss_tick` | يقرا الخسائر الجديدة (DCA · الدوري · بيع المُراكِم) — قراءة بس · `ledger_loop` + `delete_bot` |
-| 6550 · 37159 | `loss_view` · `/api/losses` | لكل محفظة ($ + عملات + ≈$ + منين) · القائمة بالفلاتر |
-| 50518 | `_loss_audit` (داخل `books_audit`) | كل خروج بخسارة انقرا · ولا خسارة مكررة |
-| 40080 · 44038 | زر `bLoss` · `openLosses` · `lossRender` · `lossSet` | الصفحة (بين الرقابة والإعدادات) |
+| 6550 · 37189 | `loss_view` · `/api/losses` | لكل محفظة ($ + عملات + ≈$ + منين) · القائمة بالفلاتر |
+| 50550 | `_loss_audit` (داخل `books_audit`) | كل خروج بخسارة انقرا · ولا خسارة مكررة |
+| 40112 · 44070 | زر `bLoss` · `openLosses` · `lossRender` · `lossSet` | الصفحة (بين الرقابة والإعدادات) |
 | 6617 · 14782 · 15382 | `accum_coin_handoff` (`live_h`) · `coin_ledger_tick` (`live_g`) · `profit_tick` (`cseen`) | علامات «انسلّم»: اللي لسه بسجلات البوتات ما ينمسح |
 
 ## 🔧 v3.25.3 — إصلاحات DCA (اللوحة) · 🧹 كسور الدوري
@@ -1283,20 +1291,20 @@
 | 8514 · 8541 | `DCA_TG_FILE` · `_dca_tg_get` · `_dca_tg_set` · `_dca_finish_scan` · `notifier_loop` | مؤشرات إشعار DCA محفوظة (`c|<مجلد>` آخر دورة · `f|<مجلد>` آخر دورة انتهت) |
 | 1049 | `bot_snapshot.rate_daily` | DCA: `total_coin_profit` ÷ الأيام |
 | 9290 · 9234 | `_gd_rungs(st, is_dca, buy)` · `_GD_RX_DCA_FILL` · `_gd_apply` (`t_prev`) | الرقابة: درجات DCA الشرائي شراء · تنفيذاته · إغلاق الدورة مو «✂️» |
-| 50364 | `start_all_bots(user)` | الزر يمسح «آخر دورة» · الإقلاع يترك المنتهي واقف |
+| 50396 | `start_all_bots(user)` | الزر يمسح «آخر دورة» · الإقلاع يترك المنتهي واقف |
 | 3394 | `_rec_snapshot.dust` + `recDetails` | 🧹 كسور تنتظر الخروج الجاي (المحرك: `close["D"]` · `cycles_log[].dust_in`) |
 
 ## 🛡️ v3.25.2 — الرقابة على البوت الدوري · 📱 التطبيق 1.1 (الإشعارات والتطبيق مسكّر)
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 26146 | `_gd_rec_scan` · `GUARD_REC_GRACE` · `GUARD_REC_PEND` | فحص كل بوت دوري بكل جولة (قراءة فقط): الحسابات · الدفاتر · أمر معلّق · الموعد · حد الأمان · أمر قاعد بالمنصة · العمولة · رفض الخروج (`xfail`) · (تغطية المحفظة انتقلت لـ`_gd_cover_scan` على الرصيد الحر v3.25.5) — أحداث `rec:*` · سجلات (انحلّت · تغيّر حالة · ملخص يومي) · `g["rec"]` |
+| 26171 | `_gd_rec_scan` · `GUARD_REC_GRACE` · `GUARD_REC_PEND` | فحص كل بوت دوري بكل جولة (قراءة فقط): الحسابات · الدفاتر · أمر معلّق · الموعد · حد الأمان · أمر قاعد بالمنصة · العمولة · رفض الخروج (`xfail`) · (تغطية المحفظة انتقلت لـ`_gd_cover_scan` على الرصيد الحر v3.25.5) — أحداث `rec:*` · سجلات (انحلّت · تغيّر حالة · ملخص يومي) · `g["rec"]` |
 | 12478 | `guard_scan` (+) | ينادي `_gd_rec_scan` بعد `_gd_trade_scan` |
 | 12860 · 13068 | `guard_view` · `guard_report_lines` (+ `rec`) | نافذة الرقابة · التقرير التشخيصي: قسم «🔁 البوتات الدورية — فحص كل جولة» |
-| 44175 | `guardRender` (قسم `RC`) | الواجهة: كل بوت دوري وفحوصه ✅/❌ |
+| 44207 | `guardRender` (قسم `RC`) | الواجهة: كل بوت دوري وفحوصه ✅/❌ |
 | 13118 · 13145 | `app_dev_watch` · `APP_SILENT_SEC` (من `guard_loop`) | 📱 موبايل مربوط سكت 30 دقيقة ⇒ سطر بالسجلات · رجع ⇒ سطر |
-| 45678 | `appRender` (صف «🚀 والتطبيق مسكّر») | صحة المراقب (آخر سحب) · نوع الموبايل · زر `HolyApp.bgSettings()` · «⚠️ ساكت» بالأجهزة |
-| 50603 | `APP_APK_CODE` = 2 · `APP_APK_NAME` = 1.1 | التطبيق المدمج — المصدر بالـDevKit ⇐ `android/` (`Feed` · `Keep` · `KeepJob` · `Oem`) |
+| 45710 | `appRender` (صف «🚀 والتطبيق مسكّر») | صحة المراقب (آخر سحب) · نوع الموبايل · زر `HolyApp.bgSettings()` · «⚠️ ساكت» بالأجهزة |
+| 50635 | `APP_APK_CODE` = 2 · `APP_APK_NAME` = 1.1 | التطبيق المدمج — المصدر بالـDevKit ⇐ `android/` (`Feed` · `Keep` · `KeepJob` · `Oem`) |
 
 ## 🔁 v3.25.1 — الدوري: البيعي بالدولار · 📏 النطاق · 💸 العمولات · الخريطة/الإشعارات ⇐ الكرت · التقرير المطبوع
 
@@ -1306,15 +1314,15 @@
 | 3311 | `_rec_snapshot` (+) | `lo` · `hi` · `in_range` · `fees` · `fee_usd` · `fee_other` · `fee_rate` (%) · `amt_usd` · `unsure` (🔒 أمر ينتظر التأكيد) · المستثمر بالدولار للبيعي الجديد |
 | 3414 | `_rec_control` (+ `rec_range`) | يكتب `lo`/`hi` حقول تحكم (يتحقق: أرقام · أدنى < أعلى) — مسموح والبوت طافي |
 | 3519 · 13315 | `_rec_msg` · `_pv_cfg_txt` | رسالة تخطّي النطاق · سطر «💸 العمولة» · وحدة المستثمر/الحد · الإعدادات بالدولار والنطاق |
-| 27725 | `deploy_rec` (+) | `lo`/`hi` (أدنى ≥ أعلى ⇒ رفض) · `amt_usd: True` · حد OKX بالطرفين (المبلغ ÷ السعر) · رسالة الحد بالدولار |
+| 27750 | `deploy_rec` (+) | `lo`/`hi` (أدنى ≥ أعلى ⇒ رفض) · `amt_usd: True` · حد OKX بالطرفين (المبلغ ÷ السعر) · رسالة الحد بالدولار |
 | 7267 | `feed_all` | كل إشعار بوت يحمل `dir` ⇒ الجرس يفتح الكرت |
 | 14042 | `report_html` | 🖨️ قسم «البوتات الدورية (الآن)» · تسميات «بوت بالدولار/ربحت البوتات/حصة كل بوت» |
-| 49576 | `REC_SRC` (v3.25.1) | المحرك: `_place`/`_resolve_pending` (مرة وحدة بالضبط) · `_fee_net`/`_fee_book`/`_fee_rate` · `_amt_usd` · `_range` — المصدر بالـDevKit ⇐ `recur/recur.py` |
-| 41591 | `recAmt` · `recEx` · `recRng` | مبلغ الأمر بوحدته ($ للبيعي الجديد) · المستثمر/الحد بوحدته · نص النطاق |
-| 41678 · 41804 | `updRecCard` (+ صف النطاق والعمولات) · `recRange` | الكرت · نافذة تعديل النطاق |
-| 42815 | `recPreview` · `recFormBody` · `openDeployRec` | حقلين النطاق · البيعي بالدولار · تحذير أدنى ≥ أعلى |
-| 45681 · 45694 | `flRec` · `flInfo` | 🗺️ حالة البوت الدوري الكاملة بنافذة الخريطة + «🤖 افتح الكرت» (`holyGo('bot:'+key)`) لأي بوت |
-| 40660 · 45279 | `renderNotif` · `holyGo` | 🔔 إشعار البوت (`.nitem.ngo`) ينضغط ⇒ كرت البوت يومض |
+| 49608 | `REC_SRC` (v3.25.1) | المحرك: `_place`/`_resolve_pending` (مرة وحدة بالضبط) · `_fee_net`/`_fee_book`/`_fee_rate` · `_amt_usd` · `_range` — المصدر بالـDevKit ⇐ `recur/recur.py` |
+| 41623 | `recAmt` · `recEx` · `recRng` | مبلغ الأمر بوحدته ($ للبيعي الجديد) · المستثمر/الحد بوحدته · نص النطاق |
+| 41710 · 41836 | `updRecCard` (+ صف النطاق والعمولات) · `recRange` | الكرت · نافذة تعديل النطاق |
+| 42847 | `recPreview` · `recFormBody` · `openDeployRec` | حقلين النطاق · البيعي بالدولار · تحذير أدنى ≥ أعلى |
+| 45713 · 45726 | `flRec` · `flInfo` | 🗺️ حالة البوت الدوري الكاملة بنافذة الخريطة + «🤖 افتح الكرت» (`holyGo('bot:'+key)`) لأي بوت |
+| 40692 · 45311 | `renderNotif` · `holyGo` | 🔔 إشعار البوت (`.nitem.ngo`) ينضغط ⇒ كرت البوت يومض |
 
 ## 🔁 v3.25.0 — البوت الدوري (اللوحة) · مصدر المحرك بالـDevKit ⇐ `recur/recur.py`
 
@@ -1329,52 +1337,52 @@
 | 3414 | `_rec_control` (من `control` — أفعال `rec_*`) | `rec_sell` · `rec_withdraw` · `rec_now` (البوت شغّال بس) · `rec_pause/resume` · `rec_ri` — حقول تحكم بس (`save_state_keys`) |
 | 3519 · 3585 | `_rec_msg` · `_rec_notify` (من `notifier_loop`) | تيليغرام لكل حدث (أمر · خروج · تخطّي · سحب) مرة وحدة — `Holy_RecNotify.json` |
 | 6313 | `_rec_audit` (من `books_audit`) | هوية إعادة الاستثمار · الربح = المحرر + المعاد استثماره · الدفتر مقابل البوت |
-| 27725 | `deploy_rec` · `/api/deploy_rec` | النشر والتحقق (هدف ≥ 0.2% · حد الأمان · الساعة · حد OKX) · `bot_id` = معادلة المحرك |
-| 49576 · 50357 | `REC_SRC` · `REC_VERSION` · `engine_for` | المحرك المدمج ⇒ `recur.py` بمجلد البوت |
-| 41598 · 41678 | `buildRecCard` · `updRecCard` · `recLotRow` | الكرت (قائمة الأوامر أو المعدل) |
-| 41751 · 41767 | `recSell` · `recWithdraw` · `recRi` · `recNow` · `recPause` · `recPower` · `recHist` | أزرار الكرت ونوافذها (الخسارة تأكيد أحمر · ⏹ يطلب تأكيد) |
-| 42761 · 42815 · 42732 | `openDeployRec` · `recPreview` · `recDetails` | نافذة النشر وملخصها · التفاصيل |
+| 27750 | `deploy_rec` · `/api/deploy_rec` | النشر والتحقق (هدف ≥ 0.2% · حد الأمان · الساعة · حد OKX) · `bot_id` = معادلة المحرك |
+| 49608 · 50389 | `REC_SRC` · `REC_VERSION` · `engine_for` | المحرك المدمج ⇒ `recur.py` بمجلد البوت |
+| 41630 · 41710 | `buildRecCard` · `updRecCard` · `recLotRow` | الكرت (قائمة الأوامر أو المعدل) |
+| 41783 · 41799 | `recSell` · `recWithdraw` · `recRi` · `recNow` · `recPause` · `recPower` · `recHist` | أزرار الكرت ونوافذها (الخسارة تأكيد أحمر · ⏹ يطلب تأكيد) |
+| 42793 · 42847 · 42764 | `openDeployRec` · `recPreview` · `recDetails` | نافذة النشر وملخصها · التفاصيل |
 
 ## 📱 v3.24.0 — تطبيق أندرويد (اللوحة) · المصدر نفسه بالـDevKit ⇐ `android/`
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 34591 · 34566 · 34550 | `app_feed_push` · `_app_short` · `_app_go` | كل إشعار تيليغرام ⇒ مختصر للموبايل (بس لو في جهاز · بلا تكرار 3 ساعات) · النوع والربح ووين يفتح |
-| 35283 | `app_feed_wait` | السحب الطويل (≤ 55 ثانية) — يرجع لحظة ما يجي إشعار |
-| 29294 · 29313 | `app_pair` · `app_dev_auth` · `app_unpair` · `app_devices` | ربط الموبايل (مفتاح · sha256 بس) · المفتاح يفتح الإشعارات والتنزيل فقط |
-| 36929 · 37825 | `Handler._app_get` · `/api/app/pair` · `/api/app/devices` | `/api/app/feed` · `/api/app/info` · `/app/holy.apk` (قبل حارس الدخول) · الربط والقائمة والتجريبي (بالدخول) |
-| 35424 · 50605 | `app_apk` · `APP_APK_CODE/NAME/B64` | الـAPK الموقّع المدمج (يتحدّث بـ`android/tools/embed_apk.py`) |
-| 45656 | `openAppPanel` · `appRender` | ⚙️ ⇐ 📱: بالمتصفح زر التنزيل والخطوات · داخل التطبيق حالته وأزراره · الأجهزة المربوطة |
-| 45279 · 45627 | `holyGo` · `holyBack` | الإشعار انضغط ⇒ مكانه · زر الرجوع يسكّر اللي فوق |
-| 45270 · 45641 | `holySave` · `holyCopy` · `appAuto` | الحفظ/النسخ عبر التطبيق لو موجود · الربط وحده أول دخول |
+| 34616 · 34591 · 34575 | `app_feed_push` · `_app_short` · `_app_go` | كل إشعار تيليغرام ⇒ مختصر للموبايل (بس لو في جهاز · بلا تكرار 3 ساعات) · النوع والربح ووين يفتح |
+| 35312 | `app_feed_wait` | السحب الطويل (≤ 55 ثانية) — يرجع لحظة ما يجي إشعار |
+| 29319 · 29338 | `app_pair` · `app_dev_auth` · `app_unpair` · `app_devices` | ربط الموبايل (مفتاح · sha256 بس) · المفتاح يفتح الإشعارات والتنزيل فقط |
+| 36959 · 37855 | `Handler._app_get` · `/api/app/pair` · `/api/app/devices` | `/api/app/feed` · `/api/app/info` · `/app/holy.apk` (قبل حارس الدخول) · الربط والقائمة والتجريبي (بالدخول) |
+| 35453 · 50637 | `app_apk` · `APP_APK_CODE/NAME/B64` | الـAPK الموقّع المدمج (يتحدّث بـ`android/tools/embed_apk.py`) |
+| 45688 | `openAppPanel` · `appRender` | ⚙️ ⇐ 📱: بالمتصفح زر التنزيل والخطوات · داخل التطبيق حالته وأزراره · الأجهزة المربوطة |
+| 45311 · 45659 | `holyGo` · `holyBack` | الإشعار انضغط ⇒ مكانه · زر الرجوع يسكّر اللي فوق |
+| 45302 · 45673 | `holySave` · `holyCopy` · `appAuto` | الحفظ/النسخ عبر التطبيق لو موجود · الربط وحده أول دخول |
 
 ## 🖼️ v3.23.3 — بطاقة الأرباح (صورة بس لما تطلبها)
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 34472 · 37856 | `tg_photo` · `/api/card_tg` | صورة لتيليغرام (sendPhoto multipart · حتى لو مكتوم) · يقبل PNG ≤ 8MB · ما تنكتب بالسجلات |
-| 45213 · 45228 | `cardOpen` · `cardRender` | النافذة (الفترة · الاختيارات · المعاينة) · يجيب `/api/profit` (و`/api/flow` لو الصندوق مختار) |
-| 45245 | `cardModel` | النصوص والأرقام (نفس المصادر) · 🔒 وضع المشاركة · عزل الأرقام بالنص العربي |
-| 45286 | `cardDraw` | الرسم على canvas (1080 عرض) · الخلفية بالطول النهائي |
-| 45250 | `cardTg` · `cardSave` · `cardShare` | تيليغرام · حفظ PNG · مشاركة الموبايل |
+| 34497 · 37886 | `tg_photo` · `/api/card_tg` | صورة لتيليغرام (sendPhoto multipart · حتى لو مكتوم) · يقبل PNG ≤ 8MB · ما تنكتب بالسجلات |
+| 45245 · 45260 | `cardOpen` · `cardRender` | النافذة (الفترة · الاختيارات · المعاينة) · يجيب `/api/profit` (و`/api/flow` لو الصندوق مختار) |
+| 45277 | `cardModel` | النصوص والأرقام (نفس المصادر) · 🔒 وضع المشاركة · عزل الأرقام بالنص العربي |
+| 45318 | `cardDraw` | الرسم على canvas (1080 عرض) · الخلفية بالطول النهائي |
+| 45282 | `cardTg` · `cardSave` · `cardShare` | تيليغرام · حفظ PNG · مشاركة الموبايل |
 
 ## 📱 v3.23.2 — خانات الأرباح بالموبايل: عمودين بلا سحب · شريط بسطر واحد (الواجهة بس)
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 39279 | CSS `@media (max-width:760px)` للـ`.stats` | عمودين · `order` (كل خانة يمّ إجماليها) · شريط 32 بكسل · `data-s` بـ`::before` · بلا `.spk` · ≤ 380: `data-x` |
-| 40039 | `#stats` | الأسماء المختصرة `data-s` (وللعملات `data-x`) |
-| 44899 | `pcKpi` | خانات التقارير بنفس الشكل · `c(…, sh)` الاسم المختصر |
+| 39311 | CSS `@media (max-width:760px)` للـ`.stats` | عمودين · `order` (كل خانة يمّ إجماليها) · شريط 32 بكسل · `data-s` بـ`::before` · بلا `.spk` · ≤ 380: `data-x` |
+| 40071 | `#stats` | الأسماء المختصرة `data-s` (وللعملات `data-x`) |
+| 44931 | `pcKpi` | خانات التقارير بنفس الشكل · `c(…, sh)` الاسم المختصر |
 
 ## 📤 v3.23.1 — زر «للصندوق النهائي» بالكرت (دولار أو عملة) · 🗺️ كل محفظة بإطار معزول (اللوحة بس)
 
 | السطر | الاسم | الدور |
 |---|---|---|
 | 6813 · 6778 | `acc_coin_out` · `acc_withdraw` | 🪙 جزء/كل المخزون ⇒ `cout` (الكلفة بنسبتها · `_ri_left_w`) · 💵 المتراكم ⇒ `wlog` (رسائل بلا «طرح») |
-| 15382 · 15982 | `profit_tick` · `flow_view` | `cout` ⇒ عملات النهائي (`co|aid|عملة` · `coseen`) · خط `apc|aid` · `cout` بكل مُراكِم |
-| 37654 | `/api/accum` coin_out | 📤 العملة من المخزون |
-| 45926 | `flRender` | إطار لكل محفظة (`fl-lane`): بوتاتها ⇒ 📥 ⇒ مُراكِماتها ⇒ 💰 |
-| 46122 · 46784 · 46799 · 46804 | `renderAccum` · `accToFinal` · `accFinAll` · `accFinGo` | زر الكرت `afin` · نافذة القسمين · «الكل» يعبّي · التأكيد والتنفيذ |
+| 15382 · 16007 | `profit_tick` · `flow_view` | `cout` ⇒ عملات النهائي (`co|aid|عملة` · `coseen`) · خط `apc|aid` · `cout` بكل مُراكِم |
+| 37684 | `/api/accum` coin_out | 📤 العملة من المخزون |
+| 45958 | `flRender` | إطار لكل محفظة (`fl-lane`): بوتاتها ⇒ 📥 ⇒ مُراكِماتها ⇒ 💰 |
+| 46154 · 46816 · 46831 · 46836 | `renderAccum` · `accToFinal` · `accFinAll` · `accFinGo` | زر الكرت `afin` · نافذة القسمين · «الكل» يعبّي · التأكيد والتنفيذ |
 
 ## 📥 v3.23.0 — صندوق الربح المحرر ⇒ المُراكِمات / 💰 الصندوق النهائي · بلا مُراكِم مباشر · البيع و🛑 الإنهاء للنهائي · العملات تتخصّص (اللوحة بس)
 
@@ -1382,16 +1390,16 @@
 |---|---|---|
 | 15382 | `profit_tick` | لكل محفظة ويوم: مُراكِم يشمل اليوم ⇒ نهاية اليوم (أنصبة `days[d]` بالعجز — ما ينقص ولا يزيد · ينتظر لحاق `accum_tick`) والباقي `up|k` · ماكو ⇒ مباشر `ul|k` (حتى اليوم) · خسارة نفس اليوم تنقص · بيع المُراكِم `s|aid` (`sseen` · `s_from`) · `ghost` |
 | 15234 · 15366 | `_pf_lo` · `_pf_ghost_add` | أقدم يوم بنافذة اللحاق · أنصبة مُراكِم انتهى/انتقل تبقى على محفظته |
-| 15681 · 15743 | `profit_close_acc` · `profit_move_acc` | 🛑 الإنهاء: يقيّد أول · المخزون ⇒ عملات النهائي `xc|` · المتراكم + قيد الشراء ⇒ `x|` · `_ri_left_w` · `_closed` · `xseen` · النقل: `ghost` للقديمة |
+| 15706 · 15768 | `profit_close_acc` · `profit_move_acc` | 🛑 الإنهاء: يقيّد أول · المخزون ⇒ عملات النهائي `xc|` · المتراكم + قيد الشراء ⇒ `x|` · `_ri_left_w` · `_closed` · `xseen` · النقل: `ghost` للقديمة |
 | 15308 | `_pf_log` | `merge`: الربح المباشر سطر واحد لكل بوت ويوم (`x` = عدد الدفعات) |
-| 15756 | `profit_op` | `assign` (📁 تخصيص/↩ رجوع عملة لصندوق) · صرف عملة صندوق (`ccy`) · حذف الصندوق يرجّع عملاته · التصفير يشمل عملات الصناديق |
-| 15982 | `flow_view` | لكل محفظة `rel` (mode eod/live · today · wait · split · rest) · `mode` · `act_pct` · الخطوط `ur|k` · `ra|w|aid` · `rp|w` · `ap|aid` · مصادر النهائي `src` · `closed` · `coins_all` |
-| 16271 · 50486 | `profit_audit` · `books_audit` | لكل محفظة ويوم بالسنت (حتى `ghost`) · عملات الصناديق · نصيب المُراكِم بربح محفظته |
-| 37508 · 37590 · 37673 | `/api/accum` save · end/delete · preview | البداية: محفظة مباشرة ⇒ باچر · النقل ⇒ `profit_move_acc` · 🛑 ⇒ `profit_close_acc` · preview: `live` لكل محفظة |
-| 45905 · 45915 · 45926 | `flProfit` · `flRel` · `flRender` | 💰 الصندوق النهائي (عملات كل صندوق) · 📥 الربح المحرر · طبقة المحرر بين البوتات والمُراكِمات |
-| 45640 · 45694 | `flAnimate` · `flInfo` | فقاعة دخل بلا خط على النهائي · تفاصيل المحرر |
-| 45732 · 45768 · 45776 | `pfOpen` · `pfSpend` · `pfAssign` | نافذة النهائي (مصادر · عملات غير مخصّصة/مخصّصة · منتهية) · صرف عملة صندوق · 📁 تخصيص/↩ رجوع |
-| 46588 · 46642 | `accDel` · `accWalInfo` | 🛑 إنهاء بتأكيد يعدّد العملة والدولار · ملاحظة «يبدي باچر» |
+| 15781 | `profit_op` | `assign` (📁 تخصيص/↩ رجوع عملة لصندوق) · صرف عملة صندوق (`ccy`) · حذف الصندوق يرجّع عملاته · التصفير يشمل عملات الصناديق |
+| 16007 | `flow_view` | لكل محفظة `rel` (mode eod/live · today · wait · split · rest) · `mode` · `act_pct` · الخطوط `ur|k` · `ra|w|aid` · `rp|w` · `ap|aid` · مصادر النهائي `src` · `closed` · `coins_all` |
+| 16296 · 50518 | `profit_audit` · `books_audit` | لكل محفظة ويوم بالسنت (حتى `ghost`) · عملات الصناديق · نصيب المُراكِم بربح محفظته |
+| 37538 · 37620 · 37703 | `/api/accum` save · end/delete · preview | البداية: محفظة مباشرة ⇒ باچر · النقل ⇒ `profit_move_acc` · 🛑 ⇒ `profit_close_acc` · preview: `live` لكل محفظة |
+| 45937 · 45947 · 45958 | `flProfit` · `flRel` · `flRender` | 💰 الصندوق النهائي (عملات كل صندوق) · 📥 الربح المحرر · طبقة المحرر بين البوتات والمُراكِمات |
+| 45672 · 45726 | `flAnimate` · `flInfo` | فقاعة دخل بلا خط على النهائي · تفاصيل المحرر |
+| 45764 · 45800 · 45808 | `pfOpen` · `pfSpend` · `pfAssign` | نافذة النهائي (مصادر · عملات غير مخصّصة/مخصّصة · منتهية) · صرف عملة صندوق · 📁 تخصيص/↩ رجوع |
+| 46620 · 46674 | `accDel` · `accWalInfo` | 🛑 إنهاء بتأكيد يعدّد العملة والدولار · ملاحظة «يبدي باچر» |
 
 ## 👛 v3.22.9 — المُراكِم لكل محفظة (حساب مستقل) · اختيار المحفظة قبل النشر (اللوحة بس)
 
@@ -1402,11 +1410,11 @@
 | 8714 | `ledger_tick` | يوسم كل سطر بمحفظة بوته (`w`) |
 | 2824 | `accum_tick` | النسبة من `day_profit_w(يوم، محفظته)` · يرحّل القديم أول |
 | 6594 · 6617 | `_ri_eligible` · `accum_coin_handoff` | العملة لمُراكِم نفس العملة ونفس المحفظة · الباقي `_ri_left_w[wid]` |
-| 9314 · 9511 · 26415 | `_gd_wallets` · `_gd_gather` · `_gd_acc_scan` | كل محفظة عليها مُراكِم تنراقب ويّا مُراكِماتها · النسب لكل محفظة (`by_wallet`) |
-| 6885 · 17870 | `acc_alloc_summary` · `released_log` | 📊 لكل محفظة (`wallets[]`) · المتوقّع من ربح محفظته |
-| 37508 · 37673 | `/api/accum` save · preview · toggle | المحفظة إلزامية · ≤ 100% لكل محفظة (وللعملة) · نقل بيه رصيد ⇒ `need_move_ok` · preview: `wallets[]` (ربح أمس · النسب) · `acc_w` |
-| 33713 | `wallet_op` upd | ✏️ مفتاح جديد ⇒ مُراكِماتها ودفتر ربحها ينتقلون ويّاه |
-| 46642 · 46660 · 46565 · 46701 | `accWalInfo` · `accEdit` · `accSave` · `accAlloc` | خانة 👛 + أرقام المحفظة المختارة · الحفظ ويّا `wid` + تأكيد النقل · 📊 قسم لكل محفظة |
+| 9314 · 9511 · 26440 | `_gd_wallets` · `_gd_gather` · `_gd_acc_scan` | كل محفظة عليها مُراكِم تنراقب ويّا مُراكِماتها · النسب لكل محفظة (`by_wallet`) |
+| 6885 · 17895 | `acc_alloc_summary` · `released_log` | 📊 لكل محفظة (`wallets[]`) · المتوقّع من ربح محفظته |
+| 37538 · 37703 | `/api/accum` save · preview · toggle | المحفظة إلزامية · ≤ 100% لكل محفظة (وللعملة) · نقل بيه رصيد ⇒ `need_move_ok` · preview: `wallets[]` (ربح أمس · النسب) · `acc_w` |
+| 33738 | `wallet_op` upd | ✏️ مفتاح جديد ⇒ مُراكِماتها ودفتر ربحها ينتقلون ويّاه |
+| 46674 · 46692 · 46597 · 46733 | `accWalInfo` · `accEdit` · `accSave` · `accAlloc` | خانة 👛 + أرقام المحفظة المختارة · الحفظ ويّا `wid` + تأكيد النقل · 📊 قسم لكل محفظة |
 
 ## 🗺️ v3.22.8 — خريطة الأرباح المباشرة · 💰 صناديق الربح لكل محفظة (اللوحة بس · مراقبة — التوزيعات ولا سطر)
 
@@ -1415,38 +1423,38 @@
 | 15228 | `PROFIT_FILE` · `_PF_LOCK` | `Holy_Profit.json`: `since` · `W[wid]` (free · env · coins · in/out/reset) · `edges` (مجاميع الخطوط) · `ub` (المقيّد لكل بوت/يوم) · `wmap` · علامات |
 | 15382 | `profit_tick` | يقيّد: 💵 الباقي بعد المُراكِمات لكل يوم وزّعه المُراكِم · 🪙 `_ri_left_log` · 💸 `wlog` — مرة وحدة · لحاق 9 أيام · أول تشغيل من اليوم |
 | 15272 · 15258 · 15334 | `_pf_hid_map` · `_pf_wallets` · `_pf_add_usd` | تسليم ⇐ بوت (الحالة + دفتر العملات) · بوت ⇐ محفظة (`_gd_wallets`) · التقسيم على الصناديق بالضبط |
-| 15756 · 15964 | `profit_op` · `_pf_amt` | env_add · env_edit · env_del · spend · resplit · reset (دفتر للعرض) |
-| 15982 | `flow_view` | لقطة الخريطة: محافظ ⇐ بوتات (اليوم · ينتظر · 💠 · 🪙) · مُراكِمات (🚦) · خطوط من الإعدادات (نسبة صفر = ماكو) بمجاميعها · ربح كل محفظة |
-| 16271 · 50486 | `profit_audit` ⇐ `books_audit` | كل يوم = ربح البوتات − نصيب المُراكِمات · الرصيد = داخل − مصروف − مصفّر |
-| 36256 · 6755 | `ledger_loop` · `accum_loop` | + `profit_tick` (كل 30 ثانية · وبعد جولة نص الليل) |
-| 37168 · 37871 | `GET /api/flow` · `POST /api/pfbox` | الخريطة (تشغّل `profit_tick` كل ≥5 ثواني) · أوامر الصناديق |
-| 40185 | `#page_flow` | الصفحة (زر «🗺️ الخريطة» يمّ «📜 السجلات») · `#flSvg` (الخطوط) · `#flSvgP` (النقاط · `#flLbl` النسب) · `#flFx` (الفقاعات) · `#flBody` |
-| 45864 · 45875 · 45926 · 45952 | `openFlow` · `loadFlow` · `flRender` · `flDraw` | كل 4 ثواني · `flBot` · `flAcc` · `flProfit` · `flPort` (💵 32% · 🪙 68% · 💸 الوسط) · `flHL` |
-| 45640 · 45663 | `flAnimate` · `flSpawn` · `flStep` · `flBub` · `flPulse` | فرق مجموع الخط بين لقطتين ⇒ نقطة تمشي بالمبلغ · ربح البوت/💠/🛒 فقاعة |
-| 45732 | `pfOpen` · `pfEnv` · `pfSpend` · `pfDel` · `pfAct` · `flInfo` | نافذة الصناديق · تفاصيل المربع |
+| 15781 · 15989 | `profit_op` · `_pf_amt` | env_add · env_edit · env_del · spend · resplit · reset (دفتر للعرض) |
+| 16007 | `flow_view` | لقطة الخريطة: محافظ ⇐ بوتات (اليوم · ينتظر · 💠 · 🪙) · مُراكِمات (🚦) · خطوط من الإعدادات (نسبة صفر = ماكو) بمجاميعها · ربح كل محفظة |
+| 16296 · 50518 | `profit_audit` ⇐ `books_audit` | كل يوم = ربح البوتات − نصيب المُراكِمات · الرصيد = داخل − مصروف − مصفّر |
+| 36286 · 6755 | `ledger_loop` · `accum_loop` | + `profit_tick` (كل 30 ثانية · وبعد جولة نص الليل) |
+| 37198 · 37901 | `GET /api/flow` · `POST /api/pfbox` | الخريطة (تشغّل `profit_tick` كل ≥5 ثواني) · أوامر الصناديق |
+| 40217 | `#page_flow` | الصفحة (زر «🗺️ الخريطة» يمّ «📜 السجلات») · `#flSvg` (الخطوط) · `#flSvgP` (النقاط · `#flLbl` النسب) · `#flFx` (الفقاعات) · `#flBody` |
+| 45896 · 45907 · 45958 · 45984 | `openFlow` · `loadFlow` · `flRender` · `flDraw` | كل 4 ثواني · `flBot` · `flAcc` · `flProfit` · `flPort` (💵 32% · 🪙 68% · 💸 الوسط) · `flHL` |
+| 45672 · 45695 | `flAnimate` · `flSpawn` · `flStep` · `flBub` · `flPulse` | فرق مجموع الخط بين لقطتين ⇒ نقطة تمشي بالمبلغ · ربح البوت/💠/🛒 فقاعة |
+| 45764 | `pfOpen` · `pfEnv` · `pfSpend` · `pfDel` · `pfAct` · `flInfo` | نافذة الصناديق · تفاصيل المربع |
 
 ## 🔑 v3.22.7 — 50119 بالمُراكِم والرقابة · الطلبات الموقّعة عالمية بس · الكل/اطرح · 🔁 · 👛 فحص وتحديث المفاتيح · 🔒 api/sec (اللوحة بس)
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 33836 · 33935 | `_OKX_SIGNED_HOSTS` · `_OKX_SIG_OK` · `_okx_hosts_ordered` | الموقّع على `www`/`aws` بس — `app.okx.com` (أمريكي) للعام بس عند الضرورة · مفضّل خاص بالموقّع |
-| 33851 | `_http_json` | `once=True` (أوامر): محاولة وحدة — ما يعيد الإرسال بـurllib |
-| 33915 · 33943 · 33962 | `_okx_post` · `_okx_get` · `_okx_get_on` | POST: 50119 صريح ⇒ المضيف الثاني مرة وحدة · GET: 50119 ⇒ يسأل الثاني · طلب على مضيف محدّد (للفحص) |
-| 33971 | `key_test` | 🔑 فحص مفتاح (قراءة بس): المضيفين · uid · الصلاحيات · IP · USDT · تحذيرات (14 يوم · سحب · قراءة بس) |
-| 34019 · 34040 · 34056 | `_OKX_AUTH_HINT` · `okx_code` · `okx_errmsg` · `_scope_err` | شرح 10 أكواد رفض بالعربي + الحل · أرصدة المحافظ/البوتات بالشرح |
+| 33861 · 33960 | `_OKX_SIGNED_HOSTS` · `_OKX_SIG_OK` · `_okx_hosts_ordered` | الموقّع على `www`/`aws` بس — `app.okx.com` (أمريكي) للعام بس عند الضرورة · مفضّل خاص بالموقّع |
+| 33876 | `_http_json` | `once=True` (أوامر): محاولة وحدة — ما يعيد الإرسال بـurllib |
+| 33940 · 33968 · 33987 | `_okx_post` · `_okx_get` · `_okx_get_on` | POST: 50119 صريح ⇒ المضيف الثاني مرة وحدة · GET: 50119 ⇒ يسأل الثاني · طلب على مضيف محدّد (للفحص) |
+| 33996 | `key_test` | 🔑 فحص مفتاح (قراءة بس): المضيفين · uid · الصلاحيات · IP · USDT · تحذيرات (14 يوم · سحب · قراءة بس) |
+| 34044 · 34065 · 34081 | `_OKX_AUTH_HINT` · `okx_code` · `okx_errmsg` · `_scope_err` | شرح 10 أكواد رفض بالعربي + الحل · أرصدة المحافظ/البوتات بالشرح |
 | 2735 · 2749 · 2636 | `_okx_no_order` · `_acc_settle` · `acc_settle_sell` | البصمة تنمسح بس على 51603 (مو موجود صراحةً) — رفض مفتاح/عطل ⇒ ينتظر |
 | 2662 · 2555 | `acc_buy_now` · `acc_sell_now` | رسالة الرفض باسم المحفظة (`okx_errmsg(r, who)`) |
 | 2824 | `accum_tick` | `only=` (🔁 لمُراكِم واحد) · فشل ⇒ `buy_err` + تيليغرام مرة باليوم (`err_tg_day`) · نجاح/قيد فارغ ⇒ تنمسح |
 | 6778 | `acc_withdraw` | `"all"` = المتراكم بالضبط · فرق ≤ نص سنت = الكل · سجل |
 | 7003 | `acc_snapshot` | + `buy_err` · `inflight` للكرت |
 | 9372 · 12478 | `_gd_errtxt` · `guard_scan` · `_GD_KEY_TG` | الرقابة: رفض المفتاح بالشرح · سجل + تيليغرام كل 6 ساعات لكل محفظة |
-| 33685 · 33713 | `settings_payload` · `wallet_op` | شارة محفظة المُراكِم (`acc`) · `acc_bot` · `upd` بمكانه + فحص قبل الحفظ (والإضافة كمان) |
-| 37618 · 37660 | `/api/accum` `buy_now` · `retry` | الشراء اليدوي تحت `_ACC_IO` ويسوّي الأمر السابق أول · 🔁 = `accum_tick(allow_buy=True, only=id)` |
-| 37706 · 37873 | `/api/okx_check` · `/api/wallet_test` | فحص OKX + المحافظ · فحص محفظة وحدة + نفس حساب أي بوت (uid) |
+| 33710 · 33738 | `settings_payload` · `wallet_op` | شارة محفظة المُراكِم (`acc`) · `acc_bot` · `upd` بمكانه + فحص قبل الحفظ (والإضافة كمان) |
+| 37648 · 37690 | `/api/accum` `buy_now` · `retry` | الشراء اليدوي تحت `_ACC_IO` ويسوّي الأمر السابق أول · 🔁 = `accum_tick(allow_buy=True, only=id)` |
+| 37736 · 37903 | `/api/okx_check` · `/api/wallet_test` | فحص OKX + المحافظ · فحص محفظة وحدة + نفس حساب أي بوت (uid) |
 | 304 · 356 | `_JR_SECRET_EXACT` · `journal_scrub_once` | 🔒 `api`/`sec` تنحجب بالسجلات والتقرير التشخيصي · تنظيف السجلات القديمة مرة وحدة (`Holy_Journal/_scrubbed_v3227`) |
-| 46510 | كرت المُراكِم `aretry` | زر 🔁 (فشل الشراء الآلي والمبلغ قيد الشراء) |
-| 46784 · 46793 · 46556 | `accWithdraw` · `accWithdrawAll` · `accRetry` | «الكل» يعبّي `#ac_w` (`data-all`) · «اطرح للمحفظة» يأكد وينقل (all ⇒ `amount:"all"`) · 🔁 يأكد ويشتري |
-| 45792 · 45801 · 45821 · 46597 | `openWallets` · `testWallet` · `updWallet` · `okxCheck` | 👛 🪙 · 🔑 فحص · ✏️ تحديث · 🔍 بالمحافظ |
+| 46542 | كرت المُراكِم `aretry` | زر 🔁 (فشل الشراء الآلي والمبلغ قيد الشراء) |
+| 46816 · 46825 · 46588 | `accWithdraw` · `accWithdrawAll` · `accRetry` | «الكل» يعبّي `#ac_w` (`data-all`) · «اطرح للمحفظة» يأكد وينقل (all ⇒ `amount:"all"`) · 🔁 يأكد ويشتري |
+| 45824 · 45833 · 45853 · 46629 | `openWallets` · `testWallet` · `updWallet` · `okxCheck` | 👛 🪙 · 🔑 فحص · ✏️ تحديث · 🔍 بالمحافظ |
 
 ## 📒 v3.22.6 — حسابات منتج · 📜 السجلات المفصّلة · 📦 التقرير التشخيصي (اللوحة بس)
 
@@ -1457,12 +1465,12 @@
 | 8674 · 8700 · 8714 | `_hist_window` · `_book_split` · `ledger_tick` | ربح الفترة اللي ما انشافت (عبرت منتصف الليل) ⇒ على أيامه من سجل الصفقات · دورة DCA الشرائي بيومها · قيد بالسجلات لكل ربح |
 | 2824 | `accum_tick` | ياخذ فرق ربح يوم زاد بعدين — بنفس النسبة (`dpct`) |
 | 13363 · 13380 | `_ri_keyset` · `_pv_per_rows` | بوت بلا إعادة استثمار ⇒ التداول = الدفتر بالضبط (العدد من الأرشيف) |
-| 16345 | `alltime_view` | العملات الإجمالي من دفتر العملات بس |
-| 33089 · 33120 | `_books_since` · `books_fresh_start` | «📒 بداية جديدة للحسابات» من اليوم (الزرّين) · `_BOOKS_LOCK` يقفل الدفاتر الثلاثة |
-| 36256 | `ledger_loop` | + `journal_ingest_bots` كل 30 ثانية + أخطاء الحلقة بالسجلات |
-| 37170 | `/api/journal` | GET للسجلات |
-| 50486 · 50585 | `books_audit` · `diag_bundle` | 🧮 تدقيق الحسابات · الحزمة: `README_DIAG.md` · `ACCOUNTING_AUDIT.md` · الدفاتر · `numbers/` · `journal/` |
-| 40165 · 44826 · 44831 | `#page_logs` · `openLogs` · `loadLogs` | صفحة السجلات (`lgRender` · `lgToggle` · `lgCsv`) · زر «📜 السجلات» يمّ «📊 التقارير» |
+| 16370 | `alltime_view` | العملات الإجمالي من دفتر العملات بس |
+| 33114 · 33145 | `_books_since` · `books_fresh_start` | «📒 بداية جديدة للحسابات» من اليوم (الزرّين) · `_BOOKS_LOCK` يقفل الدفاتر الثلاثة |
+| 36286 | `ledger_loop` | + `journal_ingest_bots` كل 30 ثانية + أخطاء الحلقة بالسجلات |
+| 37200 | `/api/journal` | GET للسجلات |
+| 50518 · 50617 | `books_audit` · `diag_bundle` | 🧮 تدقيق الحسابات · الحزمة: `README_DIAG.md` · `ACCOUNTING_AUDIT.md` · الدفاتر · `numbers/` · `journal/` |
+| 40197 · 44858 · 44863 | `#page_logs` · `openLogs` · `loadLogs` | صفحة السجلات (`lgRender` · `lgToggle` · `lgCsv`) · زر «📜 السجلات» يمّ «📊 التقارير» |
 
 **الأوامر (POST):** `_do_POST_inner` يعلّم الطلب (`self._jpost`) و`_json` يكتبه بالسجلات ويّا نتيجته — كل زر بالواجهة ينسجّل لحاله.
 
@@ -1470,10 +1478,10 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 43237 | `openSettings` | قسم «🕺 التسلية» · زر `bStk` ⇒ `STK.toggle()` (`localStorage: dash_stick`) |
-| 47553 | `tick` | ربح جديد ⇒ `STK.cheer()` (ويّا نغمة الربح) |
-| 47609 | `STK` | الوحدة كلها: المنصّات (`SEL` · `plats` · `seen` · `cross`) · المخ (`next` · `hopT` · `climbT` · `hitT`) · الحالات (`step`) · الوضعيات (`target` · `local` · `place`) · الرسم (`draw` · مسح المنطقة المتغيّرة) · الكرة (`ballStep`) · الضرب والشقوق (`hit` — رسم + `el.animate` بس) · المسك (`hitFig` · `pDown/pMove/pUp` · `eat` · `noSel` · `tStart`) · `start/stop` |
-| 48068 | الإقلاع | `STK.boot()` بعد `tick();schedPoll();applyTheme()` |
+| 43269 | `openSettings` | قسم «🕺 التسلية» · زر `bStk` ⇒ `STK.toggle()` (`localStorage: dash_stick`) |
+| 47585 | `tick` | ربح جديد ⇒ `STK.cheer()` (ويّا نغمة الربح) |
+| 47641 | `STK` | الوحدة كلها: المنصّات (`SEL` · `plats` · `seen` · `cross`) · المخ (`next` · `hopT` · `climbT` · `hitT`) · الحالات (`step`) · الوضعيات (`target` · `local` · `place`) · الرسم (`draw` · مسح المنطقة المتغيّرة) · الكرة (`ballStep`) · الضرب والشقوق (`hit` — رسم + `el.animate` بس) · المسك (`hitFig` · `pDown/pMove/pUp` · `eat` · `noSel` · `tStart`) · `start/stop` |
+| 48100 | الإقلاع | `STK.boot()` بعد `tick();schedPoll();applyTheme()` |
 
 **قواعد:** لوحة الرسم `pointer-events:none` z-index 70 (تحت الصفحات 80 والنوافذ 120) · ينمسك من خطوطه بس · ولا class/style يتغيّر على عناصر اللوحة. المصدر المقروء `stick.js` بالأدوات ويرجع للوحة بـ`reembed.py`.
 
@@ -1481,11 +1489,11 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 39132 | `.stats` · `.st` (CSS) | الخانة 48 بكسل (حشو 5/12 · الاسم 11 · الرقم 18 · المسافة 6) |
-| 39742 | `header` · `#mbar` (CSS) | الشريط العلوي `position:relative` بكل الشاشات (كان `sticky`) · الشريط الرفيع بالحاسوب هم بعد ما يطلع الشريط (`body.pastTop`) |
-| 40091 | `#mbar` (HTML) | النبض · 🔄 `mTrade` (جديد) · 💵 `mTotal` · 📅 `mToday` · 🛡️ `mGuard` |
-| 41432 | `updTop` | انشال بناء `#hbar` (وُزّع · الرصيد · الرفض · الخلل) · زر 🛡️ الرقابة يعدّ `health_bad` + `audit_bad` ويّا تنبيهات الرقابة · `mTrade` |
-| 46660 · 46701 | `accEdit` · `accAlloc` | رابط «📊 التوزيع» بنافذة المُراكِم ⇒ نافذة المحاسبة (كان بابها شارة «وُزّع») |
+| 39164 | `.stats` · `.st` (CSS) | الخانة 48 بكسل (حشو 5/12 · الاسم 11 · الرقم 18 · المسافة 6) |
+| 39774 | `header` · `#mbar` (CSS) | الشريط العلوي `position:relative` بكل الشاشات (كان `sticky`) · الشريط الرفيع بالحاسوب هم بعد ما يطلع الشريط (`body.pastTop`) |
+| 40123 | `#mbar` (HTML) | النبض · 🔄 `mTrade` (جديد) · 💵 `mTotal` · 📅 `mToday` · 🛡️ `mGuard` |
+| 41464 | `updTop` | انشال بناء `#hbar` (وُزّع · الرصيد · الرفض · الخلل) · زر 🛡️ الرقابة يعدّ `health_bad` + `audit_bad` ويّا تنبيهات الرقابة · `mTrade` |
+| 46692 · 46733 | `accEdit` · `accAlloc` | رابط «📊 التوزيع» بنافذة المُراكِم ⇒ نافذة المحاسبة (كان بابها شارة «وُزّع») |
 
 ## 📚 v3.22.3 — رياضيات الأرباح: محرّك أيام واحد · الشهري طويل المدى · أفضل يوم واحد · الإجماليات من الدفتر · الموبايل بالعرض (اللوحة بس)
 
@@ -1495,13 +1503,13 @@
 | 13440 | `_arc_live` | الأرشيف + سجل الصفقات الحي (دمج بالأكبر بلا كتابة) ⇒ بيعة اليوم تبين فوراً |
 | 13460 | `profit_view` | لوحة التقارير — على المحرّك · `tick=` · صف «غير موزّع» · المحذوف السالب ينعرض (مجموع الصفوف = الإجمالي) |
 | 14692 | `trade_period` | تقارير تيليغرام والشريط اليوم — **على المحرّك نفسه** (كان قاعدة ثانية للبوت بلا إعادة استثمار) · نفس المفاتيح |
-| 16345 | `alltime_view` | المحرر والتداول الإجمالي من `trade_book` · 💠 داخل الأوامر/للمُراكِم والعملات مثل قبل · `cards` |
-| 17327 · 17330 | `_TB_CACHE` · `trade_book` | الإجماليات (مجموع كل الأيام · مجموع الدفتر) · متوسط اليوم (آخر 30) · الشهري (كل التاريخ ÷ أيامه × 30) · أفضل يوم (كل التاريخ) — كاش 60 ثانية |
-| 17412 | `trade_stats` | من `trade_book` (`avg` · `month` · `span` · `span_all` · `best`) |
-| 17436 | `trade_now` | + `cards` |
-| 39151 | CSS الموبايل | `.stats` صفّين × خمسة بعرض 136 بكسل · تنسحب داخل الشريط · حافة تتلاشى · الاسم سطرين |
-| 41432 | `updTop` | الإجمالي من `trade.trade_all` · تلميحات الإجماليات والشهري والمتوسط وأفضل يوم |
-| 44899 | `pcKpi` | الشهري وأفضل يوم من `DATA.stats` (نفس الشريط) · الإجمالي من `trade.trade_all` |
+| 16370 | `alltime_view` | المحرر والتداول الإجمالي من `trade_book` · 💠 داخل الأوامر/للمُراكِم والعملات مثل قبل · `cards` |
+| 17352 · 17355 | `_TB_CACHE` · `trade_book` | الإجماليات (مجموع كل الأيام · مجموع الدفتر) · متوسط اليوم (آخر 30) · الشهري (كل التاريخ ÷ أيامه × 30) · أفضل يوم (كل التاريخ) — كاش 60 ثانية |
+| 17437 | `trade_stats` | من `trade_book` (`avg` · `month` · `span` · `span_all` · `best`) |
+| 17461 | `trade_now` | + `cards` |
+| 39183 | CSS الموبايل | `.stats` صفّين × خمسة بعرض 136 بكسل · تنسحب داخل الشريط · حافة تتلاشى · الاسم سطرين |
+| 41464 | `updTop` | الإجمالي من `trade.trade_all` · تلميحات الإجماليات والشهري والمتوسط وأفضل يوم |
+| 44931 | `pcKpi` | الشهري وأفضل يوم من `DATA.stats` (نفس الشريط) · الإجمالي من `trade.trade_all` |
 
 **القاعدة:** أي رقم ربح جديد ⇒ من `_pv_per_rows` (أو `trade_book`/`profit_view`/`trade_period` اللي فوقه) — ولا حساب أيام ثاني. الفحص: `d16_math.py` (30 فحص مقابل حساب مستقل).
 
@@ -1514,18 +1522,18 @@
 | 13460 | `profit_view` | DCA الشرائي بوت حي (كان «محذوف») · الأسماء: العملة · النوع (· المجلد لو نفس النوع) · عدد الدورات من الدفتر · `tot.coins` للفترة |
 | 14778 | `_PV_TYPE_ALL` | لانهائية · مدى · بلس · DCA شرائي · DCA بيعي |
 | 14782 · 14847 | `coin_ledger_tick` · `coins_period` | 🪙 ربح DCA البيعي (`cycles_log`) + عملة إعادة الاستثمار (طابور التسليم) — كل حدث مرة بمعرّفه · بيومه · يبقى بعد الحذف |
-| 16345 · 17322 | `alltime_view` · `_tp_alltime` | الإجماليات = الحي + المحذوف (المحرر · 💠 داخل الأوامر · 💠 للمُراكِم · العملات) |
-| 17412 | `trade_stats` | (v3.22.3: صار من `trade_book` — شوف فوق) |
-| 17420 | `_bot_label` | اسم البوت بالتقرير (النوع · محذوف؟) |
-| 17436 | `trade_now` | + `rel_all` · `trade_all` · `coins_all` |
-| 17459 | `build_report` | كل بوت بسطره لو العملة بيها أكثر من بوت (بيعات/دورات) · قسم «🪙 الربح المحرّر بالعملات» · إجمالي العملات |
-| 29388 · 33020 | `_gone_archive` · `delete_bot` | لحظة الحذف: يلحّق الدفترين والأرشيف ثم يحفظ أرقام البوت الكلية |
-| 36256 | `ledger_loop` | + `coin_ledger_tick` كل 30 ثانية |
-| 39132 | `.stats` · `.st` (CSS) | خمسة × اثنين متساوية (الموبايل: v3.22.3 صفّين بالعرض — شوف فوق) |
-| 40039 | `#stats` (HTML) | العشر خانات (بدل البطاقات الخمس + أوامر المنصة) |
-| 41388 · 41391 · 41399 | `fmtCoin` · `rotSet`/`rotDraw` · `coinsModal` | تقليب خانات العملات كل ~3 ثواني · نافذة العملات |
-| 41432 | `updTop` | يعبّي الخانات · شيلت رقاقة 🪙 DCA (صارت بخانتي العملات) |
-| 44899 | `pcKpi` | نفس العشر خانات بالتقارير (الفترة فوق · الإجمالي تحت) |
+| 16370 · 17347 | `alltime_view` · `_tp_alltime` | الإجماليات = الحي + المحذوف (المحرر · 💠 داخل الأوامر · 💠 للمُراكِم · العملات) |
+| 17437 | `trade_stats` | (v3.22.3: صار من `trade_book` — شوف فوق) |
+| 17445 | `_bot_label` | اسم البوت بالتقرير (النوع · محذوف؟) |
+| 17461 | `trade_now` | + `rel_all` · `trade_all` · `coins_all` |
+| 17484 | `build_report` | كل بوت بسطره لو العملة بيها أكثر من بوت (بيعات/دورات) · قسم «🪙 الربح المحرّر بالعملات» · إجمالي العملات |
+| 29413 · 33045 | `_gone_archive` · `delete_bot` | لحظة الحذف: يلحّق الدفترين والأرشيف ثم يحفظ أرقام البوت الكلية |
+| 36286 | `ledger_loop` | + `coin_ledger_tick` كل 30 ثانية |
+| 39164 | `.stats` · `.st` (CSS) | خمسة × اثنين متساوية (الموبايل: v3.22.3 صفّين بالعرض — شوف فوق) |
+| 40071 | `#stats` (HTML) | العشر خانات (بدل البطاقات الخمس + أوامر المنصة) |
+| 41420 · 41423 · 41431 | `fmtCoin` · `rotSet`/`rotDraw` · `coinsModal` | تقليب خانات العملات كل ~3 ثواني · نافذة العملات |
+| 41464 | `updTop` | يعبّي الخانات · شيلت رقاقة 🪙 DCA (صارت بخانتي العملات) |
+| 44931 | `pcKpi` | نفس العشر خانات بالتقارير (الفترة فوق · الإجمالي تحت) |
 
 ## 🏁 v3.22.1 — DCA: آخر دورة · الجدولين الصافيين · رسم الكرت · طريق الربح (ح٤ ح٥ ح٦ ح٧)
 
@@ -1541,16 +1549,16 @@
 | 7123 | `overview` | دولار الشرائي داخل «الربح المحرر» و«اليوم» · رقاقة 🪙 DCA للبيعي بس |
 | 8541 | `_dca_finish_scan` | ح٤: `finished` ⇒ `stop_bot` (يطفّي الحارس) + تيليگرام/🔔 مرة وحدة (من حلقة الحارس) |
 | 8714 | `ledger_tick` | ح٧: الشرائي من `cycles_log` ⇒ الدفتر اليومي (كل دورة مرة · `dca_seen`) |
-| 27131 | `compute_dca_table` | ح٥: صافي بعد العمولة · المسافتين · القيمة · المجموع · رأس المال · التغطية وتحذيرها · الدرع يغيّر العمولة |
-| 33269 | `control` (`start`) | يمسح `stop_after_cycle` قبل الإطلاق |
-| 33437 | `control` (`last_on`/`last_off`) | ح٤: حقل `stop_after_cycle` بـ`save_state_keys` |
-| 38604 · 38608 | `.dcaopts` · `.dcalast` · `.dcaviz` (CSS) | صف الدرع + آخر دورة · صندوق الرسم |
-| 42871 · 42878 | كرت DCA (`viz` · `dlast`) | الرسم بدل الشريط · زر «🏁 آخر دورة ويخرج» |
-| 42985 | `updDcaCard` | `dcaViz` · نص زر آخر دورة · «🏁» بسطر الحالة · `finished` |
-| 43003 | `dcaViz` (JS) | ح٦: سلم عمودي SVG — المستويات بحالتها · المتوسط · الخروج ومنطقته · الآن · قمة/قاع الدرع · أسماء بلا تراكب |
-| 43038 | `dcaLast` (JS) | نافذة تأكيد/إلغاء آخر دورة |
-| 43079 | `dcaTable` (JS) | ح٥: جدول الدورة الحي (كان فارغ) |
-| 46937 | `dcaPreview` (JS) | ح٥: جدول الخطة الصافي + الخلاصة + التحذيرات |
+| 27156 | `compute_dca_table` | ح٥: صافي بعد العمولة · المسافتين · القيمة · المجموع · رأس المال · التغطية وتحذيرها · الدرع يغيّر العمولة |
+| 33294 | `control` (`start`) | يمسح `stop_after_cycle` قبل الإطلاق |
+| 33462 | `control` (`last_on`/`last_off`) | ح٤: حقل `stop_after_cycle` بـ`save_state_keys` |
+| 38634 · 38638 | `.dcaopts` · `.dcalast` · `.dcaviz` (CSS) | صف الدرع + آخر دورة · صندوق الرسم |
+| 42903 · 42910 | كرت DCA (`viz` · `dlast`) | الرسم بدل الشريط · زر «🏁 آخر دورة ويخرج» |
+| 43017 | `updDcaCard` | `dcaViz` · نص زر آخر دورة · «🏁» بسطر الحالة · `finished` |
+| 43035 | `dcaViz` (JS) | ح٦: سلم عمودي SVG — المستويات بحالتها · المتوسط · الخروج ومنطقته · الآن · قمة/قاع الدرع · أسماء بلا تراكب |
+| 43070 | `dcaLast` (JS) | نافذة تأكيد/إلغاء آخر دورة |
+| 43111 | `dcaTable` (JS) | ح٥: جدول الدورة الحي (كان فارغ) |
+| 46969 | `dcaPreview` (JS) | ح٥: جدول الخطة الصافي + الخلاصة + التحذيرات |
 
 **المحركان** (أسطر v3.22.1):
 
@@ -1570,17 +1578,17 @@
 |---|---|---|
 | 44 | `APP_VERSION` | 3.22.0 |
 | 1507 | `_dca_snapshot` | أمان المجمّع بعدد مستوياته (`ns`) · `total_net` (القديم ينقدّر بالآخذ) · ربح «لو أغلقت الآن» صافي بعد العمولتين · `trail_on`/`trail_pct`/`trail_peak`/`trail_tp` |
-| 27659 | `deploy_dca` | `trail_on` · `trail_pct` (0.05–5 · افتراضي 0.3) بالإعدادات |
-| 33427 | `control` (`buy_now`) | مسموح بمرحلة الإغلاق كمان (`buying`) |
-| 33547 | `control` (`trail_on`/`trail_off`) | الدرع من الكرت — `save_state_keys` بحقل `trail_on` بس |
-| 36111 | `notifier_loop` (DCA) | رسالة الدورة: الشرائي بالدولار (اشترى/كلّف/باعها) · الإشارة الحقيقية · «صافي بعد العمولة» · «إغلاق يدوي» |
-| 38614 | `.dcashield` (CSS) | زر الدرع (مطفي · `.on` أخضر) |
-| 42878 · 42896 | كرت DCA (`dtrail`) | زر الدرع تحت زر الإغلاق ⇒ `dcaShield` |
-| 42992 | `updDcaCard` (`trk`) | سطر الحالة: «🛡️ يتتبّع القمة/القاع X» · «🎯 يتتبّع … للشراء/للبيع» · نص الزر وحالته |
-| 43044 | `dcaShield` (JS) | نافذة تأكيد التشغيل/الإطفاء بالشرح ⇒ `ctl(dir,'trail_on'/'trail_off')` |
-| 43041 | `dcaBuyNow` (JS) | الوصف بالصافي (`total_net`) |
-| 42920 · 43071 | `dcaLadderInline` · `dcaLadder` | المخزون بالدرع: «🛡️ بالذاكرة — الدرع يتتبّعها» |
-| 46829 · 46934 | `openDeployDca` · `dcaFormBody` | مربّع «🛡️ درع الحركة القوية» + خانة النسبة (تظهر لما ينختار) |
+| 27684 | `deploy_dca` | `trail_on` · `trail_pct` (0.05–5 · افتراضي 0.3) بالإعدادات |
+| 33452 | `control` (`buy_now`) | مسموح بمرحلة الإغلاق كمان (`buying`) |
+| 33572 | `control` (`trail_on`/`trail_off`) | الدرع من الكرت — `save_state_keys` بحقل `trail_on` بس |
+| 36141 | `notifier_loop` (DCA) | رسالة الدورة: الشرائي بالدولار (اشترى/كلّف/باعها) · الإشارة الحقيقية · «صافي بعد العمولة» · «إغلاق يدوي» |
+| 38644 | `.dcashield` (CSS) | زر الدرع (مطفي · `.on` أخضر) |
+| 42910 · 42928 | كرت DCA (`dtrail`) | زر الدرع تحت زر الإغلاق ⇒ `dcaShield` |
+| 43024 | `updDcaCard` (`trk`) | سطر الحالة: «🛡️ يتتبّع القمة/القاع X» · «🎯 يتتبّع … للشراء/للبيع» · نص الزر وحالته |
+| 43076 | `dcaShield` (JS) | نافذة تأكيد التشغيل/الإطفاء بالشرح ⇒ `ctl(dir,'trail_on'/'trail_off')` |
+| 43073 | `dcaBuyNow` (JS) | الوصف بالصافي (`total_net`) |
+| 42952 · 43103 | `dcaLadderInline` · `dcaLadder` | المخزون بالدرع: «🛡️ بالذاكرة — الدرع يتتبّعها» |
+| 46861 · 46966 | `openDeployDca` · `dcaFormBody` | مربّع «🛡️ درع الحركة القوية» + خانة النسبة (تظهر لما ينختار) |
 
 **المحركان** (`dca.py` · `dca_buy.py` — أسطر v3.22.1):
 
@@ -1612,17 +1620,17 @@
 | 44 | `APP_VERSION` | 3.21.10 |
 | 165 | `save_state_keys` | 🔐 ب٢٨: حقول التحكم بس على أحدث نسخة من ملف الحالة — بصمة الملف قبل القراءة = بعد الكتابة المؤقتة ⇒ استبدال · تغيّرت ⇒ إعادة (20) · الأخيرة بأقصر نافذة (قراءة ⇒ استبدال ⇒ fsync) |
 | 8399 | `stop_bot` | `status` بـ`save_state_keys` (الملف ما موجود ⇒ مثل قبل) |
-| 33433 · 33563 | `control` (DCA: `buy_now` · `pause`/`resume`) | الحقل بس (`manual_buy_now` · `paused`) — المحرك DCA نفسه ما انلمس |
-| 33594 | `control` (`_cpx`) | سعر السوق: `PX` ⇐ `current_price` بملف الحالة |
-| 33603 | `control` (`pause_buy`/`pause_sell`) | ب٢٧: الحد = سعر السوق لحظة الضغط (نفس زر الكرت) · بلا سعر ⇒ العلم القديم (المحرك يثبّته) |
-| 33637 | `control` (`accum_*` بسعر) | ب٢٥: الأرضية ≤ max(السوق، الأرضية الحالية) · السقف ≥ min(السوق، السقف الحالي) · بالجهة الغلط ⇒ تتثبّت + «⚠️» برسالة الرد · بلا سعر ⇒ رفض |
-| 33678 | `control` (الحفظ) | ب٢٨: `save_state_keys` بحقلي الحد والعلم بس (كان `save_json_atomic` للملف كله) |
+| 33458 · 33588 | `control` (DCA: `buy_now` · `pause`/`resume`) | الحقل بس (`manual_buy_now` · `paused`) — المحرك DCA نفسه ما انلمس |
+| 33619 | `control` (`_cpx`) | سعر السوق: `PX` ⇐ `current_price` بملف الحالة |
+| 33628 | `control` (`pause_buy`/`pause_sell`) | ب٢٧: الحد = سعر السوق لحظة الضغط (نفس زر الكرت) · بلا سعر ⇒ العلم القديم (المحرك يثبّته) |
+| 33662 | `control` (`accum_*` بسعر) | ب٢٥: الأرضية ≤ max(السوق، الأرضية الحالية) · السقف ≥ min(السوق، السقف الحالي) · بالجهة الغلط ⇒ تتثبّت + «⚠️» برسالة الرد · بلا سعر ⇒ رفض |
+| 33703 | `control` (الحفظ) | ب٢٨: `save_state_keys` بحقلي الحد والعلم بس (كان `save_json_atomic` للملف كله) |
 | 7230 · 7281 | `_FEED_SKIP` · `feed_all` | ب٣٠: سطرا المحرك «انحسبت بالخفاء» و«] حُجز مستوى» ما يطلعون بمركز 🔔 (يبقون بسجل البوت) — إشعار العبور يطلع مرة وحدة من اللوحة |
-| 35906 · 35914 | `_accx_snap` (`cb` · `cs`) | مجموع العملة المقطوعة (شراء · بيع) لنافذة التأكيد |
-| 41509 | `accumPrompt` (JS) | حد فعّال ⇒ `resumeConfirm` · إيقاف بانتظار البوت ⇒ إلغاؤه · غير فعّال ⇒ نافذة الحد معبّاة بسعر السوق كامل · الحد بالجهة الغلط ⇒ الخادم يثبّته ويرجّع التحذير |
-| 41549 | `resumeConfirm` (JS) | ب٢٦: كم درجة · كم عملة · تدفع/تستلم بالسوق · بأسعار الدرجات · التوفير/الزيادة · عمولة آخذ · دولارك الحر يغطي كم · المحفوظ يرجع بمكانه |
-| 44714 | `gridDetails` (`gd_pb`/`gd_ps`) | ب٢٧: نفس زرّي الكرت (`accumPrompt`) |
-| 44773 | `fillDrawer` (`d_ab`/`d_as`) | نفس الشي (كود ميت — احتياط) |
+| 35936 · 35944 | `_accx_snap` (`cb` · `cs`) | مجموع العملة المقطوعة (شراء · بيع) لنافذة التأكيد |
+| 41541 | `accumPrompt` (JS) | حد فعّال ⇒ `resumeConfirm` · إيقاف بانتظار البوت ⇒ إلغاؤه · غير فعّال ⇒ نافذة الحد معبّاة بسعر السوق كامل · الحد بالجهة الغلط ⇒ الخادم يثبّته ويرجّع التحذير |
+| 41581 | `resumeConfirm` (JS) | ب٢٦: كم درجة · كم عملة · تدفع/تستلم بالسوق · بأسعار الدرجات · التوفير/الزيادة · عمولة آخذ · دولارك الحر يغطي كم · المحفوظ يرجع بمكانه |
+| 44746 | `gridDetails` (`gd_pb`/`gd_ps`) | ب٢٧: نفس زرّي الكرت (`accumPrompt`) |
+| 44805 | `fillDrawer` (`d_ab`/`d_as`) | نفس الشي (كود ميت — احتياط) |
 
 **المحركات** (ب٢٩ · سطر بالرأس + 10 أسطر بكل محرك جرد · DCA وإعادة الاستثمار ولا بايت):
 
@@ -1644,12 +1652,12 @@
 | السطر | الاسم | الدور |
 |---|---|---|
 | 44 | `APP_VERSION` | 3.21.9 |
-| 40037 | الهوية (HTML) | «⚡ The Holy Dashboard» + الإصدار + `#pulse` — مثل قبل v3.21.8 (بلا شعار · بلا Sora) |
-| 39123 | `.hrow` (CSS grid) | 🔔 يمين · الهوية بالوسط · ▶️ ⏹️ يسار · بطاقات الأرباح سطر تحت |
-| 40084 | `.navhint.l` · `.navhint.r` (HTML) | سهمين SVG · `aria-hidden` |
-| 39108 | `.navhint` (CSS) | شفاف · `pointer-events:none` · يبين بـ`.navwrap.hint.ml/.mr` · `show` = 0.45 + حركة 3 مرات (`navHL`/`navHR`) |
-| 47596 | `navSync` (JS) | الباقي بكل جهة (RTL) ⇒ `ml`/`mr` |
-| 47603 | المؤقّت (JS) | بعد ثانيتين: `hint` ثم `show` (يتأخر) |
+| 40069 | الهوية (HTML) | «⚡ The Holy Dashboard» + الإصدار + `#pulse` — مثل قبل v3.21.8 (بلا شعار · بلا Sora) |
+| 39155 | `.hrow` (CSS grid) | 🔔 يمين · الهوية بالوسط · ▶️ ⏹️ يسار · بطاقات الأرباح سطر تحت |
+| 40116 | `.navhint.l` · `.navhint.r` (HTML) | سهمين SVG · `aria-hidden` |
+| 39140 | `.navhint` (CSS) | شفاف · `pointer-events:none` · يبين بـ`.navwrap.hint.ml/.mr` · `show` = 0.45 + حركة 3 مرات (`navHL`/`navHR`) |
+| 47628 | `navSync` (JS) | الباقي بكل جهة (RTL) ⇒ `ml`/`mr` |
+| 47635 | المؤقّت (JS) | بعد ثانيتين: `hint` ثم `show` (يتأخر) |
 
 ---
 
@@ -1667,12 +1675,12 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 35879 | `_accx_afford` | نفس حساب المحرك: K من N · `q_av` = الدولار الحر بعملة التسعير |
-| 35897 · 35918 · 33660 | `_accx_snap` (`ab`/`qa`/`qn`) · `_accx_msg` · `control` (الاستئناف) | الكرت · الإشعار · رسالة الزر |
-| 34145 | `balances_once` | + عملة التسعير (`q_av`) |
-| 41491 | `accChipsOf` (JS) | شارة «💵 يغطي K/N» |
-| 40037 · 39108 | الهوية + `.hrow` (CSS grid) | 🔔 يمين · الهوية بالوسط · ▶️ ⏹️ يسار — (v3.21.9: الهوية رجعت مثل قبل · Sora انشال ⇐ فوق) |
-| 47596 | `navSync` · `.navwrap` (CSS) | (v3.21.9: الأسهم والخط انشالوا ⇐ تلميح `.navhint` فوق) |
+| 35909 | `_accx_afford` | نفس حساب المحرك: K من N · `q_av` = الدولار الحر بعملة التسعير |
+| 35927 · 35948 · 33685 | `_accx_snap` (`ab`/`qa`/`qn`) · `_accx_msg` · `control` (الاستئناف) | الكرت · الإشعار · رسالة الزر |
+| 34170 | `balances_once` | + عملة التسعير (`q_av`) |
+| 41523 | `accChipsOf` (JS) | شارة «💵 يغطي K/N» |
+| 40069 · 39140 | الهوية + `.hrow` (CSS grid) | 🔔 يمين · الهوية بالوسط · ▶️ ⏹️ يسار — (v3.21.9: الهوية رجعت مثل قبل · Sora انشال ⇐ فوق) |
+| 47628 | `navSync` · `.navwrap` (CSS) | (v3.21.9: الأسهم والخط انشالوا ⇐ تلميح `.navhint` فوق) |
 
 ---
 
@@ -1680,16 +1688,16 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 34218 | `STABLE_CCY` · `_WREF` · `WFX` · `BFX` | العملات المستقرة (بلا أثر) · مرجع اليوم بالذاكرة · أثر كل محفظة · حسابات البوتات |
-| 34225 | `_px_ref` · `_px_ref_save` | سعر أول اليوم لكل عملة ⇒ `Holy_PxRefW.json` |
-| 34262 | `_fx_coin` | أثر عملة = الكلي × (السعر − المرجع) |
-| 34277 | `_bot_fx` | حسابات بوتات مو مضافة كمحفظة — عملة كل حساب مرة وحدة |
-| 34145 | `balances_once` | رصيد البوت يتصفّر قبل القراءة + `base_eq` · المحافظ: `tot`/`lock`/`fx`/`pct` + `WFX` |
-| 33685 | `settings_payload` | + `fx` لكل محفظة · `bot_fx` · `fx_day` |
-| 47566 | `fxChip` · `fxRow` · `openWalletView` (JS) | محفظتي: شارة أثر السعر · صف العملة (الكلي · 🔒 المحجوز · النسبة · الأثر) · قسم حسابات البوتات |
-| 43248 | `openSettings` (JS) | قسم «🔔 التنبيهات والصوت»: `sMute` · `sSound` |
-| 47596 | `navSync` · `navNudge` (JS) | صف الأزرار: `#navwrap.ml/.mr` (حافة باهتة + سهم) · تلميحة أول مرة (`nav_peek`) |
-| 40650 | `toggleNotif` (JS) | درج الإشعارات + `#npScrim` + سحب لليمين يسكّر · Esc |
+| 34243 | `STABLE_CCY` · `_WREF` · `WFX` · `BFX` | العملات المستقرة (بلا أثر) · مرجع اليوم بالذاكرة · أثر كل محفظة · حسابات البوتات |
+| 34250 | `_px_ref` · `_px_ref_save` | سعر أول اليوم لكل عملة ⇒ `Holy_PxRefW.json` |
+| 34287 | `_fx_coin` | أثر عملة = الكلي × (السعر − المرجع) |
+| 34302 | `_bot_fx` | حسابات بوتات مو مضافة كمحفظة — عملة كل حساب مرة وحدة |
+| 34170 | `balances_once` | رصيد البوت يتصفّر قبل القراءة + `base_eq` · المحافظ: `tot`/`lock`/`fx`/`pct` + `WFX` |
+| 33710 | `settings_payload` | + `fx` لكل محفظة · `bot_fx` · `fx_day` |
+| 47598 | `fxChip` · `fxRow` · `openWalletView` (JS) | محفظتي: شارة أثر السعر · صف العملة (الكلي · 🔒 المحجوز · النسبة · الأثر) · قسم حسابات البوتات |
+| 43280 | `openSettings` (JS) | قسم «🔔 التنبيهات والصوت»: `sMute` · `sSound` |
+| 47628 | `navSync` · `navNudge` (JS) | صف الأزرار: `#navwrap.ml/.mr` (حافة باهتة + سهم) · تلميحة أول مرة (`nav_peek`) |
+| 40682 | `toggleNotif` (JS) | درج الإشعارات + `#npScrim` + سحب لليمين يسكّر · Esc |
 
 ---
 
@@ -1738,9 +1746,9 @@
 | 12914 | `guard_view` ⇒ `qa` | للنافذة |
 | 13039 | `guard_selfcheck` | ثوابته: خط الأساس رقم · ولا عدّاد سالب |
 | 13068 | `guard_report_lines` | يضيف قسم التدقيق |
-| 50585 | `diag_bundle` | `qty_audit.json` |
-| 50284 | `main` | يشغّل `qa_sample_loop` ويّا الرقابة |
-| 44213 | `guardRender` (JS) | قسم «🧮 تدقيق الكميات»: صف لكل عملة · فروق الحجم · مشاكل السجلات |
+| 50617 | `diag_bundle` | `qty_audit.json` |
+| 50316 | `main` | يشغّل `qa_sample_loop` ويّا الرقابة |
+| 44245 | `guardRender` (JS) | قسم «🧮 تدقيق الكميات»: صف لكل عملة · فروق الحجم · مشاكل السجلات |
 
 **الحالة بـ`Holy_Guard.json` ⇒ `qa`:** `c[محفظة:عملة]` (`S0` خط الأساس · `isig` بصمة المخزون · `bsig` البوتات · `inj`/`invs` العدّادات · `tb` تنفيذات الشراء النص منفّذ ·
 `linv`/`invf`/`igl` أوامر المخزون · `usf` بيع برقم ما شفناه · `q2` · `n`/`first`/`d` التأكيد · `drift`) · `sz` فروق الحجم · `b` مشاكل السجلات · `view` للعرض.
@@ -1799,15 +1807,15 @@
 | 138 | `_dir_sync` | 🔌 fsync للمجلد بعد `os.replace` (ويندوز: يتجاوز) |
 | 152 | `save_json_atomic` | مؤقت + fsync + استبدال + تثبيت المجلد |
 | 1064 | `bot_snapshot` ⇒ `accx` | لقطة الكرت: عدّاد الإيقاف |
-| 35897 | `_accx_snap` | `nb`/`ub` شراء مقطوع + مبلغه · `ns`/`us` بيع · `kb`/`ks` كل المحفوظ (يرجع بأماكنه) |
-| 33654 | `control` (الاستئناف) | «N بأمر واحد (≈ X$) · M ترجع أوامر بأماكنها» |
-| 41471 | `accLbls` (JS) | اسما زري الكرت (نفس الحساب بالتحديث وبعد الضغط) |
-| 41474 | `accBtnSync` (JS) | يبدّل الاسم فوراً بعد الضغط |
-| 41491 | `accChipsOf` (JS) | الشارة: وقت الإيقاف المقطوع بس · بلا إيقاف (حجوزات المدى) مثل قبل |
-| 41509 | `accumPrompt` (JS) | إيقاف (نافذة الحد) / استئناف فوري · تحديث محلي فوري |
-| 38190 | أزرار كرت الجرد | `accumPrompt(botOf(b.dir)||b, …)` — الحالة الحالية |
-| 39792 · 39797 | أزرار كرت DCA | الشراء الفوري/الجدول/السلم بالأرقام الحالية · ⏸/▶️ بالحالة الحالية ويتبدّل فوراً |
-| 44639 | `gridDetails` (JS) | «▶️ استئناف (N)» · «▶️ إلغاء الإيقاف» للإيقاف المعلّق |
+| 35927 | `_accx_snap` | `nb`/`ub` شراء مقطوع + مبلغه · `ns`/`us` بيع · `kb`/`ks` كل المحفوظ (يرجع بأماكنه) |
+| 33679 | `control` (الاستئناف) | «N بأمر واحد (≈ X$) · M ترجع أوامر بأماكنها» |
+| 41503 | `accLbls` (JS) | اسما زري الكرت (نفس الحساب بالتحديث وبعد الضغط) |
+| 41506 | `accBtnSync` (JS) | يبدّل الاسم فوراً بعد الضغط |
+| 41523 | `accChipsOf` (JS) | الشارة: وقت الإيقاف المقطوع بس · بلا إيقاف (حجوزات المدى) مثل قبل |
+| 41541 | `accumPrompt` (JS) | إيقاف (نافذة الحد) / استئناف فوري · تحديث محلي فوري |
+| 38220 | أزرار كرت الجرد | `accumPrompt(botOf(b.dir)||b, …)` — الحالة الحالية |
+| 39824 · 39829 | أزرار كرت DCA | الشراء الفوري/الجدول/السلم بالأرقام الحالية · ⏸/▶️ بالحالة الحالية ويتبدّل فوراً |
+| 44671 | `gridDetails` (JS) | «▶️ استئناف (N)» · «▶️ إلغاء الإيقاف» للإيقاف المعلّق |
 
 **المحركات:**
 
@@ -1837,15 +1845,15 @@
 
 | السطر | الاسم | الدور |
 |---|---|---|
-| 35786 | `_ACCX` · `_ACCX_FILE_KEY` · `DASH_EVENTS` | الدرجات المبلّغة لكل بوت/جهة (بملف `Holy_Notify.json` مفتاح `__accx__`) · أحداث اللوحة لمركز 🔔 |
-| 35791 | `_px_s` | سعر للعرض بأرقامه المعنوية (الرخيصة ما تصير 0.0000) |
-| 35806 | `_accx_ok` | نفس قيود المحرك وقت الاستئناف: الشراء فوق أدنى سعر · النطاق داخل حدّيه |
-| 35864 | `_accx_levels` | المقطوع بس من المخزن (شراء ≥ السعر · بيع ≤ السعر) |
-| 35918 | `_accx_msg` | (رسالة تيليگرام، سطر 🔔): العدد · المعدل الموزون · الكمية والمبلغ · لو تستأنف هسه · العمولة |
-| 33434 · 33564 | `_accx_state` · `_accx_save` | تحميل كسول من الملف · حفظ بس لو تغيّر (والبوتات المحذوفة تنشال) |
-| 36003 | `_accx_tick` | مرة وحدة لكل درجة بكل إيقاف · تنتسى الدرجة اللي طلعت من المخزن · الإيقاف يخلص/الحد يتغيّر ⇒ يبدي من جديد |
-| 36071 | `_dash_event` | يضيف لـ`DASH_EVENTS` (آخر 40) |
-| 36078 | `notifier_loop` | ينادي `_accx_tick` لكل بوت جرد (بدل «📦 مخزن الشراء — المخزون») · `_accx_save` بآخر كل دورة |
+| 35816 | `_ACCX` · `_ACCX_FILE_KEY` · `DASH_EVENTS` | الدرجات المبلّغة لكل بوت/جهة (بملف `Holy_Notify.json` مفتاح `__accx__`) · أحداث اللوحة لمركز 🔔 |
+| 35821 | `_px_s` | سعر للعرض بأرقامه المعنوية (الرخيصة ما تصير 0.0000) |
+| 35836 | `_accx_ok` | نفس قيود المحرك وقت الاستئناف: الشراء فوق أدنى سعر · النطاق داخل حدّيه |
+| 35894 | `_accx_levels` | المقطوع بس من المخزن (شراء ≥ السعر · بيع ≤ السعر) |
+| 35948 | `_accx_msg` | (رسالة تيليگرام، سطر 🔔): العدد · المعدل الموزون · الكمية والمبلغ · لو تستأنف هسه · العمولة |
+| 33459 · 33589 | `_accx_state` · `_accx_save` | تحميل كسول من الملف · حفظ بس لو تغيّر (والبوتات المحذوفة تنشال) |
+| 36033 | `_accx_tick` | مرة وحدة لكل درجة بكل إيقاف · تنتسى الدرجة اللي طلعت من المخزن · الإيقاف يخلص/الحد يتغيّر ⇒ يبدي من جديد |
+| 36101 | `_dash_event` | يضيف لـ`DASH_EVENTS` (آخر 40) |
+| 36108 | `notifier_loop` | ينادي `_accx_tick` لكل بوت جرد (بدل «📦 مخزن الشراء — المخزون») · `_accx_save` بآخر كل دورة |
 | 7267 | `feed_all` | يضم `DASH_EVENTS` لمركز الإشعارات الداخلي |
 
 **المحركات:** `_min_guard` — لانهائي س694 · نطاق س706 · بلس س709 ·
@@ -1873,8 +1881,8 @@
 | `start_bot` | 2682 | 2787 | 2782 | أساس الدمج + قراءة اللوحة كل حلقة |
 | تمديد البيع (بلس بس) | — | — | 2735 | ➕ ما يحط بيع تحت سعر السوق |
 
-**اللوحة:** `control` (س27823) — `pause_buy`/`pause_sell` = إيقاف بس · `accum_buy`/`accum_sell` بلا سعر = استئناف بس، بسعر = تفعيل/تحديث الحد ·
-الواجهة: `accumPrompt` (س40512) · أزرار الكرت (س39393) · `gridDetails` (س43806).
+**اللوحة:** `control` (س27848) — `pause_buy`/`pause_sell` = إيقاف بس · `accum_buy`/`accum_sell` بلا سعر = استئناف بس، بسعر = تفعيل/تحديث الحد ·
+الواجهة: `accumPrompt` (س40544) · أزرار الكرت (س39425) · `gridDetails` (س43838).
 **قاعدة:** أي حقل تحكّم جديد تكتبه اللوحة بملف الحالة ⇒ ينضاف لـ`_CTL_KEYS` بالمحركات، وإلا حفظ المحرك يمسحه.
 
 ---
@@ -1894,9 +1902,9 @@
 | 623 | `_dca_snapshot` | بيانات كرت DCA: المتوسط، الهدف، تقدّم الدورة، الربح اللحظي لو اشترى الآن |
 | 532 | `bot_snapshot` |  |
 
-**الواجهة (`HTML_PAGE` س36857):** `:root` متغيّرات الألوان (`--X-rgb` + المشتقة) · `html[data-theme="…"]` (س37808) · `html.lite` (س37859) ·
-سكربت الثيم قبل الرسم بأول `<head>` · دوال: `uiTheme` · `applyTheme` · `setTheme` · `tvTheme`/`tvBg` · `uiLite`/`uiLiteToggle` · `pollMs`/`setPoll` · `schedPoll` · `wsCoins` (س45641) · `pcPal` (س43739) ·
-الإعدادات: «🎨 المظهر» + «⚡ الخفة والأداء» داخل `openSettings` (س40746).
+**الواجهة (`HTML_PAGE` س36887):** `:root` متغيّرات الألوان (`--X-rgb` + المشتقة) · `html[data-theme="…"]` (س37838) · `html.lite` (س37889) ·
+سكربت الثيم قبل الرسم بأول `<head>` · دوال: `uiTheme` · `applyTheme` · `setTheme` · `tvTheme`/`tvBg` · `uiLite`/`uiLiteToggle` · `pollMs`/`setPoll` · `schedPoll` · `wsCoins` (س45673) · `pcPal` (س43771) ·
+الإعدادات: «🎨 المظهر» + «⚡ الخفة والأداء» داخل `openSettings` (س40778).
 **قاعدة:** أي لون جديد = متغيّر (`var(--x)` أو `rgb(var(--x-rgb)/ش)`) — ما يُكتب سداسي ثابت.
 
 ---
@@ -1922,8 +1930,8 @@
 | 8718 | `do_GET` |  |
 
 **المسارات:** `GET /api/profit?days=N` (1-365) ⇒ `profit_view` · `GET /api/report.html?days=N` ⇒ `report_html` (مرفق) — بـ`do_GET` ورا الجلسة والـPIN.
-**الواجهة (`HTML_PAGE` س36857):** لوحة `#pcPanel` بصفحة التقارير · `loadProfit` (س43749) · `pcKpi` · `pcBars` · `pcTipShow/Hide` · `pcDonut` · `pcTable` · `pcTblToggle` ·
-`dlFile` (س43822: تنزيل بالـfetch ويّا الجلسة والـPIN — md · zip · التقرير المصوّر) · `drawSpark` (يقبل `{d,v}`). **كل أصناف الچارت `pc-*`** (صنف `.seg` عام قديم يخرّب SVG).
+**الواجهة (`HTML_PAGE` س36887):** لوحة `#pcPanel` بصفحة التقارير · `loadProfit` (س43781) · `pcKpi` · `pcBars` · `pcTipShow/Hide` · `pcDonut` · `pcTable` · `pcTblToggle` ·
+`dlFile` (س43854: تنزيل بالـfetch ويّا الجلسة والـPIN — md · zip · التقرير المصوّر) · `drawSpark` (يقبل `{d,v}`). **كل أصناف الچارت `pc-*`** (صنف `.seg` عام قديم يخرّب SVG).
 **المصادر:** `Holy_Reinvest.json` → `bots[k].daily{n,r,c}` (ربح التداول بيومه) · `Holy_Ledger.json` → `[k].daily` (المحرر؛ قبل الأرشيف فقط).
 
 ---
@@ -2434,486 +2442,486 @@
 | 15431 | `trade_now` | 🔄 للشريط العلوي: ربح التداول اليوم ومكوّناته + مكوّنات إجمالي التداول. |
 | 15442 | `_tp_range` | الفترة بالضبط: يومي = أمس · أسبوعي = آخر 7 أيام كاملة · شهري = **الشهر الميلادي الماضي كاملاً**. |
 | 15454 | `build_report` | 📊 التقرير اليومي/الأسبوعي/الشهري — ربح التداول (بدون + 💠) لكل عملة ولكل يوم + الربح المحرر. |
-| 15567 | `reinvest_report` | 💠 ملخّص إعادة الاستثمار (زر اللوحة) — نفس أرقام التقرير الرئيسي بالضبط، Markdown. |
-| 15597 | `_tp_chunks` | حد تيليغرام 4096 حرف — نقسّم على حدود الأسطر. |
-| 15611 | `_tg_report` | 📨 إرسال تقرير بأمان: يتقسّم تحت حد تيليغرام · ولو تيليغرام رفض التنسيق ينرسل نصاً عادياً — ما يضيع. |
-| 15630 | `_key_type` | 🔗 نوع بوت من مفتاح الدفتر — الحي من إعداداته · المحذوف من سطره بالدفتر أو سجل المحذوفات |
-| 15647 | `bot_day_events` | 🧾 v3.26.4: كل صفقة لبوت واحد بيوم — **من نفس المصدر اللي ينحسب منه رقمه** (فالسجل يجمع للرقم دائماً) |
-| 15748 | `trade_log` | 🧾 سجل ربح اليوم (ضغطة 🔄 ربح التداول): الملخص من `trade_period` (نفس رقم الشريط) · لكل بوت رقمه وسطور |
-| 15819 | `released_log` | 💵 الربح المحرر اليوم: من وين جا (كل بوت) · وين راح يروح (المُراكِم) · وحركة آخر 7 أيام. |
-| 15865 | `flow_days` | 💵 حركة الأموال المحررة — آخر n يوم منتهٍ: كم تحرر · نصيب كل مُراكِم · كم بقى لك · وشنو انشرى فعلاً. |
-| 15894 | `_flow_lines` | 💵 قسم «حركة الأموال المحررة» بالتقرير اليومي — آخر 7 أيام: من وين وين راحت. |
-| 15921 | `ticker_cfg` | ⚙️ إعدادات الشريط من ملف الإعدادات الرئيسي — العملة بلا زوج تنكمل تلقائياً بـUSDT. |
-| 15939 | `ticker_fetch` | 📡 سعر وتغير 24 ساعة لكل عملة بالشريط — OKX العام ثم Binance احتياطاً (قراءة عامة بلا مفاتيح). |
-| 15971 | `ticker_view` |  |
-| 15982 | `_ind_candles` | 🕯️ شموع الساعة (7 أيام) — قراءة عامة: OKX ثم Binance. ترجع من الأقدم للأحدث. |
-| 16006 | `_ema` |  |
-| 16016 | `_rsi` | 📉 مؤشر القوة النسبية — فوق 70 مشترى زايد · تحت 30 مباع زايد (تهدئة بطريقة وايلدر). |
-| 16035 | `_atr_pct` | 🌊 متوسط حركة الساعة كنسبة من السعر — كل ما زاد، الشبكة تاكل درجات أكثر. |
-| 16046 | `indic_cfg` |  |
-| 16051 | `indic_fetch` | 📊 لكل عملة مختارة: الاتجاه · القوة النسبية · حركة الساعة · موقع السعر بمدى 7 أيام + مؤشر الخوف والطم |
-| 16088 | `_fng_ar` | تصنيف مؤشر الخوف والطمع بالعربي. |
-| 16169 | `_news_parse` | 📰 RSS 2.0 · Atom · RSS 1.0 (RDF) ⇒ [(العنوان · الرابط · الوقت)] — النص نص فقط (يُهرَّب عند العرض) ·  |
-| 16208 | `news_fetch` | 📥 كل المصادر مرة (كل 15 دقيقة) ⇒ آخر 72 ساعة |
-| 16230 | `news_build` | 🧩 القصص المهمة: على موضوعاتنا + مصدران موثوقان للقصة نفسها (تشابه الكلمات · خلال 36 ساعة) أو جهة رسم |
-| 16275 | `news_tick` | ⏱️ كل دقيقة من حلقته — الجلب كل 15 دقيقة · قصة أصبحت مهمة ⇒ إشعار (الحد اليومي · موضوع واحد كل 6 ساع |
-| 16318 | `news_view` | 🗞️ GET /api/news — القصص المهمة (آخر 72 ساعة) بلغة البرنامج + المصادر + الإعدادات |
-| 16337 | `news_set` |  |
-| 16355 | `news_tape` | 📰 الشريط: قصص آخر 24 ساعة المهمة (3 على الأكثر) |
-| 16366 | `news_loop` |  |
-| 16392 | `early_fetch_pm` | 🎲 أسواق التوقعات (Polymarket — عام): أحداث موضوعاتنا الأكثر تداولاً (لا رهانات «السعر فوق/تحت») · اح |
-| 16441 | `early_build` |  |
-| 16457 | `early_tick` | ⏱️ من حلقة الأخبار — كل 30 دقيقة · قفزة سوق توقعات ⇒ إشعار واحد للحدث في اليوم · الحد اليومي وساعات  |
-| 16505 | `early_view` | ⚡ GET /api/early — أسواق التوقعات + الإعدادات |
-| 16511 | `early_tape` | 📰 الشريط: قفزات أسواق التوقعات (آخر يوم) |
-| 16525 | `tape_items` | 📰 v3.36.88: شريط السوق والأحداث — جمل واضحة مثل الإشعارات (المالك: «خلي فيه ٣ و ٥ واشعارات التوقعات  |
-| 16566 | `indic_view` |  |
-| 16594 | `indic_loop` | ⏱️ يحدّث المؤشرات كل 5 دقائق (شموع ساعة — ما تحتاج أسرع) · 📊 v3.26.5: ويّاها «المؤشرات» الكاملة (`in |
-| 16775 | `_i2_signals` | إشارات المؤشرات العشرة عند الشمعة t: {مفتاح: (إشارة −1..+1 · سطر)} — نفس الدالة للحاضر وللفحص على ال |
-| 16907 | `_i2_backtest` | 🎯 دقة كل مؤشر على نفس العملة: إشارة كل ساعة من الماضي ⇒ صح لو السعر بعد H ساعات راح باتجاهها (حركة > |
-| 16991 | `ind2_coin` | 📊 كل المؤشرات لعملة وحدة + المعدل + الدقة (قراءة عامة من OKX بلا مفاتيح) |
-| 17040 | `_i2_track` | 📒 دقّة حيّة: لقطة كل ساعة (السعر · المعدل · كل مؤشر) ⇒ بعد IND2_H ساعات تنحكم صح/غلط بسعر تلك الساعة |
-| 17080 | `ind2_fetch` | ⏱️ كل العملات المختارة (⚙️ «📈 شريط الأسعار») — بفاصل حتى ما نتجاوز حد OKX العام |
-| 17101 | `ind2_view` |  |
-| 17123 | `ind2_api` | 📊 GET /api/indicators — لو لسه ما انحسب ⇒ يبدي بالخلفية والنافذة ترجع تسأل بعد ثواني |
-| 17149 | `_etf_parse` | 🏦 جدول Farside ⇒ {بداية اليوم UTC: صافي التدفق بملايين الدولارات} — «(569.7)» خروج · صفوف الإجمالي و |
-| 17176 | `_mkt_etf` | 🏦 صافي تدفق صناديق ETF الأمريكية يوماً بيوم (Farside — عام بلا مفتاح) — كل 3 ساعات |
-| 17202 | `_mkt_db` |  |
-| 17207 | `_mkt_stable` | 💵 عرض العملات المستقرة كلها يوم بيوم (DefiLlama — مجاني بلا مفتاح) — مرة كل 6 ساعات |
-| 17228 | `_mkt_cb` | 🇺🇸 علاوة كوينبيس: BTC-USD بكوينبيس ÷ (BTC-USDT بـOKX × USDT-USD) − 1 · كل 5 دقائق (آخر 48 ساعة) + إغ |
-| 17264 | `_mkt_cg` | 🌐 CoinGecko العام (مجاني بلا مفتاح): حجم السوق · تغيّر 24 ساعة · سيطرة BTC/ETH/USDT — كل 15 دقيقة +  |
-| 17286 | `_mkt_back` | أقرب قيمة محفوظة قبل `days` يوم من t (يقبل يومين فرق) |
-| 17295 | `_mkt_build` | 🧭 صفوف 🌐 السوق للنافذة — من المحفوظ (ولا طلب) |
-| 17375 | `mkt_tick` | ⏱️ ويّا المؤشرات (كل 5 دقائق) — كل مصدر بوقته · قراءة عامة بس |
-| 17392 | `mkt_view` |  |
-| 17399 | `_mkt_rel` | 🎯 صدق 💵 السيولة و🇺🇸 العلاوة على البيتكوين: كل يوم بالماضي ⇒ قراءتهم وقتها ⇒ صح لو البيتكوين بعد 7 أي |
-| 17446 | `_xc_ad` | 🧲 خط A/D (تايكن) + OBV + الحجم التراكمي + عوائد اللوغ |
-| 17460 | `_xc_ad_at` | 🧲 قراءة يوم t: صافي السيولة (A/D + OBV ÷ الحجم) مقابل حركة السعر (بمقياس تذبذبه) ⇒ تجميع · تصريف · ص |
-| 17482 | `_xc_rs_at` | 💪 قراءة يوم t: العملة ÷ البيتكوين — 7 و30 يوم + فوق/تحت متوسطه (20) |
-| 17491 | `_xc_acc` |  |
-| 17507 | `xc_coin` | 🧲💪 مؤشرات العملة الإضافية (برّه معدل 📊 وتصويت 🔮) على شموع اليوم — القراءة هسه + صدقها على ماضي نفس ا |
-| 17585 | `_pro_db` |  |
-| 17590 | `_pro_dk` | مفتاح اليوم (UTC) من ثوانٍ أو ملّي ثانية |
-| 17598 | `_pro_merge` | يدمج [(اليوم, القيمة)] في السلسلة المحفوظة ويقصّها لآخر PRO_KEEP يوماً |
-| 17608 | `_pro_okx` |  |
-| 17613 | `_pro_due` |  |
-| 17617 | `_pro_ls` | ⚖️ نسبة حسابات العقود الطويلة إلى القصيرة لكل عملة (OKX العام · يومي · 180 يوماً) — كل 6 ساعات |
-| 17643 | `_pro_tk` | 🐂 حجم الشراء مقابل البيع بسعر السوق في العقود لكل عملة (OKX العام · يومي · بالدولار) — كل 6 ساعات |
-| 17670 | `_pro_pc` | 🎲 نسبة البيع إلى الشراء (Put/Call) في خيارات OKX: العقود المفتوحة والحجم (يومي · 72 يوماً) — كل 6 سا |
-| 17695 | `_pro_dv` | 🌡️ مؤشر التقلب الضمني DVOL من Deribit (يومي منذ 2021 أول مرة ثم الجديد فقط) — كل ساعة |
-| 17731 | `_pro_mv` | 🔗 MVRV = القيمة السوقية ÷ القيمة المحققة (كلفة المالكين) — CoinMetrics المجاني · يومي منذ 2018 · لكل |
-| 17764 | `_pro_pct` | موقع x بين القيم (0..1) |
-| 17771 | `_pro_pctxt` | موقع القراءة من تاريخها بكلام: الأعلى/الأدنى أو «أعلى من x%» |
-| 17782 | `_pro_sorted` | السلسلة مرتبة (الأيام · القيم) — fresh: إن كانت آخر قراءة أقدم من هذا العدد من الأيام تُعدّ متوقفة ( |
-| 17791 | `_pro_ls_sig` | ⚖️ الإشارة عند اليوم i من تاريخه هو فقط: ازدحام في جهة ⇒ قراءة عكسية (−1..+1) |
-| 17801 | `_pro_tk_sig` | 🐂 نصيب الشراء العدواني من حجم العقود خلال 7 أيام (−1..+1) |
-| 17812 | `_pro_pc_sig` | 🎲 نسبة البيع إلى الشراء في العقود المفتوحة: مرتفعة جداً = تحوّط وخوف ⇒ قراءة عكسية |
-| 17821 | `_pro_mv_sig` | 🔗 مناطق MVRV التاريخية |
-| 17827 | `_pro_q` | موقع القيمة i بين آخر n قيمة قبلها ومعها (0..1) — None إن قلّ التاريخ عن m |
-| 17833 | `_pro_top_sig` | 🐋 كبار المتداولين: ميلهم أعلى من 85% من آخر 3 أشهر ⇒ +1 · أقل من 15% ⇒ −1 (نتبعهم) |
-| 17839 | `_pro_fund_sig` | 💸 التمويل: أعلى من 90% من آخر 3 أشهر ⇒ الشراء مزدحم (−1) · أقل من 10% ⇒ البيع مزدحم (+1) — قراءة عكس |
-| 17845 | `_pro_basis_sig` | 📆 العلاوة الفصلية: أعلى من 90% من آخر 3 أشهر ⇒ حماس زائد (−1) · أقل من 10% ⇒ تشاؤم (+1) — قراءة عكسي |
-| 17851 | `_pro_oi_sig` | 🏦 العقود المفتوحة [العقود · سعر اليوم]: زيادة 3 أيام أعلى من 80% من آخر 3 أشهر مع حركة سعر ≥ 1% ⇒ بج |
-| 17863 | `_mkt_cbp_sig` | 🇺🇸 علاوة كوينبيس (%): أعلى من 85% من آخر 3 أشهر ⇒ +1 · أقل من 15% ⇒ −1 |
-| 17869 | `_mkt_stb_sig` | 💵 العملات المستقرة: تغيّر 7 أيام أعلى من 80% من تغيّرات السنة ⇒ +1 · أقل من 20% ⇒ −1 |
-| 17885 | `_sg_oi_px` | 🏦 العقود المفتوحة مع إغلاق العملة لليوم نفسه ⇒ (المفاتيح بعد إغلاق يومها, [[العقود, السعر]]) |
-| 17899 | `_sg_mkt2` | 🇺🇸 العلاوة (%) = إغلاق كوينبيس ÷ إغلاق OKX لليوم نفسه − 1 · 💵 المعروض · 🗓️ مواعيد الأخبار عالية التأ |
-| 17918 | `_sg_cal_ev` | 🗓️ عند إغلاق الشمعة t: هل يقع خبر أمريكي عالي التأثير داخل الشمعة التالية؟ ⇒ (M-cal, +1) — المواعيد  |
-| 17929 | `_pro_grade` | 🎯 صدق إشارات يومية مقابل الصدفة على إغلاقات يومية {يوم: سعر} بعد H يوماً (`_fc_grade`) |
-| 17955 | `_pro_closes` |  |
-| 17959 | `_pro_volx` | 🌋 حجم الحركة بعد العلامة مقسوماً على الحركة المعتادة (×) — بلا اتجاه |
-| 17975 | `_pro_bytes` | ملف خام (CSV أو dta) — requests أولاً ثم urllib · None إن فشل |
-| 17992 | `_pro_text` |  |
-| 17997 | `_pro_coin` | ⚖️🐂 قراءة العملة الآن (+ صدقها على ماضيها إن وُجدت إغلاقاتها) — للشارة والتفاصيل في 📊 |
-| 18027 | `_pro_rows` | 🏦 صفوف «المحترفون» (BTC · ETH) للنافذة — من المحفوظ فقط |
-| 18099 | `_cal_ar` | 📅 v3.36.88: اسم الخبر بالعربية بلا حروف لاتينية — «الوظائف الأمريكية (NFP)» ⇐ «الوظائف الأمريكية» (ق |
-| 18109 | `_cal_name` |  |
-| 18116 | `_pro_cal` | 📅 تقويم الأسبوع (ForexFactory العام · JSON) — الأحداث الأمريكية عالية التأثير تُحفظ وتتراكم لقياس تق |
-| 18145 | `_pro_page` | صفحات OKX للخلف (end = أقدم وقت في الصفحة السابقة) — None إن فشل الطلب الأول |
-| 18163 | `_pro_rubik` | 🏦 سلسلة يومية لكل عملة من إحصاءات OKX للعقود (نحو 400 يوم أول مرة · ثم الجديد) — col: رقم العمود |
-| 18190 | `_pro_oi` | 🏦 العقود المفتوحة لكل عملة (OKX العام · يومي · بعدد العملات لا بالدولار) — كل 12 ساعة |
-| 18195 | `_pro_top` | 🐋 نسبة مراكز كبار المتداولين الطويلة إلى القصيرة لكل عملة (OKX العام · يومي) — كل 12 ساعة |
-| 18200 | `_pro_fund` | 💸 التمويل لكل عملة: متوسط اليوم من الرسوم المحققة (OKX العام · آخر 3 أشهر فقط ثم يتراكم) — كل 8 ساعا |
-| 18229 | `_pro_basis` | 📆 علاوة العقود الفصلية على المؤشر (سنوياً %) للبيتكوين والإيثيريوم — لقطة يومية من الآن (المنصة لا ت |
-| 18261 | `_pro_cbp` | 🇺🇸 إغلاقات البيتكوين اليومية في كوينبيس (العامة · BTC-USD · سنوات للخلف أول مرة) — العلاوة تُحسب مقا |
-| 18292 | `_pro_stb` | 💵 المعروض الكلي للعملات المستقرة بالدولار (DefiLlama العام · يومي) — كل 12 ساعة |
-| 18314 | `_cal_row` | 📅 أقرب حدث أمريكي عالي التأثير + «يوم ساخن» + تقلب أيام الأحداث (من السجل الحي) |
-| 18349 | `_dta_read` | 📦 قارئ ملفات Stata 118/119 (dta) بلا مكتبات — يرجع {اسم المتغير: [القيم]} للأرقام فقط (المفقود None) |
-| 18392 | `_mdy` | MM/DD/YYYY ⇒ مفتاح اليوم |
-| 18398 | `_pro_vix` | 😱 VIX من CBOE (CSV رسمي مجاني منذ 1990) — كل 6 ساعات |
-| 18418 | `_pro_us10` | 📜 عائد السندات الأمريكية لعشر سنوات (وزارة الخزانة · CSV سنوي) — أول مرة السنوات الثلاث الأخيرة ثم ا |
-| 18455 | `_dxy_of` | 💱 مؤشر الدولار بمعادلته الرسمية (ICE) من أسعار الصرف المرجعية: الدولار مقابل اليورو والين والإسترلين |
-| 18464 | `_pro_dxy` | 💱 مؤشر الدولار من أسعار البنك المركزي الأوروبي (Frankfurter — مجاني بلا مفتاح) — كل 6 ساعات |
-| 18484 | `_pro_epu` | 🏛️ مؤشر عدم اليقين في السياسة الاقتصادية الأمريكية اليومي (Baker · Bloom · Davis — من الصحف) — كل 12 |
-| 18503 | `_pro_gpr` | 🌍 مؤشر المخاطر الجيوسياسية اليومي (Caldara · Iacoviello — من الصحف) · ملف Stata نقرؤه بلا مكتبات — ك |
-| 18522 | `_pro_tone` | 📰 نبرة الأخبار العالمية عن الكريبتو وحجم تغطيتها (GDELT — مجاني · طلب كل 5 ثوانٍ كحد أقصى) — كل 6 سا |
-| 18551 | `_mac_sig` | 🗞️ إشارة القراءة عند اليوم i من تاريخها هي فقط (−1..+1 · موجب = يشجع المخاطرة) + أرقام العرض |
-| 18596 | `_mac_rows` | 🗞️ صفوف «الاقتصاد والأخبار» + 🧭 مزاج المخاطرة — من المحفوظ فقط |
-| 18640 | `_pro_move` | 🌋 الحركة القادمة (بلا اتجاه): تقلب ضمني مرتفع · يوم أحداث ساخن · قفزة VIX · انتباه إعلامي مفاجئ — بج |
-| 18659 | `pro_tick` | ⏱️ مع المؤشرات (كل 5 دقائق) — كل مصدر بوقته · قراءة عامة فقط |
-| 18689 | `_pro_build` |  |
-| 18699 | `pro_view` | من الذاكرة · أول مرة من الملف — لا تنتظر الجلب أبداً (النافذة ما تعلق) |
-| 18709 | `_pro_rel` | 🎯 صدق كل قراءة على ماضيها (يعمل مع 🔮 كل نصف ساعة لأن الإغلاقات اليومية هناك) + قراءات العملات للشارا |
-| 18760 | `pro_loop` | ⏱️ حلقة مستقلة (كل 5 دقائق) حتى لا تؤخر المؤشرات — تبدأ بعد المؤشرات بقليل · فقط والمؤشرات شغّالة |
-| 19075 | `guide_audit` | 📖 كل مؤشر يظهر في النوافذ له شرح كامل في الدليل (يرجع الناقص) — مؤشر جديد بلا شرح ⇒ يظهر هنا |
-| 19082 | `guide_view` | 📖 GET /api/guide — الأقسام والمداخل + آخر موثوقية محفوظة (إن وُجدت) لكل مؤشر |
-| 19170 | `_bot_vx` | حجم يوم i: أعلى حجم بآخر 3 أيام (i-2..i) ÷ متوسط الـ20 يوماً قبلها — نفس ci/sig_check4.py |
-| 19275 | `_fc_okx_rows` | 🕯️ شموع OKX العامة (الأحدث أول) ⇒ [[ts, o, h, l, c, v, مسكّرة؟]] |
-| 19292 | `_fc_bin_rows` | 🛟 احتياط: Binance (للعملة اللي OKX ما رجّع شموعها) — الأقدم أول |
-| 19312 | `_fc_cache` | شموع مسكّرة (الأقدم أول · محفوظة وتتحدث بالجديد بس — التاريخ كله أول مرة صفحة صفحة) + الشمعة الحالية |
-| 19359 | `fc_candles` | 🕯️ شموع اليوم UTC (لحد ~5.5 سنين) |
-| 19364 | `fc_candles4` | 🕯️ شموع 4 ساعات (لحد ~250 يوم) — لمدى اليوم |
-| 19369 | `_fc_group` | شموع 3 أيام (من 1970 مثل OKX) أو أسبوع (يبدي الاثنين UTC) من اليومي ⇒ (المسكّرة, الحالية) |
-| 19400 | `_fc_lcf` | 🧠 صفات Lorentzian لكل شمعة (كلها 0..1): RSI 14 · RSI 9 · CCI 20 · WaveTrend · ADX |
-| 19429 | `_fc_lc` | 🧠 Lorentzian: أقرب 8 حالات بالماضي (كل 4 شموع · نتيجتها معروفة وقت t) ⇒ كم منها صعدت بعد H شمعة (−1. |
-| 19456 | `_fc_nw` | 〰️ Nadaraya-Watson (Rational Quadratic) لكل شمعة — من الشموع اللي قبلها بس (ما يعيد الرسم) |
-| 19465 | `_fc_sq` | ⚡ انضغاط التذبذب: Bollinger (20 · 2) داخل Keltner (20 · 1.5×ATR) ⇒ هدوء قبل حركة كبيرة |
-| 19477 | `_fc_pack` | كل السلاسل لشموع مدى واحد (مرة وحدة): 📊 _i2_series + الاتجاه (من شموع الاتجاه المسكّرة وقتها) + Lore |
-| 19499 | `_fc_read` | 📋 قراءة كل المؤشرات عند الشمعة t لمدى k ⇒ ({مفتاح: (إشارة −1..+1, سطر)}, المستويات) — نفس الدالة للح |
-| 19540 | `_fc_vote` | 🗳️ كم مؤشر صاعد · نازل · محايد ⇒ الحكم |
-| 19551 | `_fc_grade` | 🎯 صدق القراءة مقابل الصدفة (نفس خلطة صعود/نزول) · الفترات المستقلة من مدة فحصها هي (التمويل تاريخه 3 |
-| 19569 | `_fc_bt` | 🎯 فحص الماضي (بلا نظر للمستقبل): كل شمعة مسكّرة ⇒ قراءة المؤشرات وقتها ⇒ صح لو السعر بعد H شمعة راح  |
-| 19623 | `_fc_rq` | 📏 كمّيات حركات الماضي (بعد H شمعة) — كل حركة بتذبذب هسه (أثره يخف للمدى البعيد) ⇒ 10 · 25 · 50 · 75  |
-| 19643 | `_fc_rcal` | 📏 عرض النطاق يتعيّر على النص الأول من ماضي العملة (يضيق أو يتوسع لحد ما يصدق 80%) وينقاس على النص ال |
-| 19670 | `_fc_levels` | 🧱 الدعم والمقاومة: منطقة القيمة (Volume Profile) · VWAP من آخر قاع/قمة · آخر قاع/قمة · خط Supertrend |
-| 19684 | `_fc_fng` | 😨 تاريخ الخوف والطمع (alternative.me — مجاني بلا مفتاح) — مرة كل 12 ساعة |
-| 19704 | `_fc_fund` | 💸 تاريخ التمويل لعقد العملة الدائم (OKX العام — آخر 3 أشهر بس) — مرة كل 8 ساعات |
-| 19735 | `_fc_track` | 📒 سجل حي: قراءة كل مدى تنحفظ مرة باليوم ⇒ لما يجي وقتها تنحكم بسعر ذاك اليوم (صح/غلط · داخل النطاق؟) |
-| 19767 | `fc_coin` | 🔮 عملة وحدة: الشموع ⇒ لكل مدى: المؤشرات (نفس 📊 + الإضافات) + صدقها + النطاق + الدعم والمقاومة |
-| 19838 | `fc_fetch` | ⏱️ كل العملات المختارة (⚙️ «📈 شريط الأسعار») — عملة عملة بفاصل (حد OKX العام · والمعالج ما يثقل) · ا |
-| 19873 | `_fc_run` |  |
-| 19883 | `fc_view` |  |
-| 19891 | `fc_api` | 🔮 GET /api/forecast — لو لسه ما انحسب ⇒ يبدي بالخلفية والنافذة ترجع تسأل بعد ثواني |
-| 19908 | `fc_loop` | ⏱️ التوقعات كل نص ساعة · يبدي بعد المؤشرات بشوية حتى ما يزاحمها · بس لما المؤشرات شغّالة |
-| 21180 | `_an_lv_cfg` | 🔔 v3.36.76: مستوى كل نوع — المحفوظ (an_lv) · وإلا القديم (an_types: مطفي ⇒ ⛔) · وإلا الافتراضي |
-| 21669 | `_an_ema` |  |
-| 21677 | `_an_sd` |  |
-| 21684 | `_an_lr` |  |
-| 21688 | `_an_trend_seq` | حالة الاتجاه لكل يوم: صاعد = فوق متوسط 200 ومتوسط 50 فوقه وصاعد · نازل = العكس · غير ذلك عرضي — وتثب |
-| 21710 | `_an_since` |  |
-| 21720 | `_an_volstate` | 🎢 تذبذب آخر 30 يوماً مقارنةً بأيام السنة: أين يقع (0…100) ⇒ هادئ · عادي · هائج |
-| 21731 | `_an_levels` | 🧱 أقرب دعم ومقاومة (قيعان وقمم واضحة خلال الشهر — كل واحدة أدنى/أعلى من يومين قبلها وبعدها) + منطقة  |
-| 21768 | `_an_rsi` |  |
-| 21780 | `_an_coin` | 🪙 العملة الآن: [(الأيقونة · السطر · الحالة)] + الأرقام |
-| 21862 | `an_present` | 🔎 الآن في السوق كله ولكل عملة — من الشموع المحفوظة وقراءات اللوحة (لا شبكة) |
-| 21971 | `_an_range` | لكل مدة: التذبذب (آخر 48 شمعة من إطارها) × √المدة ⇒ بين كم وكم بثقة 80% — {مفتاح: {lo, hi, w%}} |
-| 21989 | `_an_newdata` | 📈 v3.36.77: أسطر «الآن» الجديدة للسوق — 🇺🇸 علاوة كوينبيس · 💵 العملات المستقرة · 🏦 عقود البيتكوين · 📆 |
-| 22025 | `_cal_facts` | 🗓️ قبل نحو نصف ساعة من خبر أمريكي عالي التأثير ⇒ إشعار واحد لكل خبر |
-| 22051 | `an_scan` | 🔎 + 🔮 في عامل الفحص (بلا شبكة): الآن لكل عملة وللسوق + المدى المتوقع لكل مدة |
-| 22061 | `_an_load` |  |
-| 22071 | `_an_grade` | ✅ كل مدى سُجّل يُحكم عند نهاية مدته (إغلاق شمعة الساعة التي تنتهي فيها): السعر داخله ⇒ صدق · خارجه ⇒ |
-| 22095 | `_an_issue` | 📝 يُسجَّل المدى عند إغلاق شمعة إطاره فقط (4 ساعات ⇐ شمعة 4 ساعات · غداً ⇐ اليومية · الأسبوع ⇐ يومية  |
-| 22113 | `_an_mv` | تغيّر السعر % خلال آخر n ساعات (شموع الساعة المحفوظة) |
-| 22122 | `_an_mine_mv` |  |
-| 22128 | `_an_facts` | 📨 ما تغيّر بين لقطتين ⇒ [(مفتاح التكرار, {sym · ty · lv · urg · ln (سطر البطاقة) · t (للسجل) · b})]  |
-| 22207 | `an_feed` | 📈 بعد كل فحص: يحفظ «الآن» والمدى والميل · يحكم المدى القديم · ويعيد ما تغيّر (مرة لكل حدث) — التسليم |
-| 22245 | `an_view` | 📈 GET /api/market — الآن والمدى لكل عملة من عملاتك وللسوق + صدق المدى الحي |
-| 22321 | `_gp_codes` | كل رمز معروف (الأنظمة الـ36 + القراءات) ⇒ أسرته — مؤشر جديد يُضاف إلى _SG_NM أو _SG_XNM يظهر هنا وحد |
-| 22332 | `gp_members` | أعضاء المجموعة (المؤشرات): كل رمز من أسرها + المضاف بالاسم − المستبعد · قراءات السوق كله خارج مجاميع |
-| 22341 | `_gp_fires` | كل شمعة ⇒ {الرمز: الجهة} (الجهتان معاً على الشمعة نفسها ⇒ لا شيء · أحداث الجهة الواحدة بجهتها) |
-| 22353 | `_gp_keys` | ما انطلق في المجموعة على الشمعة i ⇒ {العضو: الجهة}: المؤشرات + التوليفات (اثنان بالجهة نفسها · الثان |
-| 22377 | `_gp_med` | وسيط حركة آخر w شمعة (\|عائد\|) حتى كل شمعة |
-| 22387 | `_gp_outs` | نتيجة كل شمعة لشغل المجموعة بعد h شمعة (للحكم وللعادي): +1 · −1 · 0 (لمس الهدف والوقف معاً) · None ( |
-| 22427 | `_gp_pb` | العادي لعضو: لو أُطلق التنبؤ عشوائياً بالجهات نفسها (نصيب الصعود q) على شموع نصيب «+1» فيها u ونصيب  |
-| 22435 | `_gp_states` | 🤝 حال السوق لكل شمعة من الإطار ⇒ {المساعد: {وقت الشمعة: الجهة}} — مساعدون للمجاميع (لا يرسلون وحدهم) |
-| 22480 | `_gp_svol` | 🤝 S-vol للعملة نفسها: حجم الشمعة ≥ ضعف وسيط آخر 20 شمعة ⇒ بجهة الشمعة |
-| 22493 | `gp_walk` | 🧩 F = {العملة: (الشموع, الإشارات)} لإطار واحد (العملات: كل العملات · السوق: البيتكوين وحده ومعه قراء |
-| 22632 | `_gp_path` | مسار التنبؤ بجهته بعد الشمعة i حتى h شمعة: [الحركة عند الإغلاق · أسوأ عكس قبلها · أحسن حركة] (نسبة · |
-| 22643 | `gp_pathst` | متوسطات مسار ما كان سيصل: [العدد · متوسط الحركة · متوسط أسوأ عكس · متوسط أحسن حركة · نصيب العكس الأس |
-| 22653 | `gp_score` | سجل ما كان سيصل: [صدق · المحكوم · مجموع العادي] (الحركة الصغيرة والتي لم تُغلق بعد لا تُحسب) |
-| 22665 | `gp_pack` | 🧩 للوحة: لكل مجموعة — سجلها (ما كان سيصل: كله · آخر ربع · لكل عملة من عملاتك) مع العادي · الأعضاء (ك |
-| 22695 | `_gp_surge` | 🚀 الصعود المفاجئ للسوق كله: ≥ 30% من العملات (10 فأكثر) صعدت ≥ 2.5× حركتها المعتادة في الشمعة نفسها  |
-| 22704 | `_gp_wide` | 🌐 قراءات السوق كله لكل إطار ⇒ تُضاف لكل عملة: 🌊 الانهيار و🚀 الصعود المفاجئ (10 عملات فأكثر) · 📊 عدد  |
-| 22750 | `gp_build` | 🏗️ (العامل · بلا شبكة · مرة باليوم بعد إغلاق اليوم) كل عملة بكل إطار على تاريخها (GP_HIST) بالكود نف |
-| 22783 | `gp_now` | 🔔 الفحص الحي (كل شمعة مغلقة): على آخر شمعة لكل عملة وإطار ⇒ ما انطلق من أبطال كل مجموعة (المحفوظين ف |
-| 22825 | `gp_load` | آخر بناء من الملف (بالذاكرة حتى يتغير الملف) |
-| 22837 | `_gp_need` | يحتاج بناءً الآن؟ لا بناء · أقدم من 30 ساعة · عملة من عملاتك (لها شموع) ليس لها سجل — ولا يُعاد قبل  |
-| 22845 | `gp_name` | اسم العضو بكلام واضح: المؤشر باسمه المحايد (GP_NM) · التوليفة «أ + ب» |
-| 22855 | `_gp_grp` |  |
-| 22859 | `_gp_best` | أصدق الأبطال المنطلقين ⇒ صف العضو [المفتاح · صدق · أخطأ · أيام · الحالة · العادي] |
-| 22865 | `gp_proven` | 📲 للمجموعة على هذا الإطار؟ سجلها نفسه (ما كان سيصل) ≥ العادي + GP_SAY على 30 مرة فأكثر · 🎯 v3.36.78: |
-| 22874 | `gp_hz` | المدة بكلام واضح: الإطار × عدد الشموع ⇒ «خلال الساعة القادمة» · «خلال الساعات الأربع القادمة» · «خلا |
-| 22882 | `_gp_pxln` | سطر المسار: متوسط الحركة بعد المدة · أسوأ عكس قبلها (على 30 تنبؤاً فأكثر) |
-| 22887 | `_gp_facts` | 📨 ما انطلق الآن من أبطال كل مجموعة ⇒ [(مفتاح التكرار, {sym · ty · lv · urg · ln · t · b · dup})] — 🪙 |
-| 22926 | `gp_recs` | ⚙️ سجل كل مجموعة بكل إطار (ما كان سيصل): {g_المجموعة: {الإطار: [صدق · المحكوم · مجموع العادي]}} |
-| 22936 | `gp_coin_now` | 🔮 ما تتوقعه مجاميع العملة الآن: {العملة: [[الإطار · المجموعة · الجهة · اسم العضو · صدق · المحكوم · ا |
-| 22954 | `gp_view` | 🧩 GET /api/groups — المجاميع كما بُنيت آخر مرة (من الملف · لا ينتظر الحساب) + ما انطلق الآن + مستوى  |
-| 23035 | `pxa_cfg` |  |
-| 23082 | `pxa_tick` | 🔔 جولة إشعارات الأسعار (بعد كل تحديث للأسعار · العيّنة كل دقيقة) — ترجع الإشعارات اللي طلعت |
-| 23175 | `_pxa_send` | 📨 رسالة وحدة للجولة: إشعار واحد ⇒ عنوانه هو الإشعار · أكثر ⇒ «🔔 إشعارات الأسعار (N)» وكل عملة بسطر |
-| 23197 | `pxa_set` |  |
-| 23212 | `pxa_test` | 🧪 إشعار تجربة بنفس الطريق (حتى تشوف شكله بتيليغرام والموبايل) |
-| 23226 | `pxa_view` |  |
-| 23244 | `_ina_sq` | ⚡ الانضغاط على شموع الساعة المسكّرة: شغّال هسه + من كم شمعة · أو خرج منه هسه (بعد ≥ 6 شموع) وباتجاه  |
-| 23273 | `_ri_orphans` | 🧹 أوامر مكبّرة **يتيمة** (بلا بند تفكيك) وإعادة الاستثمار مطفية — من نسخة قديمة مسحت البنود |
-| 23309 | `_gd_hist_recent` | سطور سجل البوت خلال آخر `hours` ساعة (الأحدث أولاً). |
-| 23323 | `_gd_trade_scan` | 📡 **مراقبة التداول** لكل بوت شبكة — كل جولة رقابة، من نفس بيانات المنصة (بلا طلبات زايدة): |
-| 23408 | `_gd_rec_scan` | 🔁 v3.25.2: فحص **كل بوت دوري** بكل جولة رقابة — قراءة فقط (ولا أمر ينحط ولا ينلغى ولا ملف بوت ينكتب) |
-| 23542 | `_gd_cover_scan` | 🤝 v3.25.5: تغطية العملة المشتركة — لكل محفظة × عملة: اللي تحتاجه البوتات **حر** بالمحفظة (أوامر الدو |
-| 23602 | `_gd_ri_scan` | 🔄 يتابع كل عملة ودولار بعد إطفاء إعادة الاستثمار لحد ما يوصل مكانه: |
-| 23664 | `_gd_acc_scan` | 🪙 يراقب المُراكِم: جولته اليومية · توزيع ربح كل يوم · الأمر المعلّق · الفلوس الواقفة. |
-| 23779 | `ticker_loop` | ⏱️ يحدّث الأسعار كل 10 ثواني — ويوقف كلياً لو الشريط مطفي (🔔 v3.26.6: إلا لو إشعارات الأسعار شغّالة  |
-| 23793 | `ri_archive_map` | 💠 مبلغ إعادة الاستثمار لكل يوم بين تاريخين — الأرشيف أولاً ثم السجل الحي. |
-| 23812 | `_today_parts` | 📅 ربح اليوم مفصّلاً — 🔗 v3.26.4: من نفس محرّك بطاقة 🔄 (كل الأنواع · كان من سجل صفقات الجرد بس). |
-| 23818 | `ri_daily_map` | 💠 نمو إعادة الاستثمار لكل يوم — أرشيف + سجل حي. |
-| 23823 | `ri_period` | 💠 نمو إعادة الاستثمار خلال فترة التقرير — من سجل الصفقات. |
-| 23839 | `_ri_at` | أقرب لقطة عند اليوم أو قبله — يتحمّل أيام مفقودة (انقطاع/إطفاء). |
-| 23859 | `_snap_yday` | يخزّن سعر كل رمز مرة يومياً — مرجع لحساب أثر حركة السعر |
-| 23870 | `backup_states` | 🗄️ نسخة يومية من ملفات الحالة والإعدادات — رجوع آمن دائماً |
-| 23900 | `_rej_why` | 🚨 v3.36.60: سبب الرفض بالعربي من رمز OKX أو رسالتها الإنجليزية ⇒ (السبب، الرمز) أو ("", "") |
-| 23910 | `_rej_short` | 🚨 v3.36.60: «⚠️ [رفض أمر شراء] … (المستوى -13 · الجزء 1) — الرصيد لا يكفي (51008)» بدل الإنجليزي الم |
-| 23918 | `_rej_cash` | 🚨 v3.36.60: أمر شراء رُفض لأن الدولار نفد — له إشعاراته الخاصة (⏳ المؤقت · 💵 توفر دولار · 🛡️ نفد الد |
-| 23924 | `health_alert_tick` | 🚨 تنبيه تليجرام عند فشل أوامر متكرر (مرة كل ساعة لكل بوت) · v3.36.60: الرفض الحديث فقط · نفاد الدولا |
-| 23948 | `boot_quiet` | 🖥️ v3.36.87: أول دقائق التشغيل — إشعارات التداول (ما تلحقه البوتات بعد الإقلاع) تُعلَّم مقروءة بلا إ |
-| 23953 | `_hb_write` |  |
-| 23957 | `boot_notice` | 🔔 عند إقلاع اللوحة: يقارن آخر نبضة بالوقت الآن — فيكشف انقطاعاً حصل |
-| 23965 | `_boot_notice_inner` | 🖥️ v3.36.87: إشعار واحد عند كل تشغيل للوحة — رقم إصدارها (وما تحدّثت منه) ومدة التوقف إن طالت |
-| 23987 | `_graceful_bye` | 🔌 عند إطفاء السيرفر/اللوحة: تنبيه قبل الخروج |
-| 24001 | `heartbeat_loop` |  |
-| 24006 | `health_loop` |  |
-| 24014 | `reports_loop` |  |
-| 24045 | `_new_bot_folder` | 🆔 v3.36.20 (طلب المالك 7-11): مجلد بوت جديد = البادئة + كود عشوائي من 6 حروف — المجلد هو هوية البوت  |
-| 24063 | `find_script` |  |
-| 24072 | `wallet_keys` |  |
-| 24079 | `compute_dca_table` |  |
-| 24085 | `_dca_table_classic` | 📋 v3.22.1 (ح٥): جدول خطة DCA قبل النشر — **صافي بعد العمولة** بنفس حساب المحرك: |
-| 24110 | `_target` |  |
-| 24225 | `compute_grid_range_table` | يحسب جدول أوامر جرد النطاق قبل التشغيل: كل المستويات بين الحدّين، |
-| 24311 | `deploy_dca` | ينشئ بوت DCA بإعدادات نمط 3Commas · ⚡ v3.36.57: DCA+ = صفوف المالك (plus_rows) |
-| 24378 | `deploy_rec` | 🔁 v3.25.0: ينشئ بوت دوري (شراء/بيع متكرر). الإعدادات تثبت من الإنشاء — من الكرت: إيقاف الأمر الدوري  |
-| 24475 | `_step_round` |  |
-| 24483 | `_step_layout` | نسخة حرفية من step_layout بالمحرك (main_step.py) — [{"j","k","bp","sp","q","sq","side"(+"skip")}] |
-| 24515 | `_step_args` | قراءة نموذج النشر (نسب مئوية ⇒ كسور) · (args, None) أو (None, سبب الرفض) |
-| 24545 | `_step_taken` | 🪜 v3.36.18 (المالك 6-11: «واحد لكل عملة»): مجلد شبكي متدرج موجود على هالعملة (أي محفظة) · None = لا |
-| 24556 | `step_plan` | 📋 جدول ما قبل النشر (حساب فقط · بلا مفاتيح ولا كتابة) — كل مستوى: قاعدته · بيعاته وربح كل بيعة صافيا |
-| 24913 | `deploy_step` | 🪜 نشر الشبكي المتدرج: نفس الجدول (يرفض بنفس الأسباب) · سعر البداية يُثبَّت بالإعداد (الجدول = المحرك |
-| 24998 | `step_audit` | 🪜 تدقيق الشبكي المتدرج (بدل سلّم الشبكة): كل خانة لها أمر واحد على الأكثر · أوامر البوت لا تتلاقى (ش |
-| 25021 | `_step_keep_levels` | 🪜 v3.36.20: المستويات اللي تنعرض كاملة بالبطاقة لمن الخانات كثيرة — أي جزء عنده أمر (منشور · بالطريق |
-| 25039 | `_step_near` | 🪜 v3.36.20: قائمة الشبكة العامة (ذاكرة بيع/شراء) لبوت متدرج كبير — الأقرب `n` بس (أدنى بيع · أعلى شر |
-| 25046 | `_step_sl_far` | 🪜 v3.36.20: المستويات اللي ما انعرضت كاملة (خانات كثيرة) — [المستوى, سعر الشراء, شراء ينتظر بالذاكرة |
-| 25088 | `_step_merge_lv` | البطاقة: شراءات المستوى الواحد (نفس السعر) تظهر سطراً واحداً — الكمية مجموعة · n = عدد أوامرها المنف |
-| 25101 | `deploy` |  |
-| 25205 | `edit_bot` |  |
-| 25236 | `_ext_rungs` | ↕️ v3.36.99: عدد درجات الشبكة في [lo, hi) بخطوة g — تقدير للعرض (السلم الحقيقي على مرساة البوت ⇒ ± د |
-| 25247 | `_ext_free` | ↕️ الحر من عملة للتمديد = المتاح في المحفظة − حاجة كل بوتاتك بنفس المحفظة (هذا البوت معها) ⇒ (كمية,  |
-| 25285 | `_ext_num` | رقم من نموذج التمديد: فارغ ⇒ None · غير رقم أو سالب ⇒ ValueError |
-| 25296 | `_bot_extend` | ↕️ v3.36.99 (المالك 05-12: «سوي الانفنتي والبلس وخليه داخل التمديد داخل التفاصيل · المدى والعملتين م |
-| 25384 | `_ext_int` | عدد مستويات من نموذج التمديد: فارغ ⇒ 0 · كسر أو سالب أو غير رقم ⇒ ValueError |
-| 25395 | `_pair_ext_need` | 🔀 ما يحتاجه تمديد «شبكة عملتين» من الحر: kd شراء تحت = kd × كمية الشراء بالرئيسية · ku بيع فوق = Σ ا |
-| 25402 | `_pair_extend` | ↕️ v3.36.99 «شبكة عملتين»: مستويات جديدة على السلم نفسه — تحت أدنى مستوى (شراء بالرئيسية الحرة) وفوق |
-| 25520 | `rebuild` |  |
-| 25532 | `_gone_archive` | 🗃️ v3.22.2: لحظة الحذف — أرقام البوت الكلية تنحفظ (المحرر · 💠 داخل الأوامر · 💠 للمُراكِم · ربح العمل |
-| 25575 | `_arch_record` | 🗄️ لحظة الحذف (قبل نقل المجلد): تاريخ التشغيل الثابت · ربح التداول بكل أيامه (عادي + 💠) · المحرر · 💠 |
-| 25601 | `step_ladder_view` | 🪜 v3.36.20: السلّم الكامل لبوت متدرج عند الطلب — كل الخانات (بلا اختصار) + كل صفوف إعادة الاستثمار · |
-| 25616 | `archive_view` | 🗄️ الأرشيف (للعرض): كل مجلد بـ_archive = بوت محذوف — إعداداته (بلا مفاتيح) · تشغيله · حذفه · مدته ·  |
-| 25816 | `delete_bot` |  |
-| 25825 | `_delete_bot_do` |  |
-| 25858 | `shutdown_all` |  |
-| 25877 | `_books_since` | 📒 v3.22.6: أول يوم بالدفاتر بعد «بداية جديدة للحسابات» ("" = من البداية). |
-| 25892 | `_books_locked` |  |
-| 25908 | `books_fresh_start` | 📒 v3.22.6: «بداية جديدة للحسابات» — كأنها لوحة جديدة **من اليوم**: كل الدفاتر (المحرر · التداول · ال |
-| 25959 | `reset_ledger_only` | يصفّر سجل الأرباح (الرسم والتقارير) بلا لمس أرباح البوتات — لتنظيف أرقام وهمية قديمة |
-| 25977 | `reset_ledger` |  |
-| 25992 | `_ri_request_write` | 📨 طلب للبوت بملف — **ما يكتب فوق طلب سابق ما انطبق بعد** (كان الأول يضيع بصمت لو ضغطت مرتين بسرعة). |
-| 26008 | `control` | 🧪 v3.36.59: أزرار بطاقة الديمو تعمل مثل الحقيقي — بلا إشعار |
-| 26018 | `_control_do` |  |
-| 26401 | `settings_payload` |  |
-| 26421 | `settings_save` |  |
-| 26428 | `wallet_op` |  |
-| 26560 | `_http_json` | طلب موحّد: requests أولاً (مثل بوتاتك) ثم urllib احتياطاً. |
-| 26592 | `_okx_pub` | يجرّب مضيفات OKX بالتناوب ويتذكّر الناجح — يحصّن ضد حجب مضيف واحد |
-| 26604 | `_okx_ts` |  |
-| 26617 | `_okx_post_raw` | إرسال أمر موقّع — requests أولاً. |
-| 26637 | `_okx_hosts_ordered` | 🔑 v3.22.7: مضيفات الطلبات الموقّعة — العالمية بس، آخر واحد رد صح أولاً. |
-| 26645 | `_okx_get_raw` | استعلام موقّع — requests أولاً (مثل بوتاتك) وعبر عدة مضيفات |
-| 26664 | `_okx_get_on_raw` | 🔑 v3.22.7: استعلام موقّع على مضيف محدّد (لفحص المفتاح مضيف مضيف) |
-| 26680 | `ExchangeAdapter` | 🔌 مترجم منصة: يستقبل طلباً بلغة OKX ويرجّع رداً بشكل OKX · `features` تقول ما تدعمه المنصة (اللوحة ت |
-| 26720 | `_ExOKX` | 🔌 OKX — اللغة الأصلية: كل طلب يمر كما كان (لا ترجمة) |
-| 26752 | `ex_register` | 🔌 منصة جديدة = مترجم واحد يُسجَّل هنا (المحركات واللوحة لا تتغير) |
-| 26762 | `ex_get` |  |
-| 26766 | `ex_valid` |  |
-| 26770 | `ex_list` |  |
-| 26778 | `_ex_keymap` | مفتاح API ⇒ منصته: المحافظ («exchange») ثم إعدادات البوتات — يُعاد بناؤه كل 30 ثانية (وبعد أي تعديل  |
-| 26803 | `ex_id_of_key` |  |
-| 26808 | `ex_for_key` |  |
-| 26812 | `ex_keys_ok` | 🔑 المفاتيح كاملة لمنصة هذا المفتاح (منصة بلا Passphrase يكفيها اثنان) |
-| 26817 | `ex_id_of_wallet` |  |
-| 26821 | `ex_id_of_bot` |  |
-| 26826 | `_ex_tag` | رد منصة غير OKX يحمل اسمها (`_ex`) ⇒ نصوص الرفض تسمّيها · OKX كما هو |
-| 26833 | `_okx_get` | 🔌 v3.36.83: طلب موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان تماماً) |
-| 26839 | `_okx_post` | 🔌 v3.36.83: أمر موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان — مضيف واحد · لا إعادة على ضياع الرد |
-| 26845 | `_okx_get_on` |  |
-| 26850 | `key_test` | 🔌 v3.36.83: فحص المفتاح على منصته (المحفظة تقول أي منصة) — قراءة فقط |
-| 26858 | `_okx_key_test` | 🔑 v3.22.7: فحص مفتاح OKX على المضيفين العالميين — قراءة بس، ولا أمر: |
-| 26920 | `okx_code` |  |
-| 26927 | `okx_errmsg` | 🔑 v3.22.7: نص رفض OKX — ولو الرفض من المفتاح: اسم المحفظة/البوت + شنو تسوي. |
-| 26944 | `_scope_err` |  |
-| 26957 | `ex_open_counts` | 📋 v3.26.0: «الأوامر المنشورة على المنصة» — كل أمر مرة وحدة. |
-| 27031 | `ex_spec` | 📏 v3.36.83: مواصفة العملة على منصة معيّنة بلغة OKX (minSz · lotSz) — OKX: `_acc_spec` كما كان |
-| 27188 | `earn_cfg` |  |
-| 27217 | `_earn_key` | 🔌 مفتاح العملة بالدفتر: OKX باسم العملة وحده (كما كان) · غيرها «منصة\|عملة» |
-| 27232 | `_eb_tick` | 🏦 ربح Earn الحقيقي يوماً بيوم: فرق «الربح المتجمّع» الذي تعيده OKX بين قراءة وأخرى (لكل محفظة · قسم  |
-| 27297 | `_eb_day_close` | 🏦 نهاية اليوم: أول قراءة بعد منتصف الليل ⇒ إشعار واحد بربح Earn أمس (والشهر) · لا إشعار كل ساعة |
-| 27325 | `_earn_wallets` | 🔌 v3.36.83: المحافظ التي تقرأ منصتُها Earn |
-| 27353 | `_earn_rates_round` | 🏦 العائد السنوي الحقيقي لإقراض Earn المرن — من منصة كل عملة (OKX: رابطها العام lending-rate-history  |
-| 27386 | `_earn_apr_check` | 🏦 عائد مرتفع: عملة تملكها وعائد إقراضها الحقيقي (على منصتها) ≥ حدك ⇒ إشعار مرة في اليوم لكل عملة ومن |
-| 27418 | `_earn_coins` | 🏦 صفوف العملات (منصة × عملة) من هذه المحافظ + أخطاء القراءة + آخر قراءة + محافظ لا تقرأ منصتها Earn |
-| 27479 | `_earn_wkey` | 🔑 أول أرقام مفتاح المحفظة (كما في الإعدادات) — فقط حين تتشارك محفظتان منصة واحدة |
-| 27487 | `_earn_tiles` | 🏦 v3.36.84: خانة لكل محفظة — منصتها · اسمها · أول رقم مفتاحها حين تتشارك المنصة · ما في Earn · ربح ا |
-| 27506 | `earn_view` | 🏦 كرت Earn: كل عملات Earn من كل المحافظ + ربح اليوم وأمس والشهر + الفتات (قراءة فقط) · |
-| 27558 | `park_cfg` |  |
-| 27607 | `_pk_bot_on` | بوت حقيقي على هذه المحفظة: نفس المنصة ونفس الحساب (🔌 بوت على منصة أخرى لا يحجز هنا شيئاً) |
-| 27625 | `_pk_uid_round` | 🔑 رقم الحساب لكل مفتاح (مرة · قراءة فقط) — بوتات على مفتاح آخر لنفس الحساب تُحسب حاجتها |
-| 27661 | `_pk_same` | نفس الحساب؟ نفس المفتاح أو نفس رقم الحساب · رقم مجهول لأحدهما ⇒ نعم (احتياط: حاجته تُحسب) |
-| 27689 | `_pk_future` | 🅿️ ما سيصرفه البوت من رصيده الحر إذا تحرك السعر ضده 15% — {عملة: كمية} · تقدير يميل للزيادة · الأوام |
-| 27828 | `_pk_needs` | 🅿️ حاجة البوتات في هذه المحفظة لكل عملة = ما تمسكه حراً (مطالباتها) + مشترياتها/مبيعاتها خلال تحرك 1 |
-| 27929 | `park_bill_ours` | 🛡️ الرقابة تسأل: حركة الحساب هذه (تحويل) من الركن التلقائي؟ ⇒ تُعلَّم مستعملة |
-| 27952 | `_park_cover` | 💵 مراقبة الدولار ترى نقصاً: الركن يعمل والدولار في Earn ⇒ يُسحب الآن (بدل وقف الشراء) · True = يغطي  |
-| 28049 | `_pk_free` | (الحر، الكلي) لعملة بحساب التداول — الحر = الكلي − المحجوز بأوامر (OKX «0» كان يُقرأ كل الرصيد) |
-| 28060 | `_pk_young` | 🆕 بوت بدأ للتو على هذه المحفظة (لا حالة بعد · أو أقل من نصف ساعة) ⇒ لا ركن الآن (يأخذ ما يحتاجه للبد |
-| 28079 | `_pk_pulled` | ما سُحب لهذه العملة في آخر 6 ساعات (السوق ينزل ⇒ السحب الجاي يأخذ مثله — سحبات أقل) |
-| 28160 | `_pk_step` | خطوة واحدة (أو اثنتان متتاليتان) من حركة محفوظة · الرد الضائع يُحسم من المنصة قبل أي إرسال ثانٍ · |
-| 28175 | `_pk_step0` |  |
-| 28312 | `_pk_advance` | انتهت خطوة بنجاح ⇒ التالية أو الإغلاق مع الإشعار |
-| 28329 | `_pk_wallet` | 🅿️ قرار محفظة واحدة من الأرقام المقروءة أصلاً ⇒ حركة واحدة على الأكثر |
-| 28442 | `park_tick` | 🅿️ جولة: الحركات المعلّقة أولاً (تكمل حتى لو انطفأ الركن) ⇒ ثم قرار كل محفظة |
-| 28469 | `park_loop` |  |
-| 28482 | `park_view` | 🅿️ للعرض: الإعدادات · كل عملة (حاجة البوتات · الحر · في Earn · المجموع · الحالة) · الحركات المعلّقة  |
-| 28529 | `park_do` | 🅿️ الإعدادات · ▶️ استئناف عملة · ⏸️ إيقاف ركن عملة · ↩️ أرجع الكل الآن |
-| 28733 | `earn_do` | 🏦 إعدادات كرت Earn · «🧹 صفّر الفتات» (بعد أن تبيعها بنفسك) — لا يرسل أي أمر |
-| 28778 | `balances_once` |  |
-| 28869 | `_px_ref` | 📉 v3.21.7: سعر المرجع لليوم لكل عملة = أول سعر شافته اللوحة اليوم (منتصف الليل بتوقيت السيرفر · أو أ |
-| 28894 | `_px_ref_save` |  |
-| 28906 | `_fx_coin` | 📉 v3.21.7: أثر السعر لعملة = الكمية الكلية × (السعر الحالي − سعر أول اليوم). المستقرة والصفرية بلا أ |
-| 28921 | `_bot_fx` | 📉 v3.21.7: حسابات البوتات اللي مفاتيحها مو مضافة كمحفظة — عملة كل حساب تنحسب مرة وحدة (بوتين بنفس ال |
-| 28951 | `balances_loop` |  |
-| 28961 | `price_loop` |  |
-| 29025 | `_demo_quiet` | 🧪 v3.36.59 (المالك 16-11: «ما اريد اشعارات لانه حساب ديمو»): داخل هذا السياق لا يخرج أي إشعار يخص بو |
-| 29042 | `_tg_b` | 🧪 v3.36.59: إشعار يخص بوتاً — بوت الديمو بلا إشعار |
-| 29049 | `_no_nan` | 🧹 v3.36.88: NaN/∞ ⇒ None (المتصفح يرفض الرد كله إن وُجد واحد) |
-| 29060 | `tg_send` |  |
-| 29112 | `tg_photo` | 🖼️ v3.23.3: صورة لتيليغرام (بطاقة الأرباح — بس لما تطلبها، فتنرسل حتى لو الإشعارات مكتومة). يرجع (نج |
-| 29163 | `_appf_load` | (تحت القفل) الإشعارات المحفوظة — حتى التطبيق ياخذ اللي فاته بعد انقطاع أو إعادة تشغيل اللوحة. |
-| 29171 | `_appd_load` |  |
-| 29178 | `_appd_save` |  |
-| 29184 | `app_devices` |  |
-| 29190 | `_app_go` | وين يفتح الإشعار لما تضغطه: كرت البوت · المُراكِم · الرقابة · التقارير · اللوحة. |
-| 29206 | `_app_short` | إشعار تيليغرام ⇒ نسخة مختصرة للموبايل: عنوان + سطر · نوعه (صفقة/تنبيه/معلومة) · ربحه بالدولار (للتجم |
-| 29231 | `app_feed_push` | 📨 كل إشعار تيليغرام (بعد زر الكتم) ينضاف هنا مختصراً — بس لو في جهاز مربوط · نفس النص خلال 3 ساعات م |
-| 29266 | `_wd_n` | 📱 v3.36.13: رقم الويدجت — بإشارته (اختياري) · خانتين فوق 10 وإلا أربع · وحدته ($ ملزوقة · العملة بمس |
-| 29277 | `app_widget_view` | 📱 v3.36.13: ويدجت الشاشة الرئيسية (تطبيق 1.9) — للعرض فقط: ربح اليوم · هذا الشهر · الإجمالي · وكل بو |
-| 29547 | `app_feed_wait` | ⏳ سحب طويل: الطلب ينتظر لحد ما يجي إشعار جديد (أو تخلص المهلة) — إشعار فوري بلا ما التطبيق يسأل كل ث |
-| 29559 | `app_pair` | 🔗 ربط جهاز (من داخل اللوحة وإنت داخل): مفتاح عشوائي يرجع للتطبيق مرة وحدة · هنا ينحفظ مُجزّأ (sha256 |
-| 29578 | `app_dev_auth` | مفتاح الجهاز ⇒ الجهاز (أو None). يفتح الإشعارات وتنزيل التطبيق فقط. |
-| 29597 | `app_bio_set` | 🔐 v3.27.0: البصمة تفتح اللوحة بهالموبايل بدل كلمة السر — يتفعّل بس وإنت داخل بكلمة السر (كلمة السر ت |
-| 29621 | `app_bio_reset_all` | 🔐 كلمة السر تغيّرت أو انشالت ⇒ كل موبايل يرجع يربط بصمته من جديد (أول ما تدخل بكلمة السر الجديدة) |
-| 29635 | `app_bio_check` | 🔐 مفتاح الجهاز + مفتاح البصمة ⇒ الجهاز (أو None) |
-| 29644 | `app_unpair` |  |
-| 29660 | `app_apk` | التطبيق المدمج بهذي النسخة من اللوحة (APK موقّع) + معلوماته — للتنزيل والتحديث الذاتي. |
-| 29683 | `_fate_text` | سطر سجل ⇒ (رسالة مصير أمر معلّق، دولارها) أو (None، 0). العملة تطلع برسالة التسليم (وين راحت وبأي مع |
-| 29723 | `_fate_kind` |  |
-| 29731 | `_fate_line` |  |
-| 29739 | `_fate_flush` |  |
-| 29750 | `_fate_batch` | 📨 سطور البوت الجديدة ⇒ رسائل: **رسالة وحدة لكل طلب حقن/سحب** (تطلع عند سطر الخلاصة، يعني بعد ما كل د |
-| 29799 | `_release_msg` | 🔄 رسالة **وحدة** للإيقاف: من الجهتين — كم دولار وكم عملة انسحب (منشور بالمنصة ✅ مؤكد / ذاكرة / دفتر) |
-| 29828 | `_tg_fate_events` | 📨 بعد إيقاف إعادة الاستثمار: كل أمر معلّق يجي مصيره (للذاكرة أو تنفيذ) ⇒ رسالة تگول شنو صار. |
-| 29873 | `_px_s` | سعر للعرض بأرقامه المعنوية — العملة الرخيصة ما تصير 0.0000 والغالية ما تطلع بخانات زايدة. |
-| 29887 | `_accx_ok` | نفس قيود المحرك وقت الاستئناف: شراء تحت «أدنى سعر» ما ينشرى (v3.21.1) · النطاق: ما يطلع برّا الحدّين |
-| 29901 | `_accx_src` | 📦 مخزن الإيقاف {مفتاح: {target_price, locked_qty}} — ♾️ ➕ 🎚️ من accum_* · 🪜 v3.36.45 من خاناته: كل خ |
-| 29939 | `_accx_levels` | الدرجات اللي **قطعها السعر** وهي بمخزن الإيقاف = اللي تتنفّذ بأمر واحد لو تستأنف هسه |
-| 29953 | `_accx_afford` | 💵 v3.21.8 (ب٢٤): كم درجة من المقطوعة يغطيها دولارك الحر هسه — نفس حساب المحرك بالضبط (من الحافة · سع |
-| 29971 | `_accx_snap` | 📦 v3.21.2: عدّاد الإيقاف للكرت والنافذة — **اللي قطعها السعر بس** (يبدي من صفر لحظة الإيقاف ويزيد كل |
-| 29991 | `_accx_msg` | (رسالة تيليگرام، سطر مركز الإشعارات): كم أمر · معدل سعر الدرجات · الكمية والمبلغ · تقدير الاستئناف ا |
-| 30035 | `_accx_state` |  |
-| 30043 | `_accx_save` | يحفظ بس لو تغيّر — والبوتات المحذوفة (مجلدها راح) تنشال من الملف. |
-| 30055 | `_accx_tick` | 📦 v3.21.1: إشعار **مرة وحدة** لكل درجة يعبرها السعر وإنت موقف — شراء تحت الأرضية / بيع فوق السقف: |
-| 30103 | `_dash_event` |  |
-| 30113 | `_ar_cnt` | العدد مع معدوده: 1 ⇒ مرة واحدة · 2 ⇒ مرتين · 3–10 ⇒ مرات · 11 فأكثر ⇒ مرة |
-| 30119 | `_ar_mins` |  |
-| 30126 | `_pair_stuck_tick` | 🔀 v3.36.92 (المالك 04-12: «انا اريد تفحص كل شيء حتى ما يضيع شي»): الرجل الثاني تأخّر 15 دقيقة ⇒ إشعا |
-| 30157 | `eng_notice_tick` | 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود  |
-| 30200 | `notifier_loop` |  |
-| 30388 | `ledger_loop` |  |
-| 30416 | `_pw_hash` |  |
-| 30421 | `_pw_verify` |  |
-| 30428 | `auth_cfg` |  |
-| 30432 | `auth_enabled` |  |
-| 30435 | `_new_session` |  |
-| 30444 | `_session_ok` |  |
-| 30463 | `_brand_shadow` | 🌗 الخيال الطويل: n نسخة صلبة تنزل يمين-تحت (اتحادها بلا تراكم ⇒ بلا خطوط) وقناع يبهّته كل ما يبعد عن |
-| 30476 | `brand_word_svg` | ✍️ «THE HOLY DASHBOARD» بالحروف الرفيعة + خيالها. full ⇒ مساحة الخيال داخل الصورة (للانميشن) · غيرها |
-| 30499 | `brand_mark_svg` | 🕯️ الشعار: كل خط عنده اسمه (l1 l2 ساقين · b1 b2 جسمين · br الصاعد) حتى ينرسم/يتحرك بالتحميل. |
-| 30510 | `brand_tile_svg` | 🔲 الشعار الرسمي: لوح فاتح محفور + الشعار بخيال طويل (نفس أيقونة أندرويد وويندوز) — خطوطه تنرسم بالان |
-| 30527 | `brand_favicon_svg` | ⭐ أيقونة المتصفح (والنافذة بالبرنامج): الشعار على لوحه، مرسوم على شبكة البكسل حتى يبين واضح بالحجم ا |
-| 30537 | `brand_ico` | ⭐ favicon.ico + أيقونة برنامج ويندوز (16…256 — الصغيرة مرسومة على البكسل). |
-| 30551 | `brand_fill` | يبدّل علامات الهوية بالصفحة (مرة وحدة لكل نسخة — بـ`_page_cache`). |
-| 30569 | `win_exe` |  |
-| 30583 | `win_url_ok` | عنوان اللوحة اللي ينكتب بالبرنامج: http/https بس · بلا فراغات ولا رموز تحكم · ≤540 بايت. |
-| 30591 | `win_exe_for` | نسخة البرنامج وبيها عنوان لوحتك + مفتاح الإشعارات (`عنوان \0 مفتاح \0` بالفتحة — باقي البرنامج نفسه با |
-| 30606 | `win_pair` | 💻 v3.26.1: كل تنزيل للبرنامج من ⚙️ = حاسوب مربوط بالإشعارات (المفتاح ينكتب بالبرنامج · هنا sha256 بس |
-| 30698 | `_login_page` | 🔒 صفحة الدخول بالشعار (تنبني مرة وحدة). |
-| 30706 | `_page_cache` | 🗜️ صفحة اللوحة: تنبني وتنضغط مرة وحدة لكل نسخة — والبصمة (ETag) تخلي المتصفح يعيد استعمال نسخته. |
-| 30770 | `sys_stats` |  |
-| 30953 | `_note_rem_parse` | ⏰ الموعد من الصفحة (ملّي ثانية من ساعة الجهاز) ⇒ ثوانٍ · 0/فارغ = بلا تذكير · (None, سبب) لو غلط |
-| 30971 | `notes_remind_tick` | ⏰ كل 20 ثانية: ملاحظة حان موعدها ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها فقط · سطر 🔔 دائماً حتى |
-| 31011 | `_note_px_parse` | 💲 «ذكّرني عند سعر»: العملة + السعر + الاتجاه (auto ⇒ من السعر الآن) ⇒ (dict أو None، سبب) |
-| 31035 | `notes_px_tick` | 💲 كل 20 ثانية: ملاحظة سعرها وصل ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها وسعر العملة فقط · 🔔 حتى |
-| 31097 | `notes_remind_loop` |  |
-| 31118 | `_font_label` |  |
-| 31126 | `user_fonts` |  |
-| 31151 | `user_font_path` |  |
-| 31158 | `user_font_add` |  |
-| 31181 | `user_font_del` |  |
-| 31189 | `_overview_cached` | ⚡ لو أكثر من جهاز/تبويب يطلب الملخص بنفس الثانية ⇒ حساب واحد يخدم الكل (والأفعال تصفّره). |
-| 31201 | `_client_ip` |  |
-| 31204 | `_cookie_token` |  |
-| 31212 | `_authed` |  |
-| 31228 | `_send_login` |  |
-| 31241 | `log_message` |  |
-| 31244 | `_check_pin` |  |
-| 31248 | `_gz_ok` |  |
-| 31251 | `_json` |  |
-| 31348 | `do_GET` |  |
-| 31621 | `do_POST` |  |
-| 31682 | `_do_POST_inner` |  |
-| 43249 | `_eng_fp` | بصمة مستقرة: تطبّع نهايات الأسطر والمسافات الذيلية فلا تتأثر بطريقة كتابة الملف على القرص |
-| 43259 | `_file_fp` |  |
-| 47279 | `engine_for` |  |
-| 47303 | `start_all_bots` | user=True: زر «تشغيل الكل» — بوت DCA خلّص «آخر دورة» يبدي دورة جديدة (مثل ▶️ بكرته) · |
-| 47335 | `kill_all_bot_procs` | 💀 قتل قسري لكل عمليات البوتات تحت هذا الجذر — يمسح أي عملية يتيمة عالقة على المنفذ |
-| 47385 | `stop_all_bots` |  |
-| 47400 | `_write_state_flag` |  |
-| 47411 | `_step_left_orders` | 🪜 v3.36.17 (F8): كم أمر للبوت (ببصمته) باقٍ مفتوحاً على المنصة · None = تعذّر السؤال (لا اتصال / لا  |
-| 47426 | `delete_purge` | 💣 حذف نهائي: البوت الحي يلغي أوامره بنفسه؛ الميت تلغى أوامره من اللوحة (بصمته فقط) — ثم أرشفة |
-| 47473 | `_eng_write` | 🧬 محرك البوت المدمج إلى مجلده (نسخة احتياطية _backup) — يوقفه قبلها ويعيد تشغيله إن كان يعمل · None  |
-| 47495 | `_eng_up_one` | 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): زر «تحديث محرك البوت» على البطاقة — هذا ا |
-| 47512 | `upgrade_engines` |  |
-| 47539 | `_port_busy` |  |
-| 47548 | `_kill_port_squatter` | يطفي أي محرك ماسك المنفذ: بأدب (die) أولاً، وإذا نسخة قديمة لا تعرفه → بالقوة عبر netstat/taskkill |
-| 47579 | `_vtuple` | «3.36.91» ⇒ (3, 36, 91) · غير مقروء ⇒ () (يُعامل كأقدم) |
-| 47587 | `_peer_get` | طلب محلي واحد للوحة الماسكة المنفذ ⇒ (رمز الرد, JSON) · لا رد ⇒ (0, {}) |
-| 47596 | `_port_peer` | 🏷️ p190 (المالك 4-12: شغّل v3.36.93 فظهرت v3.36.91): من يمسك المنفذ؟ ⇒ ("take" \| "same" \| "other", ر |
-| 47618 | `_in_temp` | 🗜️ p190: هذا الملف يعمل من مجلد المؤقتات (يحدث عند فتحه من داخل الملف المضغوط مباشرة) |
-| 47629 | `_peer_note` | 🏷️ p190: نص «لوحة من مجلد آخر» (فصحى — يراه الزبون) · العاملة بهذه النسخة أو أحدث ⇒ "" (لا داعي) |
-| 47642 | `_win_notice` | 🪟 p190: رسالة ويندوز قبل النافذة (python.exe يعمل بلا شاشة سوداء ⇒ لا أحد يرى print) · غير ويندوز ⇒  |
-| 47655 | `_startup_peer` | 🏷️ p190: المنفذ مشغول عند التشغيل ⇒ True إذا استلمت هذه النسخة مكان العاملة (وإلا نافذة عليها كما كا |
-| 47677 | `_block_forever` |  |
-| 47683 | `main` |  |
-| 47765 | `_boot_army` |  |
-| 47792 | `_full_shutdown` |  |
-| 47882 | `_open_app_window` | يفتح كروم/إيدج بوضع التطبيق (--app): نافذة نظيفة مستقلة، وإغلاقها يُنهي العملية فنراقبها |
-| 47912 | `health_scan` | 🩺 فحص شامل — **قراءة فقط**، ولا يكتب ولا يلمس ملف بوت أبداً. |
-| 48030 | `money_audit` | 🧾 تدقيق حركة الأموال — كل سنت: من وين جا · وين راح · وشنو معلّق. قراءة فقط. |
-| 48042 | `chk` |  |
-| 48155 | `_money_audit_md` | قسم التقرير التشخيصي: تدقيق حركة الأموال. |
-| 48180 | `_diag_bot_checks` | 🧾 فحوص محسوبة لبوت — تنقرا بلا تشغيل شي (للتشخيص). |
-| 48222 | `_diag_exchange` | 🔌 صورة المنصة لكل محفظة (قراءة فقط): الأوامر المفتوحة والأرصدة — **ولا حرف من المفاتيح**. |
-| 48243 | `books_audit` | 🧮 v3.22.6: تدقيق الحسابات (قراءة فقط) — كل رقم مقابل مصدره، للتقرير التشخيصي. |
-| 48331 | `_loss_audit` | 🧮 v3.25.4: سجل الخسائر — كل خروج بخسارة بسجلات البوتات (من بداية السجل) انقرا · ولا خسارة مكررة |
-| 48359 | `books_audit_md` |  |
-| 48398 | `diag_bundle` | 📦 حزمة تشخيص: تقرير md + json + بيانات كل بوت — **قراءة فقط**. |
-| 48496 | `env_report` | 🩺 تقرير بيئة التشغيل — يُكتب عند كل إقلاع وعند أي فشل. |
-| 48528 | `_write_env` |  |
+| 15592 | `reinvest_report` | 💠 ملخّص إعادة الاستثمار (زر اللوحة) — نفس أرقام التقرير الرئيسي بالضبط، Markdown. |
+| 15622 | `_tp_chunks` | حد تيليغرام 4096 حرف — نقسّم على حدود الأسطر. |
+| 15636 | `_tg_report` | 📨 إرسال تقرير بأمان: يتقسّم تحت حد تيليغرام · ولو تيليغرام رفض التنسيق ينرسل نصاً عادياً — ما يضيع. |
+| 15655 | `_key_type` | 🔗 نوع بوت من مفتاح الدفتر — الحي من إعداداته · المحذوف من سطره بالدفتر أو سجل المحذوفات |
+| 15672 | `bot_day_events` | 🧾 v3.26.4: كل صفقة لبوت واحد بيوم — **من نفس المصدر اللي ينحسب منه رقمه** (فالسجل يجمع للرقم دائماً) |
+| 15773 | `trade_log` | 🧾 سجل ربح اليوم (ضغطة 🔄 ربح التداول): الملخص من `trade_period` (نفس رقم الشريط) · لكل بوت رقمه وسطور |
+| 15844 | `released_log` | 💵 الربح المحرر اليوم: من وين جا (كل بوت) · وين راح يروح (المُراكِم) · وحركة آخر 7 أيام. |
+| 15890 | `flow_days` | 💵 حركة الأموال المحررة — آخر n يوم منتهٍ: كم تحرر · نصيب كل مُراكِم · كم بقى لك · وشنو انشرى فعلاً. |
+| 15919 | `_flow_lines` | 💵 قسم «حركة الأموال المحررة» بالتقرير اليومي — آخر 7 أيام: من وين وين راحت. |
+| 15946 | `ticker_cfg` | ⚙️ إعدادات الشريط من ملف الإعدادات الرئيسي — العملة بلا زوج تنكمل تلقائياً بـUSDT. |
+| 15964 | `ticker_fetch` | 📡 سعر وتغير 24 ساعة لكل عملة بالشريط — OKX العام ثم Binance احتياطاً (قراءة عامة بلا مفاتيح). |
+| 15996 | `ticker_view` |  |
+| 16007 | `_ind_candles` | 🕯️ شموع الساعة (7 أيام) — قراءة عامة: OKX ثم Binance. ترجع من الأقدم للأحدث. |
+| 16031 | `_ema` |  |
+| 16041 | `_rsi` | 📉 مؤشر القوة النسبية — فوق 70 مشترى زايد · تحت 30 مباع زايد (تهدئة بطريقة وايلدر). |
+| 16060 | `_atr_pct` | 🌊 متوسط حركة الساعة كنسبة من السعر — كل ما زاد، الشبكة تاكل درجات أكثر. |
+| 16071 | `indic_cfg` |  |
+| 16076 | `indic_fetch` | 📊 لكل عملة مختارة: الاتجاه · القوة النسبية · حركة الساعة · موقع السعر بمدى 7 أيام + مؤشر الخوف والطم |
+| 16113 | `_fng_ar` | تصنيف مؤشر الخوف والطمع بالعربي. |
+| 16194 | `_news_parse` | 📰 RSS 2.0 · Atom · RSS 1.0 (RDF) ⇒ [(العنوان · الرابط · الوقت)] — النص نص فقط (يُهرَّب عند العرض) ·  |
+| 16233 | `news_fetch` | 📥 كل المصادر مرة (كل 15 دقيقة) ⇒ آخر 72 ساعة |
+| 16255 | `news_build` | 🧩 القصص المهمة: على موضوعاتنا + مصدران موثوقان للقصة نفسها (تشابه الكلمات · خلال 36 ساعة) أو جهة رسم |
+| 16300 | `news_tick` | ⏱️ كل دقيقة من حلقته — الجلب كل 15 دقيقة · قصة أصبحت مهمة ⇒ إشعار (الحد اليومي · موضوع واحد كل 6 ساع |
+| 16343 | `news_view` | 🗞️ GET /api/news — القصص المهمة (آخر 72 ساعة) بلغة البرنامج + المصادر + الإعدادات |
+| 16362 | `news_set` |  |
+| 16380 | `news_tape` | 📰 الشريط: قصص آخر 24 ساعة المهمة (3 على الأكثر) |
+| 16391 | `news_loop` |  |
+| 16417 | `early_fetch_pm` | 🎲 أسواق التوقعات (Polymarket — عام): أحداث موضوعاتنا الأكثر تداولاً (لا رهانات «السعر فوق/تحت») · اح |
+| 16466 | `early_build` |  |
+| 16482 | `early_tick` | ⏱️ من حلقة الأخبار — كل 30 دقيقة · قفزة سوق توقعات ⇒ إشعار واحد للحدث في اليوم · الحد اليومي وساعات  |
+| 16530 | `early_view` | ⚡ GET /api/early — أسواق التوقعات + الإعدادات |
+| 16536 | `early_tape` | 📰 الشريط: قفزات أسواق التوقعات (آخر يوم) |
+| 16550 | `tape_items` | 📰 v3.36.88: شريط السوق والأحداث — جمل واضحة مثل الإشعارات (المالك: «خلي فيه ٣ و ٥ واشعارات التوقعات  |
+| 16591 | `indic_view` |  |
+| 16619 | `indic_loop` | ⏱️ يحدّث المؤشرات كل 5 دقائق (شموع ساعة — ما تحتاج أسرع) · 📊 v3.26.5: ويّاها «المؤشرات» الكاملة (`in |
+| 16800 | `_i2_signals` | إشارات المؤشرات العشرة عند الشمعة t: {مفتاح: (إشارة −1..+1 · سطر)} — نفس الدالة للحاضر وللفحص على ال |
+| 16932 | `_i2_backtest` | 🎯 دقة كل مؤشر على نفس العملة: إشارة كل ساعة من الماضي ⇒ صح لو السعر بعد H ساعات راح باتجاهها (حركة > |
+| 17016 | `ind2_coin` | 📊 كل المؤشرات لعملة وحدة + المعدل + الدقة (قراءة عامة من OKX بلا مفاتيح) |
+| 17065 | `_i2_track` | 📒 دقّة حيّة: لقطة كل ساعة (السعر · المعدل · كل مؤشر) ⇒ بعد IND2_H ساعات تنحكم صح/غلط بسعر تلك الساعة |
+| 17105 | `ind2_fetch` | ⏱️ كل العملات المختارة (⚙️ «📈 شريط الأسعار») — بفاصل حتى ما نتجاوز حد OKX العام |
+| 17126 | `ind2_view` |  |
+| 17148 | `ind2_api` | 📊 GET /api/indicators — لو لسه ما انحسب ⇒ يبدي بالخلفية والنافذة ترجع تسأل بعد ثواني |
+| 17174 | `_etf_parse` | 🏦 جدول Farside ⇒ {بداية اليوم UTC: صافي التدفق بملايين الدولارات} — «(569.7)» خروج · صفوف الإجمالي و |
+| 17201 | `_mkt_etf` | 🏦 صافي تدفق صناديق ETF الأمريكية يوماً بيوم (Farside — عام بلا مفتاح) — كل 3 ساعات |
+| 17227 | `_mkt_db` |  |
+| 17232 | `_mkt_stable` | 💵 عرض العملات المستقرة كلها يوم بيوم (DefiLlama — مجاني بلا مفتاح) — مرة كل 6 ساعات |
+| 17253 | `_mkt_cb` | 🇺🇸 علاوة كوينبيس: BTC-USD بكوينبيس ÷ (BTC-USDT بـOKX × USDT-USD) − 1 · كل 5 دقائق (آخر 48 ساعة) + إغ |
+| 17289 | `_mkt_cg` | 🌐 CoinGecko العام (مجاني بلا مفتاح): حجم السوق · تغيّر 24 ساعة · سيطرة BTC/ETH/USDT — كل 15 دقيقة +  |
+| 17311 | `_mkt_back` | أقرب قيمة محفوظة قبل `days` يوم من t (يقبل يومين فرق) |
+| 17320 | `_mkt_build` | 🧭 صفوف 🌐 السوق للنافذة — من المحفوظ (ولا طلب) |
+| 17400 | `mkt_tick` | ⏱️ ويّا المؤشرات (كل 5 دقائق) — كل مصدر بوقته · قراءة عامة بس |
+| 17417 | `mkt_view` |  |
+| 17424 | `_mkt_rel` | 🎯 صدق 💵 السيولة و🇺🇸 العلاوة على البيتكوين: كل يوم بالماضي ⇒ قراءتهم وقتها ⇒ صح لو البيتكوين بعد 7 أي |
+| 17471 | `_xc_ad` | 🧲 خط A/D (تايكن) + OBV + الحجم التراكمي + عوائد اللوغ |
+| 17485 | `_xc_ad_at` | 🧲 قراءة يوم t: صافي السيولة (A/D + OBV ÷ الحجم) مقابل حركة السعر (بمقياس تذبذبه) ⇒ تجميع · تصريف · ص |
+| 17507 | `_xc_rs_at` | 💪 قراءة يوم t: العملة ÷ البيتكوين — 7 و30 يوم + فوق/تحت متوسطه (20) |
+| 17516 | `_xc_acc` |  |
+| 17532 | `xc_coin` | 🧲💪 مؤشرات العملة الإضافية (برّه معدل 📊 وتصويت 🔮) على شموع اليوم — القراءة هسه + صدقها على ماضي نفس ا |
+| 17610 | `_pro_db` |  |
+| 17615 | `_pro_dk` | مفتاح اليوم (UTC) من ثوانٍ أو ملّي ثانية |
+| 17623 | `_pro_merge` | يدمج [(اليوم, القيمة)] في السلسلة المحفوظة ويقصّها لآخر PRO_KEEP يوماً |
+| 17633 | `_pro_okx` |  |
+| 17638 | `_pro_due` |  |
+| 17642 | `_pro_ls` | ⚖️ نسبة حسابات العقود الطويلة إلى القصيرة لكل عملة (OKX العام · يومي · 180 يوماً) — كل 6 ساعات |
+| 17668 | `_pro_tk` | 🐂 حجم الشراء مقابل البيع بسعر السوق في العقود لكل عملة (OKX العام · يومي · بالدولار) — كل 6 ساعات |
+| 17695 | `_pro_pc` | 🎲 نسبة البيع إلى الشراء (Put/Call) في خيارات OKX: العقود المفتوحة والحجم (يومي · 72 يوماً) — كل 6 سا |
+| 17720 | `_pro_dv` | 🌡️ مؤشر التقلب الضمني DVOL من Deribit (يومي منذ 2021 أول مرة ثم الجديد فقط) — كل ساعة |
+| 17756 | `_pro_mv` | 🔗 MVRV = القيمة السوقية ÷ القيمة المحققة (كلفة المالكين) — CoinMetrics المجاني · يومي منذ 2018 · لكل |
+| 17789 | `_pro_pct` | موقع x بين القيم (0..1) |
+| 17796 | `_pro_pctxt` | موقع القراءة من تاريخها بكلام: الأعلى/الأدنى أو «أعلى من x%» |
+| 17807 | `_pro_sorted` | السلسلة مرتبة (الأيام · القيم) — fresh: إن كانت آخر قراءة أقدم من هذا العدد من الأيام تُعدّ متوقفة ( |
+| 17816 | `_pro_ls_sig` | ⚖️ الإشارة عند اليوم i من تاريخه هو فقط: ازدحام في جهة ⇒ قراءة عكسية (−1..+1) |
+| 17826 | `_pro_tk_sig` | 🐂 نصيب الشراء العدواني من حجم العقود خلال 7 أيام (−1..+1) |
+| 17837 | `_pro_pc_sig` | 🎲 نسبة البيع إلى الشراء في العقود المفتوحة: مرتفعة جداً = تحوّط وخوف ⇒ قراءة عكسية |
+| 17846 | `_pro_mv_sig` | 🔗 مناطق MVRV التاريخية |
+| 17852 | `_pro_q` | موقع القيمة i بين آخر n قيمة قبلها ومعها (0..1) — None إن قلّ التاريخ عن m |
+| 17858 | `_pro_top_sig` | 🐋 كبار المتداولين: ميلهم أعلى من 85% من آخر 3 أشهر ⇒ +1 · أقل من 15% ⇒ −1 (نتبعهم) |
+| 17864 | `_pro_fund_sig` | 💸 التمويل: أعلى من 90% من آخر 3 أشهر ⇒ الشراء مزدحم (−1) · أقل من 10% ⇒ البيع مزدحم (+1) — قراءة عكس |
+| 17870 | `_pro_basis_sig` | 📆 العلاوة الفصلية: أعلى من 90% من آخر 3 أشهر ⇒ حماس زائد (−1) · أقل من 10% ⇒ تشاؤم (+1) — قراءة عكسي |
+| 17876 | `_pro_oi_sig` | 🏦 العقود المفتوحة [العقود · سعر اليوم]: زيادة 3 أيام أعلى من 80% من آخر 3 أشهر مع حركة سعر ≥ 1% ⇒ بج |
+| 17888 | `_mkt_cbp_sig` | 🇺🇸 علاوة كوينبيس (%): أعلى من 85% من آخر 3 أشهر ⇒ +1 · أقل من 15% ⇒ −1 |
+| 17894 | `_mkt_stb_sig` | 💵 العملات المستقرة: تغيّر 7 أيام أعلى من 80% من تغيّرات السنة ⇒ +1 · أقل من 20% ⇒ −1 |
+| 17910 | `_sg_oi_px` | 🏦 العقود المفتوحة مع إغلاق العملة لليوم نفسه ⇒ (المفاتيح بعد إغلاق يومها, [[العقود, السعر]]) |
+| 17924 | `_sg_mkt2` | 🇺🇸 العلاوة (%) = إغلاق كوينبيس ÷ إغلاق OKX لليوم نفسه − 1 · 💵 المعروض · 🗓️ مواعيد الأخبار عالية التأ |
+| 17943 | `_sg_cal_ev` | 🗓️ عند إغلاق الشمعة t: هل يقع خبر أمريكي عالي التأثير داخل الشمعة التالية؟ ⇒ (M-cal, +1) — المواعيد  |
+| 17954 | `_pro_grade` | 🎯 صدق إشارات يومية مقابل الصدفة على إغلاقات يومية {يوم: سعر} بعد H يوماً (`_fc_grade`) |
+| 17980 | `_pro_closes` |  |
+| 17984 | `_pro_volx` | 🌋 حجم الحركة بعد العلامة مقسوماً على الحركة المعتادة (×) — بلا اتجاه |
+| 18000 | `_pro_bytes` | ملف خام (CSV أو dta) — requests أولاً ثم urllib · None إن فشل |
+| 18017 | `_pro_text` |  |
+| 18022 | `_pro_coin` | ⚖️🐂 قراءة العملة الآن (+ صدقها على ماضيها إن وُجدت إغلاقاتها) — للشارة والتفاصيل في 📊 |
+| 18052 | `_pro_rows` | 🏦 صفوف «المحترفون» (BTC · ETH) للنافذة — من المحفوظ فقط |
+| 18124 | `_cal_ar` | 📅 v3.36.88: اسم الخبر بالعربية بلا حروف لاتينية — «الوظائف الأمريكية (NFP)» ⇐ «الوظائف الأمريكية» (ق |
+| 18134 | `_cal_name` |  |
+| 18141 | `_pro_cal` | 📅 تقويم الأسبوع (ForexFactory العام · JSON) — الأحداث الأمريكية عالية التأثير تُحفظ وتتراكم لقياس تق |
+| 18170 | `_pro_page` | صفحات OKX للخلف (end = أقدم وقت في الصفحة السابقة) — None إن فشل الطلب الأول |
+| 18188 | `_pro_rubik` | 🏦 سلسلة يومية لكل عملة من إحصاءات OKX للعقود (نحو 400 يوم أول مرة · ثم الجديد) — col: رقم العمود |
+| 18215 | `_pro_oi` | 🏦 العقود المفتوحة لكل عملة (OKX العام · يومي · بعدد العملات لا بالدولار) — كل 12 ساعة |
+| 18220 | `_pro_top` | 🐋 نسبة مراكز كبار المتداولين الطويلة إلى القصيرة لكل عملة (OKX العام · يومي) — كل 12 ساعة |
+| 18225 | `_pro_fund` | 💸 التمويل لكل عملة: متوسط اليوم من الرسوم المحققة (OKX العام · آخر 3 أشهر فقط ثم يتراكم) — كل 8 ساعا |
+| 18254 | `_pro_basis` | 📆 علاوة العقود الفصلية على المؤشر (سنوياً %) للبيتكوين والإيثيريوم — لقطة يومية من الآن (المنصة لا ت |
+| 18286 | `_pro_cbp` | 🇺🇸 إغلاقات البيتكوين اليومية في كوينبيس (العامة · BTC-USD · سنوات للخلف أول مرة) — العلاوة تُحسب مقا |
+| 18317 | `_pro_stb` | 💵 المعروض الكلي للعملات المستقرة بالدولار (DefiLlama العام · يومي) — كل 12 ساعة |
+| 18339 | `_cal_row` | 📅 أقرب حدث أمريكي عالي التأثير + «يوم ساخن» + تقلب أيام الأحداث (من السجل الحي) |
+| 18374 | `_dta_read` | 📦 قارئ ملفات Stata 118/119 (dta) بلا مكتبات — يرجع {اسم المتغير: [القيم]} للأرقام فقط (المفقود None) |
+| 18417 | `_mdy` | MM/DD/YYYY ⇒ مفتاح اليوم |
+| 18423 | `_pro_vix` | 😱 VIX من CBOE (CSV رسمي مجاني منذ 1990) — كل 6 ساعات |
+| 18443 | `_pro_us10` | 📜 عائد السندات الأمريكية لعشر سنوات (وزارة الخزانة · CSV سنوي) — أول مرة السنوات الثلاث الأخيرة ثم ا |
+| 18480 | `_dxy_of` | 💱 مؤشر الدولار بمعادلته الرسمية (ICE) من أسعار الصرف المرجعية: الدولار مقابل اليورو والين والإسترلين |
+| 18489 | `_pro_dxy` | 💱 مؤشر الدولار من أسعار البنك المركزي الأوروبي (Frankfurter — مجاني بلا مفتاح) — كل 6 ساعات |
+| 18509 | `_pro_epu` | 🏛️ مؤشر عدم اليقين في السياسة الاقتصادية الأمريكية اليومي (Baker · Bloom · Davis — من الصحف) — كل 12 |
+| 18528 | `_pro_gpr` | 🌍 مؤشر المخاطر الجيوسياسية اليومي (Caldara · Iacoviello — من الصحف) · ملف Stata نقرؤه بلا مكتبات — ك |
+| 18547 | `_pro_tone` | 📰 نبرة الأخبار العالمية عن الكريبتو وحجم تغطيتها (GDELT — مجاني · طلب كل 5 ثوانٍ كحد أقصى) — كل 6 سا |
+| 18576 | `_mac_sig` | 🗞️ إشارة القراءة عند اليوم i من تاريخها هي فقط (−1..+1 · موجب = يشجع المخاطرة) + أرقام العرض |
+| 18621 | `_mac_rows` | 🗞️ صفوف «الاقتصاد والأخبار» + 🧭 مزاج المخاطرة — من المحفوظ فقط |
+| 18665 | `_pro_move` | 🌋 الحركة القادمة (بلا اتجاه): تقلب ضمني مرتفع · يوم أحداث ساخن · قفزة VIX · انتباه إعلامي مفاجئ — بج |
+| 18684 | `pro_tick` | ⏱️ مع المؤشرات (كل 5 دقائق) — كل مصدر بوقته · قراءة عامة فقط |
+| 18714 | `_pro_build` |  |
+| 18724 | `pro_view` | من الذاكرة · أول مرة من الملف — لا تنتظر الجلب أبداً (النافذة ما تعلق) |
+| 18734 | `_pro_rel` | 🎯 صدق كل قراءة على ماضيها (يعمل مع 🔮 كل نصف ساعة لأن الإغلاقات اليومية هناك) + قراءات العملات للشارا |
+| 18785 | `pro_loop` | ⏱️ حلقة مستقلة (كل 5 دقائق) حتى لا تؤخر المؤشرات — تبدأ بعد المؤشرات بقليل · فقط والمؤشرات شغّالة |
+| 19100 | `guide_audit` | 📖 كل مؤشر يظهر في النوافذ له شرح كامل في الدليل (يرجع الناقص) — مؤشر جديد بلا شرح ⇒ يظهر هنا |
+| 19107 | `guide_view` | 📖 GET /api/guide — الأقسام والمداخل + آخر موثوقية محفوظة (إن وُجدت) لكل مؤشر |
+| 19195 | `_bot_vx` | حجم يوم i: أعلى حجم بآخر 3 أيام (i-2..i) ÷ متوسط الـ20 يوماً قبلها — نفس ci/sig_check4.py |
+| 19300 | `_fc_okx_rows` | 🕯️ شموع OKX العامة (الأحدث أول) ⇒ [[ts, o, h, l, c, v, مسكّرة؟]] |
+| 19317 | `_fc_bin_rows` | 🛟 احتياط: Binance (للعملة اللي OKX ما رجّع شموعها) — الأقدم أول |
+| 19337 | `_fc_cache` | شموع مسكّرة (الأقدم أول · محفوظة وتتحدث بالجديد بس — التاريخ كله أول مرة صفحة صفحة) + الشمعة الحالية |
+| 19384 | `fc_candles` | 🕯️ شموع اليوم UTC (لحد ~5.5 سنين) |
+| 19389 | `fc_candles4` | 🕯️ شموع 4 ساعات (لحد ~250 يوم) — لمدى اليوم |
+| 19394 | `_fc_group` | شموع 3 أيام (من 1970 مثل OKX) أو أسبوع (يبدي الاثنين UTC) من اليومي ⇒ (المسكّرة, الحالية) |
+| 19425 | `_fc_lcf` | 🧠 صفات Lorentzian لكل شمعة (كلها 0..1): RSI 14 · RSI 9 · CCI 20 · WaveTrend · ADX |
+| 19454 | `_fc_lc` | 🧠 Lorentzian: أقرب 8 حالات بالماضي (كل 4 شموع · نتيجتها معروفة وقت t) ⇒ كم منها صعدت بعد H شمعة (−1. |
+| 19481 | `_fc_nw` | 〰️ Nadaraya-Watson (Rational Quadratic) لكل شمعة — من الشموع اللي قبلها بس (ما يعيد الرسم) |
+| 19490 | `_fc_sq` | ⚡ انضغاط التذبذب: Bollinger (20 · 2) داخل Keltner (20 · 1.5×ATR) ⇒ هدوء قبل حركة كبيرة |
+| 19502 | `_fc_pack` | كل السلاسل لشموع مدى واحد (مرة وحدة): 📊 _i2_series + الاتجاه (من شموع الاتجاه المسكّرة وقتها) + Lore |
+| 19524 | `_fc_read` | 📋 قراءة كل المؤشرات عند الشمعة t لمدى k ⇒ ({مفتاح: (إشارة −1..+1, سطر)}, المستويات) — نفس الدالة للح |
+| 19565 | `_fc_vote` | 🗳️ كم مؤشر صاعد · نازل · محايد ⇒ الحكم |
+| 19576 | `_fc_grade` | 🎯 صدق القراءة مقابل الصدفة (نفس خلطة صعود/نزول) · الفترات المستقلة من مدة فحصها هي (التمويل تاريخه 3 |
+| 19594 | `_fc_bt` | 🎯 فحص الماضي (بلا نظر للمستقبل): كل شمعة مسكّرة ⇒ قراءة المؤشرات وقتها ⇒ صح لو السعر بعد H شمعة راح  |
+| 19648 | `_fc_rq` | 📏 كمّيات حركات الماضي (بعد H شمعة) — كل حركة بتذبذب هسه (أثره يخف للمدى البعيد) ⇒ 10 · 25 · 50 · 75  |
+| 19668 | `_fc_rcal` | 📏 عرض النطاق يتعيّر على النص الأول من ماضي العملة (يضيق أو يتوسع لحد ما يصدق 80%) وينقاس على النص ال |
+| 19695 | `_fc_levels` | 🧱 الدعم والمقاومة: منطقة القيمة (Volume Profile) · VWAP من آخر قاع/قمة · آخر قاع/قمة · خط Supertrend |
+| 19709 | `_fc_fng` | 😨 تاريخ الخوف والطمع (alternative.me — مجاني بلا مفتاح) — مرة كل 12 ساعة |
+| 19729 | `_fc_fund` | 💸 تاريخ التمويل لعقد العملة الدائم (OKX العام — آخر 3 أشهر بس) — مرة كل 8 ساعات |
+| 19760 | `_fc_track` | 📒 سجل حي: قراءة كل مدى تنحفظ مرة باليوم ⇒ لما يجي وقتها تنحكم بسعر ذاك اليوم (صح/غلط · داخل النطاق؟) |
+| 19792 | `fc_coin` | 🔮 عملة وحدة: الشموع ⇒ لكل مدى: المؤشرات (نفس 📊 + الإضافات) + صدقها + النطاق + الدعم والمقاومة |
+| 19863 | `fc_fetch` | ⏱️ كل العملات المختارة (⚙️ «📈 شريط الأسعار») — عملة عملة بفاصل (حد OKX العام · والمعالج ما يثقل) · ا |
+| 19898 | `_fc_run` |  |
+| 19908 | `fc_view` |  |
+| 19916 | `fc_api` | 🔮 GET /api/forecast — لو لسه ما انحسب ⇒ يبدي بالخلفية والنافذة ترجع تسأل بعد ثواني |
+| 19933 | `fc_loop` | ⏱️ التوقعات كل نص ساعة · يبدي بعد المؤشرات بشوية حتى ما يزاحمها · بس لما المؤشرات شغّالة |
+| 21205 | `_an_lv_cfg` | 🔔 v3.36.76: مستوى كل نوع — المحفوظ (an_lv) · وإلا القديم (an_types: مطفي ⇒ ⛔) · وإلا الافتراضي |
+| 21694 | `_an_ema` |  |
+| 21702 | `_an_sd` |  |
+| 21709 | `_an_lr` |  |
+| 21713 | `_an_trend_seq` | حالة الاتجاه لكل يوم: صاعد = فوق متوسط 200 ومتوسط 50 فوقه وصاعد · نازل = العكس · غير ذلك عرضي — وتثب |
+| 21735 | `_an_since` |  |
+| 21745 | `_an_volstate` | 🎢 تذبذب آخر 30 يوماً مقارنةً بأيام السنة: أين يقع (0…100) ⇒ هادئ · عادي · هائج |
+| 21756 | `_an_levels` | 🧱 أقرب دعم ومقاومة (قيعان وقمم واضحة خلال الشهر — كل واحدة أدنى/أعلى من يومين قبلها وبعدها) + منطقة  |
+| 21793 | `_an_rsi` |  |
+| 21805 | `_an_coin` | 🪙 العملة الآن: [(الأيقونة · السطر · الحالة)] + الأرقام |
+| 21887 | `an_present` | 🔎 الآن في السوق كله ولكل عملة — من الشموع المحفوظة وقراءات اللوحة (لا شبكة) |
+| 21996 | `_an_range` | لكل مدة: التذبذب (آخر 48 شمعة من إطارها) × √المدة ⇒ بين كم وكم بثقة 80% — {مفتاح: {lo, hi, w%}} |
+| 22014 | `_an_newdata` | 📈 v3.36.77: أسطر «الآن» الجديدة للسوق — 🇺🇸 علاوة كوينبيس · 💵 العملات المستقرة · 🏦 عقود البيتكوين · 📆 |
+| 22050 | `_cal_facts` | 🗓️ قبل نحو نصف ساعة من خبر أمريكي عالي التأثير ⇒ إشعار واحد لكل خبر |
+| 22076 | `an_scan` | 🔎 + 🔮 في عامل الفحص (بلا شبكة): الآن لكل عملة وللسوق + المدى المتوقع لكل مدة |
+| 22086 | `_an_load` |  |
+| 22096 | `_an_grade` | ✅ كل مدى سُجّل يُحكم عند نهاية مدته (إغلاق شمعة الساعة التي تنتهي فيها): السعر داخله ⇒ صدق · خارجه ⇒ |
+| 22120 | `_an_issue` | 📝 يُسجَّل المدى عند إغلاق شمعة إطاره فقط (4 ساعات ⇐ شمعة 4 ساعات · غداً ⇐ اليومية · الأسبوع ⇐ يومية  |
+| 22138 | `_an_mv` | تغيّر السعر % خلال آخر n ساعات (شموع الساعة المحفوظة) |
+| 22147 | `_an_mine_mv` |  |
+| 22153 | `_an_facts` | 📨 ما تغيّر بين لقطتين ⇒ [(مفتاح التكرار, {sym · ty · lv · urg · ln (سطر البطاقة) · t (للسجل) · b})]  |
+| 22232 | `an_feed` | 📈 بعد كل فحص: يحفظ «الآن» والمدى والميل · يحكم المدى القديم · ويعيد ما تغيّر (مرة لكل حدث) — التسليم |
+| 22270 | `an_view` | 📈 GET /api/market — الآن والمدى لكل عملة من عملاتك وللسوق + صدق المدى الحي |
+| 22346 | `_gp_codes` | كل رمز معروف (الأنظمة الـ36 + القراءات) ⇒ أسرته — مؤشر جديد يُضاف إلى _SG_NM أو _SG_XNM يظهر هنا وحد |
+| 22357 | `gp_members` | أعضاء المجموعة (المؤشرات): كل رمز من أسرها + المضاف بالاسم − المستبعد · قراءات السوق كله خارج مجاميع |
+| 22366 | `_gp_fires` | كل شمعة ⇒ {الرمز: الجهة} (الجهتان معاً على الشمعة نفسها ⇒ لا شيء · أحداث الجهة الواحدة بجهتها) |
+| 22378 | `_gp_keys` | ما انطلق في المجموعة على الشمعة i ⇒ {العضو: الجهة}: المؤشرات + التوليفات (اثنان بالجهة نفسها · الثان |
+| 22402 | `_gp_med` | وسيط حركة آخر w شمعة (\|عائد\|) حتى كل شمعة |
+| 22412 | `_gp_outs` | نتيجة كل شمعة لشغل المجموعة بعد h شمعة (للحكم وللعادي): +1 · −1 · 0 (لمس الهدف والوقف معاً) · None ( |
+| 22452 | `_gp_pb` | العادي لعضو: لو أُطلق التنبؤ عشوائياً بالجهات نفسها (نصيب الصعود q) على شموع نصيب «+1» فيها u ونصيب  |
+| 22460 | `_gp_states` | 🤝 حال السوق لكل شمعة من الإطار ⇒ {المساعد: {وقت الشمعة: الجهة}} — مساعدون للمجاميع (لا يرسلون وحدهم) |
+| 22505 | `_gp_svol` | 🤝 S-vol للعملة نفسها: حجم الشمعة ≥ ضعف وسيط آخر 20 شمعة ⇒ بجهة الشمعة |
+| 22518 | `gp_walk` | 🧩 F = {العملة: (الشموع, الإشارات)} لإطار واحد (العملات: كل العملات · السوق: البيتكوين وحده ومعه قراء |
+| 22657 | `_gp_path` | مسار التنبؤ بجهته بعد الشمعة i حتى h شمعة: [الحركة عند الإغلاق · أسوأ عكس قبلها · أحسن حركة] (نسبة · |
+| 22668 | `gp_pathst` | متوسطات مسار ما كان سيصل: [العدد · متوسط الحركة · متوسط أسوأ عكس · متوسط أحسن حركة · نصيب العكس الأس |
+| 22678 | `gp_score` | سجل ما كان سيصل: [صدق · المحكوم · مجموع العادي] (الحركة الصغيرة والتي لم تُغلق بعد لا تُحسب) |
+| 22690 | `gp_pack` | 🧩 للوحة: لكل مجموعة — سجلها (ما كان سيصل: كله · آخر ربع · لكل عملة من عملاتك) مع العادي · الأعضاء (ك |
+| 22720 | `_gp_surge` | 🚀 الصعود المفاجئ للسوق كله: ≥ 30% من العملات (10 فأكثر) صعدت ≥ 2.5× حركتها المعتادة في الشمعة نفسها  |
+| 22729 | `_gp_wide` | 🌐 قراءات السوق كله لكل إطار ⇒ تُضاف لكل عملة: 🌊 الانهيار و🚀 الصعود المفاجئ (10 عملات فأكثر) · 📊 عدد  |
+| 22775 | `gp_build` | 🏗️ (العامل · بلا شبكة · مرة باليوم بعد إغلاق اليوم) كل عملة بكل إطار على تاريخها (GP_HIST) بالكود نف |
+| 22808 | `gp_now` | 🔔 الفحص الحي (كل شمعة مغلقة): على آخر شمعة لكل عملة وإطار ⇒ ما انطلق من أبطال كل مجموعة (المحفوظين ف |
+| 22850 | `gp_load` | آخر بناء من الملف (بالذاكرة حتى يتغير الملف) |
+| 22862 | `_gp_need` | يحتاج بناءً الآن؟ لا بناء · أقدم من 30 ساعة · عملة من عملاتك (لها شموع) ليس لها سجل — ولا يُعاد قبل  |
+| 22870 | `gp_name` | اسم العضو بكلام واضح: المؤشر باسمه المحايد (GP_NM) · التوليفة «أ + ب» |
+| 22880 | `_gp_grp` |  |
+| 22884 | `_gp_best` | أصدق الأبطال المنطلقين ⇒ صف العضو [المفتاح · صدق · أخطأ · أيام · الحالة · العادي] |
+| 22890 | `gp_proven` | 📲 للمجموعة على هذا الإطار؟ سجلها نفسه (ما كان سيصل) ≥ العادي + GP_SAY على 30 مرة فأكثر · 🎯 v3.36.78: |
+| 22899 | `gp_hz` | المدة بكلام واضح: الإطار × عدد الشموع ⇒ «خلال الساعة القادمة» · «خلال الساعات الأربع القادمة» · «خلا |
+| 22907 | `_gp_pxln` | سطر المسار: متوسط الحركة بعد المدة · أسوأ عكس قبلها (على 30 تنبؤاً فأكثر) |
+| 22912 | `_gp_facts` | 📨 ما انطلق الآن من أبطال كل مجموعة ⇒ [(مفتاح التكرار, {sym · ty · lv · urg · ln · t · b · dup})] — 🪙 |
+| 22951 | `gp_recs` | ⚙️ سجل كل مجموعة بكل إطار (ما كان سيصل): {g_المجموعة: {الإطار: [صدق · المحكوم · مجموع العادي]}} |
+| 22961 | `gp_coin_now` | 🔮 ما تتوقعه مجاميع العملة الآن: {العملة: [[الإطار · المجموعة · الجهة · اسم العضو · صدق · المحكوم · ا |
+| 22979 | `gp_view` | 🧩 GET /api/groups — المجاميع كما بُنيت آخر مرة (من الملف · لا ينتظر الحساب) + ما انطلق الآن + مستوى  |
+| 23060 | `pxa_cfg` |  |
+| 23107 | `pxa_tick` | 🔔 جولة إشعارات الأسعار (بعد كل تحديث للأسعار · العيّنة كل دقيقة) — ترجع الإشعارات اللي طلعت |
+| 23200 | `_pxa_send` | 📨 رسالة وحدة للجولة: إشعار واحد ⇒ عنوانه هو الإشعار · أكثر ⇒ «🔔 إشعارات الأسعار (N)» وكل عملة بسطر |
+| 23222 | `pxa_set` |  |
+| 23237 | `pxa_test` | 🧪 إشعار تجربة بنفس الطريق (حتى تشوف شكله بتيليغرام والموبايل) |
+| 23251 | `pxa_view` |  |
+| 23269 | `_ina_sq` | ⚡ الانضغاط على شموع الساعة المسكّرة: شغّال هسه + من كم شمعة · أو خرج منه هسه (بعد ≥ 6 شموع) وباتجاه  |
+| 23298 | `_ri_orphans` | 🧹 أوامر مكبّرة **يتيمة** (بلا بند تفكيك) وإعادة الاستثمار مطفية — من نسخة قديمة مسحت البنود |
+| 23334 | `_gd_hist_recent` | سطور سجل البوت خلال آخر `hours` ساعة (الأحدث أولاً). |
+| 23348 | `_gd_trade_scan` | 📡 **مراقبة التداول** لكل بوت شبكة — كل جولة رقابة، من نفس بيانات المنصة (بلا طلبات زايدة): |
+| 23433 | `_gd_rec_scan` | 🔁 v3.25.2: فحص **كل بوت دوري** بكل جولة رقابة — قراءة فقط (ولا أمر ينحط ولا ينلغى ولا ملف بوت ينكتب) |
+| 23567 | `_gd_cover_scan` | 🤝 v3.25.5: تغطية العملة المشتركة — لكل محفظة × عملة: اللي تحتاجه البوتات **حر** بالمحفظة (أوامر الدو |
+| 23627 | `_gd_ri_scan` | 🔄 يتابع كل عملة ودولار بعد إطفاء إعادة الاستثمار لحد ما يوصل مكانه: |
+| 23689 | `_gd_acc_scan` | 🪙 يراقب المُراكِم: جولته اليومية · توزيع ربح كل يوم · الأمر المعلّق · الفلوس الواقفة. |
+| 23804 | `ticker_loop` | ⏱️ يحدّث الأسعار كل 10 ثواني — ويوقف كلياً لو الشريط مطفي (🔔 v3.26.6: إلا لو إشعارات الأسعار شغّالة  |
+| 23818 | `ri_archive_map` | 💠 مبلغ إعادة الاستثمار لكل يوم بين تاريخين — الأرشيف أولاً ثم السجل الحي. |
+| 23837 | `_today_parts` | 📅 ربح اليوم مفصّلاً — 🔗 v3.26.4: من نفس محرّك بطاقة 🔄 (كل الأنواع · كان من سجل صفقات الجرد بس). |
+| 23843 | `ri_daily_map` | 💠 نمو إعادة الاستثمار لكل يوم — أرشيف + سجل حي. |
+| 23848 | `ri_period` | 💠 نمو إعادة الاستثمار خلال فترة التقرير — من سجل الصفقات. |
+| 23864 | `_ri_at` | أقرب لقطة عند اليوم أو قبله — يتحمّل أيام مفقودة (انقطاع/إطفاء). |
+| 23884 | `_snap_yday` | يخزّن سعر كل رمز مرة يومياً — مرجع لحساب أثر حركة السعر |
+| 23895 | `backup_states` | 🗄️ نسخة يومية من ملفات الحالة والإعدادات — رجوع آمن دائماً |
+| 23925 | `_rej_why` | 🚨 v3.36.60: سبب الرفض بالعربي من رمز OKX أو رسالتها الإنجليزية ⇒ (السبب، الرمز) أو ("", "") |
+| 23935 | `_rej_short` | 🚨 v3.36.60: «⚠️ [رفض أمر شراء] … (المستوى -13 · الجزء 1) — الرصيد لا يكفي (51008)» بدل الإنجليزي الم |
+| 23943 | `_rej_cash` | 🚨 v3.36.60: أمر شراء رُفض لأن الدولار نفد — له إشعاراته الخاصة (⏳ المؤقت · 💵 توفر دولار · 🛡️ نفد الد |
+| 23949 | `health_alert_tick` | 🚨 تنبيه تليجرام عند فشل أوامر متكرر (مرة كل ساعة لكل بوت) · v3.36.60: الرفض الحديث فقط · نفاد الدولا |
+| 23973 | `boot_quiet` | 🖥️ v3.36.87: أول دقائق التشغيل — إشعارات التداول (ما تلحقه البوتات بعد الإقلاع) تُعلَّم مقروءة بلا إ |
+| 23978 | `_hb_write` |  |
+| 23982 | `boot_notice` | 🔔 عند إقلاع اللوحة: يقارن آخر نبضة بالوقت الآن — فيكشف انقطاعاً حصل |
+| 23990 | `_boot_notice_inner` | 🖥️ v3.36.87: إشعار واحد عند كل تشغيل للوحة — رقم إصدارها (وما تحدّثت منه) ومدة التوقف إن طالت |
+| 24012 | `_graceful_bye` | 🔌 عند إطفاء السيرفر/اللوحة: تنبيه قبل الخروج |
+| 24026 | `heartbeat_loop` |  |
+| 24031 | `health_loop` |  |
+| 24039 | `reports_loop` |  |
+| 24070 | `_new_bot_folder` | 🆔 v3.36.20 (طلب المالك 7-11): مجلد بوت جديد = البادئة + كود عشوائي من 6 حروف — المجلد هو هوية البوت  |
+| 24088 | `find_script` |  |
+| 24097 | `wallet_keys` |  |
+| 24104 | `compute_dca_table` |  |
+| 24110 | `_dca_table_classic` | 📋 v3.22.1 (ح٥): جدول خطة DCA قبل النشر — **صافي بعد العمولة** بنفس حساب المحرك: |
+| 24135 | `_target` |  |
+| 24250 | `compute_grid_range_table` | يحسب جدول أوامر جرد النطاق قبل التشغيل: كل المستويات بين الحدّين، |
+| 24336 | `deploy_dca` | ينشئ بوت DCA بإعدادات نمط 3Commas · ⚡ v3.36.57: DCA+ = صفوف المالك (plus_rows) |
+| 24403 | `deploy_rec` | 🔁 v3.25.0: ينشئ بوت دوري (شراء/بيع متكرر). الإعدادات تثبت من الإنشاء — من الكرت: إيقاف الأمر الدوري  |
+| 24500 | `_step_round` |  |
+| 24508 | `_step_layout` | نسخة حرفية من step_layout بالمحرك (main_step.py) — [{"j","k","bp","sp","q","sq","side"(+"skip")}] |
+| 24540 | `_step_args` | قراءة نموذج النشر (نسب مئوية ⇒ كسور) · (args, None) أو (None, سبب الرفض) |
+| 24570 | `_step_taken` | 🪜 v3.36.18 (المالك 6-11: «واحد لكل عملة»): مجلد شبكي متدرج موجود على هالعملة (أي محفظة) · None = لا |
+| 24581 | `step_plan` | 📋 جدول ما قبل النشر (حساب فقط · بلا مفاتيح ولا كتابة) — كل مستوى: قاعدته · بيعاته وربح كل بيعة صافيا |
+| 24938 | `deploy_step` | 🪜 نشر الشبكي المتدرج: نفس الجدول (يرفض بنفس الأسباب) · سعر البداية يُثبَّت بالإعداد (الجدول = المحرك |
+| 25023 | `step_audit` | 🪜 تدقيق الشبكي المتدرج (بدل سلّم الشبكة): كل خانة لها أمر واحد على الأكثر · أوامر البوت لا تتلاقى (ش |
+| 25046 | `_step_keep_levels` | 🪜 v3.36.20: المستويات اللي تنعرض كاملة بالبطاقة لمن الخانات كثيرة — أي جزء عنده أمر (منشور · بالطريق |
+| 25064 | `_step_near` | 🪜 v3.36.20: قائمة الشبكة العامة (ذاكرة بيع/شراء) لبوت متدرج كبير — الأقرب `n` بس (أدنى بيع · أعلى شر |
+| 25071 | `_step_sl_far` | 🪜 v3.36.20: المستويات اللي ما انعرضت كاملة (خانات كثيرة) — [المستوى, سعر الشراء, شراء ينتظر بالذاكرة |
+| 25113 | `_step_merge_lv` | البطاقة: شراءات المستوى الواحد (نفس السعر) تظهر سطراً واحداً — الكمية مجموعة · n = عدد أوامرها المنف |
+| 25126 | `deploy` |  |
+| 25230 | `edit_bot` |  |
+| 25261 | `_ext_rungs` | ↕️ v3.36.99: عدد درجات الشبكة في [lo, hi) بخطوة g — تقدير للعرض (السلم الحقيقي على مرساة البوت ⇒ ± د |
+| 25272 | `_ext_free` | ↕️ الحر من عملة للتمديد = المتاح في المحفظة − حاجة كل بوتاتك بنفس المحفظة (هذا البوت معها) ⇒ (كمية,  |
+| 25310 | `_ext_num` | رقم من نموذج التمديد: فارغ ⇒ None · غير رقم أو سالب ⇒ ValueError |
+| 25321 | `_bot_extend` | ↕️ v3.36.99 (المالك 05-12: «سوي الانفنتي والبلس وخليه داخل التمديد داخل التفاصيل · المدى والعملتين م |
+| 25409 | `_ext_int` | عدد مستويات من نموذج التمديد: فارغ ⇒ 0 · كسر أو سالب أو غير رقم ⇒ ValueError |
+| 25420 | `_pair_ext_need` | 🔀 ما يحتاجه تمديد «شبكة عملتين» من الحر: kd شراء تحت = kd × كمية الشراء بالرئيسية · ku بيع فوق = Σ ا |
+| 25427 | `_pair_extend` | ↕️ v3.36.99 «شبكة عملتين»: مستويات جديدة على السلم نفسه — تحت أدنى مستوى (شراء بالرئيسية الحرة) وفوق |
+| 25545 | `rebuild` |  |
+| 25557 | `_gone_archive` | 🗃️ v3.22.2: لحظة الحذف — أرقام البوت الكلية تنحفظ (المحرر · 💠 داخل الأوامر · 💠 للمُراكِم · ربح العمل |
+| 25600 | `_arch_record` | 🗄️ لحظة الحذف (قبل نقل المجلد): تاريخ التشغيل الثابت · ربح التداول بكل أيامه (عادي + 💠) · المحرر · 💠 |
+| 25626 | `step_ladder_view` | 🪜 v3.36.20: السلّم الكامل لبوت متدرج عند الطلب — كل الخانات (بلا اختصار) + كل صفوف إعادة الاستثمار · |
+| 25641 | `archive_view` | 🗄️ الأرشيف (للعرض): كل مجلد بـ_archive = بوت محذوف — إعداداته (بلا مفاتيح) · تشغيله · حذفه · مدته ·  |
+| 25841 | `delete_bot` |  |
+| 25850 | `_delete_bot_do` |  |
+| 25883 | `shutdown_all` |  |
+| 25902 | `_books_since` | 📒 v3.22.6: أول يوم بالدفاتر بعد «بداية جديدة للحسابات» ("" = من البداية). |
+| 25917 | `_books_locked` |  |
+| 25933 | `books_fresh_start` | 📒 v3.22.6: «بداية جديدة للحسابات» — كأنها لوحة جديدة **من اليوم**: كل الدفاتر (المحرر · التداول · ال |
+| 25984 | `reset_ledger_only` | يصفّر سجل الأرباح (الرسم والتقارير) بلا لمس أرباح البوتات — لتنظيف أرقام وهمية قديمة |
+| 26002 | `reset_ledger` |  |
+| 26017 | `_ri_request_write` | 📨 طلب للبوت بملف — **ما يكتب فوق طلب سابق ما انطبق بعد** (كان الأول يضيع بصمت لو ضغطت مرتين بسرعة). |
+| 26033 | `control` | 🧪 v3.36.59: أزرار بطاقة الديمو تعمل مثل الحقيقي — بلا إشعار |
+| 26043 | `_control_do` |  |
+| 26426 | `settings_payload` |  |
+| 26446 | `settings_save` |  |
+| 26453 | `wallet_op` |  |
+| 26585 | `_http_json` | طلب موحّد: requests أولاً (مثل بوتاتك) ثم urllib احتياطاً. |
+| 26617 | `_okx_pub` | يجرّب مضيفات OKX بالتناوب ويتذكّر الناجح — يحصّن ضد حجب مضيف واحد |
+| 26629 | `_okx_ts` |  |
+| 26642 | `_okx_post_raw` | إرسال أمر موقّع — requests أولاً. |
+| 26662 | `_okx_hosts_ordered` | 🔑 v3.22.7: مضيفات الطلبات الموقّعة — العالمية بس، آخر واحد رد صح أولاً. |
+| 26670 | `_okx_get_raw` | استعلام موقّع — requests أولاً (مثل بوتاتك) وعبر عدة مضيفات |
+| 26689 | `_okx_get_on_raw` | 🔑 v3.22.7: استعلام موقّع على مضيف محدّد (لفحص المفتاح مضيف مضيف) |
+| 26705 | `ExchangeAdapter` | 🔌 مترجم منصة: يستقبل طلباً بلغة OKX ويرجّع رداً بشكل OKX · `features` تقول ما تدعمه المنصة (اللوحة ت |
+| 26745 | `_ExOKX` | 🔌 OKX — اللغة الأصلية: كل طلب يمر كما كان (لا ترجمة) |
+| 26777 | `ex_register` | 🔌 منصة جديدة = مترجم واحد يُسجَّل هنا (المحركات واللوحة لا تتغير) |
+| 26787 | `ex_get` |  |
+| 26791 | `ex_valid` |  |
+| 26795 | `ex_list` |  |
+| 26803 | `_ex_keymap` | مفتاح API ⇒ منصته: المحافظ («exchange») ثم إعدادات البوتات — يُعاد بناؤه كل 30 ثانية (وبعد أي تعديل  |
+| 26828 | `ex_id_of_key` |  |
+| 26833 | `ex_for_key` |  |
+| 26837 | `ex_keys_ok` | 🔑 المفاتيح كاملة لمنصة هذا المفتاح (منصة بلا Passphrase يكفيها اثنان) |
+| 26842 | `ex_id_of_wallet` |  |
+| 26846 | `ex_id_of_bot` |  |
+| 26851 | `_ex_tag` | رد منصة غير OKX يحمل اسمها (`_ex`) ⇒ نصوص الرفض تسمّيها · OKX كما هو |
+| 26858 | `_okx_get` | 🔌 v3.36.83: طلب موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان تماماً) |
+| 26864 | `_okx_post` | 🔌 v3.36.83: أمر موقّع بلغة OKX ⇒ منصة هذا المفتاح (OKX: كما كان — مضيف واحد · لا إعادة على ضياع الرد |
+| 26870 | `_okx_get_on` |  |
+| 26875 | `key_test` | 🔌 v3.36.83: فحص المفتاح على منصته (المحفظة تقول أي منصة) — قراءة فقط |
+| 26883 | `_okx_key_test` | 🔑 v3.22.7: فحص مفتاح OKX على المضيفين العالميين — قراءة بس، ولا أمر: |
+| 26945 | `okx_code` |  |
+| 26952 | `okx_errmsg` | 🔑 v3.22.7: نص رفض OKX — ولو الرفض من المفتاح: اسم المحفظة/البوت + شنو تسوي. |
+| 26969 | `_scope_err` |  |
+| 26982 | `ex_open_counts` | 📋 v3.26.0: «الأوامر المنشورة على المنصة» — كل أمر مرة وحدة. |
+| 27056 | `ex_spec` | 📏 v3.36.83: مواصفة العملة على منصة معيّنة بلغة OKX (minSz · lotSz) — OKX: `_acc_spec` كما كان |
+| 27213 | `earn_cfg` |  |
+| 27242 | `_earn_key` | 🔌 مفتاح العملة بالدفتر: OKX باسم العملة وحده (كما كان) · غيرها «منصة\|عملة» |
+| 27257 | `_eb_tick` | 🏦 ربح Earn الحقيقي يوماً بيوم: فرق «الربح المتجمّع» الذي تعيده OKX بين قراءة وأخرى (لكل محفظة · قسم  |
+| 27322 | `_eb_day_close` | 🏦 نهاية اليوم: أول قراءة بعد منتصف الليل ⇒ إشعار واحد بربح Earn أمس (والشهر) · لا إشعار كل ساعة |
+| 27350 | `_earn_wallets` | 🔌 v3.36.83: المحافظ التي تقرأ منصتُها Earn |
+| 27378 | `_earn_rates_round` | 🏦 العائد السنوي الحقيقي لإقراض Earn المرن — من منصة كل عملة (OKX: رابطها العام lending-rate-history  |
+| 27411 | `_earn_apr_check` | 🏦 عائد مرتفع: عملة تملكها وعائد إقراضها الحقيقي (على منصتها) ≥ حدك ⇒ إشعار مرة في اليوم لكل عملة ومن |
+| 27443 | `_earn_coins` | 🏦 صفوف العملات (منصة × عملة) من هذه المحافظ + أخطاء القراءة + آخر قراءة + محافظ لا تقرأ منصتها Earn |
+| 27504 | `_earn_wkey` | 🔑 أول أرقام مفتاح المحفظة (كما في الإعدادات) — فقط حين تتشارك محفظتان منصة واحدة |
+| 27512 | `_earn_tiles` | 🏦 v3.36.84: خانة لكل محفظة — منصتها · اسمها · أول رقم مفتاحها حين تتشارك المنصة · ما في Earn · ربح ا |
+| 27531 | `earn_view` | 🏦 كرت Earn: كل عملات Earn من كل المحافظ + ربح اليوم وأمس والشهر + الفتات (قراءة فقط) · |
+| 27583 | `park_cfg` |  |
+| 27632 | `_pk_bot_on` | بوت حقيقي على هذه المحفظة: نفس المنصة ونفس الحساب (🔌 بوت على منصة أخرى لا يحجز هنا شيئاً) |
+| 27650 | `_pk_uid_round` | 🔑 رقم الحساب لكل مفتاح (مرة · قراءة فقط) — بوتات على مفتاح آخر لنفس الحساب تُحسب حاجتها |
+| 27686 | `_pk_same` | نفس الحساب؟ نفس المفتاح أو نفس رقم الحساب · رقم مجهول لأحدهما ⇒ نعم (احتياط: حاجته تُحسب) |
+| 27714 | `_pk_future` | 🅿️ ما سيصرفه البوت من رصيده الحر إذا تحرك السعر ضده 15% — {عملة: كمية} · تقدير يميل للزيادة · الأوام |
+| 27853 | `_pk_needs` | 🅿️ حاجة البوتات في هذه المحفظة لكل عملة = ما تمسكه حراً (مطالباتها) + مشترياتها/مبيعاتها خلال تحرك 1 |
+| 27954 | `park_bill_ours` | 🛡️ الرقابة تسأل: حركة الحساب هذه (تحويل) من الركن التلقائي؟ ⇒ تُعلَّم مستعملة |
+| 27977 | `_park_cover` | 💵 مراقبة الدولار ترى نقصاً: الركن يعمل والدولار في Earn ⇒ يُسحب الآن (بدل وقف الشراء) · True = يغطي  |
+| 28074 | `_pk_free` | (الحر، الكلي) لعملة بحساب التداول — الحر = الكلي − المحجوز بأوامر (OKX «0» كان يُقرأ كل الرصيد) |
+| 28085 | `_pk_young` | 🆕 بوت بدأ للتو على هذه المحفظة (لا حالة بعد · أو أقل من نصف ساعة) ⇒ لا ركن الآن (يأخذ ما يحتاجه للبد |
+| 28104 | `_pk_pulled` | ما سُحب لهذه العملة في آخر 6 ساعات (السوق ينزل ⇒ السحب الجاي يأخذ مثله — سحبات أقل) |
+| 28185 | `_pk_step` | خطوة واحدة (أو اثنتان متتاليتان) من حركة محفوظة · الرد الضائع يُحسم من المنصة قبل أي إرسال ثانٍ · |
+| 28200 | `_pk_step0` |  |
+| 28337 | `_pk_advance` | انتهت خطوة بنجاح ⇒ التالية أو الإغلاق مع الإشعار |
+| 28354 | `_pk_wallet` | 🅿️ قرار محفظة واحدة من الأرقام المقروءة أصلاً ⇒ حركة واحدة على الأكثر |
+| 28467 | `park_tick` | 🅿️ جولة: الحركات المعلّقة أولاً (تكمل حتى لو انطفأ الركن) ⇒ ثم قرار كل محفظة |
+| 28494 | `park_loop` |  |
+| 28507 | `park_view` | 🅿️ للعرض: الإعدادات · كل عملة (حاجة البوتات · الحر · في Earn · المجموع · الحالة) · الحركات المعلّقة  |
+| 28554 | `park_do` | 🅿️ الإعدادات · ▶️ استئناف عملة · ⏸️ إيقاف ركن عملة · ↩️ أرجع الكل الآن |
+| 28758 | `earn_do` | 🏦 إعدادات كرت Earn · «🧹 صفّر الفتات» (بعد أن تبيعها بنفسك) — لا يرسل أي أمر |
+| 28803 | `balances_once` |  |
+| 28894 | `_px_ref` | 📉 v3.21.7: سعر المرجع لليوم لكل عملة = أول سعر شافته اللوحة اليوم (منتصف الليل بتوقيت السيرفر · أو أ |
+| 28919 | `_px_ref_save` |  |
+| 28931 | `_fx_coin` | 📉 v3.21.7: أثر السعر لعملة = الكمية الكلية × (السعر الحالي − سعر أول اليوم). المستقرة والصفرية بلا أ |
+| 28946 | `_bot_fx` | 📉 v3.21.7: حسابات البوتات اللي مفاتيحها مو مضافة كمحفظة — عملة كل حساب تنحسب مرة وحدة (بوتين بنفس ال |
+| 28976 | `balances_loop` |  |
+| 28986 | `price_loop` |  |
+| 29050 | `_demo_quiet` | 🧪 v3.36.59 (المالك 16-11: «ما اريد اشعارات لانه حساب ديمو»): داخل هذا السياق لا يخرج أي إشعار يخص بو |
+| 29067 | `_tg_b` | 🧪 v3.36.59: إشعار يخص بوتاً — بوت الديمو بلا إشعار |
+| 29074 | `_no_nan` | 🧹 v3.36.88: NaN/∞ ⇒ None (المتصفح يرفض الرد كله إن وُجد واحد) |
+| 29085 | `tg_send` |  |
+| 29137 | `tg_photo` | 🖼️ v3.23.3: صورة لتيليغرام (بطاقة الأرباح — بس لما تطلبها، فتنرسل حتى لو الإشعارات مكتومة). يرجع (نج |
+| 29188 | `_appf_load` | (تحت القفل) الإشعارات المحفوظة — حتى التطبيق ياخذ اللي فاته بعد انقطاع أو إعادة تشغيل اللوحة. |
+| 29196 | `_appd_load` |  |
+| 29203 | `_appd_save` |  |
+| 29209 | `app_devices` |  |
+| 29215 | `_app_go` | وين يفتح الإشعار لما تضغطه: كرت البوت · المُراكِم · الرقابة · التقارير · اللوحة. |
+| 29231 | `_app_short` | إشعار تيليغرام ⇒ نسخة مختصرة للموبايل: عنوان + سطر · نوعه (صفقة/تنبيه/معلومة) · ربحه بالدولار (للتجم |
+| 29256 | `app_feed_push` | 📨 كل إشعار تيليغرام (بعد زر الكتم) ينضاف هنا مختصراً — بس لو في جهاز مربوط · نفس النص خلال 3 ساعات م |
+| 29291 | `_wd_n` | 📱 v3.36.13: رقم الويدجت — بإشارته (اختياري) · خانتين فوق 10 وإلا أربع · وحدته ($ ملزوقة · العملة بمس |
+| 29302 | `app_widget_view` | 📱 v3.36.13: ويدجت الشاشة الرئيسية (تطبيق 1.9) — للعرض فقط: ربح اليوم · هذا الشهر · الإجمالي · وكل بو |
+| 29572 | `app_feed_wait` | ⏳ سحب طويل: الطلب ينتظر لحد ما يجي إشعار جديد (أو تخلص المهلة) — إشعار فوري بلا ما التطبيق يسأل كل ث |
+| 29584 | `app_pair` | 🔗 ربط جهاز (من داخل اللوحة وإنت داخل): مفتاح عشوائي يرجع للتطبيق مرة وحدة · هنا ينحفظ مُجزّأ (sha256 |
+| 29603 | `app_dev_auth` | مفتاح الجهاز ⇒ الجهاز (أو None). يفتح الإشعارات وتنزيل التطبيق فقط. |
+| 29622 | `app_bio_set` | 🔐 v3.27.0: البصمة تفتح اللوحة بهالموبايل بدل كلمة السر — يتفعّل بس وإنت داخل بكلمة السر (كلمة السر ت |
+| 29646 | `app_bio_reset_all` | 🔐 كلمة السر تغيّرت أو انشالت ⇒ كل موبايل يرجع يربط بصمته من جديد (أول ما تدخل بكلمة السر الجديدة) |
+| 29660 | `app_bio_check` | 🔐 مفتاح الجهاز + مفتاح البصمة ⇒ الجهاز (أو None) |
+| 29669 | `app_unpair` |  |
+| 29685 | `app_apk` | التطبيق المدمج بهذي النسخة من اللوحة (APK موقّع) + معلوماته — للتنزيل والتحديث الذاتي. |
+| 29708 | `_fate_text` | سطر سجل ⇒ (رسالة مصير أمر معلّق، دولارها) أو (None، 0). العملة تطلع برسالة التسليم (وين راحت وبأي مع |
+| 29748 | `_fate_kind` |  |
+| 29756 | `_fate_line` |  |
+| 29764 | `_fate_flush` |  |
+| 29775 | `_fate_batch` | 📨 سطور البوت الجديدة ⇒ رسائل: **رسالة وحدة لكل طلب حقن/سحب** (تطلع عند سطر الخلاصة، يعني بعد ما كل د |
+| 29824 | `_release_msg` | 🔄 رسالة **وحدة** للإيقاف: من الجهتين — كم دولار وكم عملة انسحب (منشور بالمنصة ✅ مؤكد / ذاكرة / دفتر) |
+| 29853 | `_tg_fate_events` | 📨 بعد إيقاف إعادة الاستثمار: كل أمر معلّق يجي مصيره (للذاكرة أو تنفيذ) ⇒ رسالة تگول شنو صار. |
+| 29898 | `_px_s` | سعر للعرض بأرقامه المعنوية — العملة الرخيصة ما تصير 0.0000 والغالية ما تطلع بخانات زايدة. |
+| 29912 | `_accx_ok` | نفس قيود المحرك وقت الاستئناف: شراء تحت «أدنى سعر» ما ينشرى (v3.21.1) · النطاق: ما يطلع برّا الحدّين |
+| 29926 | `_accx_src` | 📦 مخزن الإيقاف {مفتاح: {target_price, locked_qty}} — ♾️ ➕ 🎚️ من accum_* · 🪜 v3.36.45 من خاناته: كل خ |
+| 29964 | `_accx_levels` | الدرجات اللي **قطعها السعر** وهي بمخزن الإيقاف = اللي تتنفّذ بأمر واحد لو تستأنف هسه |
+| 29978 | `_accx_afford` | 💵 v3.21.8 (ب٢٤): كم درجة من المقطوعة يغطيها دولارك الحر هسه — نفس حساب المحرك بالضبط (من الحافة · سع |
+| 29996 | `_accx_snap` | 📦 v3.21.2: عدّاد الإيقاف للكرت والنافذة — **اللي قطعها السعر بس** (يبدي من صفر لحظة الإيقاف ويزيد كل |
+| 30016 | `_accx_msg` | (رسالة تيليگرام، سطر مركز الإشعارات): كم أمر · معدل سعر الدرجات · الكمية والمبلغ · تقدير الاستئناف ا |
+| 30060 | `_accx_state` |  |
+| 30068 | `_accx_save` | يحفظ بس لو تغيّر — والبوتات المحذوفة (مجلدها راح) تنشال من الملف. |
+| 30080 | `_accx_tick` | 📦 v3.21.1: إشعار **مرة وحدة** لكل درجة يعبرها السعر وإنت موقف — شراء تحت الأرضية / بيع فوق السقف: |
+| 30128 | `_dash_event` |  |
+| 30138 | `_ar_cnt` | العدد مع معدوده: 1 ⇒ مرة واحدة · 2 ⇒ مرتين · 3–10 ⇒ مرات · 11 فأكثر ⇒ مرة |
+| 30144 | `_ar_mins` |  |
+| 30151 | `_pair_stuck_tick` | 🔀 v3.36.92 (المالك 04-12: «انا اريد تفحص كل شيء حتى ما يضيع شي»): الرجل الثاني تأخّر 15 دقيقة ⇒ إشعا |
+| 30182 | `eng_notice_tick` | 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود  |
+| 30225 | `notifier_loop` |  |
+| 30413 | `ledger_loop` |  |
+| 30441 | `_pw_hash` |  |
+| 30446 | `_pw_verify` |  |
+| 30453 | `auth_cfg` |  |
+| 30457 | `auth_enabled` |  |
+| 30460 | `_new_session` |  |
+| 30469 | `_session_ok` |  |
+| 30488 | `_brand_shadow` | 🌗 الخيال الطويل: n نسخة صلبة تنزل يمين-تحت (اتحادها بلا تراكم ⇒ بلا خطوط) وقناع يبهّته كل ما يبعد عن |
+| 30501 | `brand_word_svg` | ✍️ «THE HOLY DASHBOARD» بالحروف الرفيعة + خيالها. full ⇒ مساحة الخيال داخل الصورة (للانميشن) · غيرها |
+| 30524 | `brand_mark_svg` | 🕯️ الشعار: كل خط عنده اسمه (l1 l2 ساقين · b1 b2 جسمين · br الصاعد) حتى ينرسم/يتحرك بالتحميل. |
+| 30535 | `brand_tile_svg` | 🔲 الشعار الرسمي: لوح فاتح محفور + الشعار بخيال طويل (نفس أيقونة أندرويد وويندوز) — خطوطه تنرسم بالان |
+| 30552 | `brand_favicon_svg` | ⭐ أيقونة المتصفح (والنافذة بالبرنامج): الشعار على لوحه، مرسوم على شبكة البكسل حتى يبين واضح بالحجم ا |
+| 30562 | `brand_ico` | ⭐ favicon.ico + أيقونة برنامج ويندوز (16…256 — الصغيرة مرسومة على البكسل). |
+| 30576 | `brand_fill` | يبدّل علامات الهوية بالصفحة (مرة وحدة لكل نسخة — بـ`_page_cache`). |
+| 30594 | `win_exe` |  |
+| 30608 | `win_url_ok` | عنوان اللوحة اللي ينكتب بالبرنامج: http/https بس · بلا فراغات ولا رموز تحكم · ≤540 بايت. |
+| 30616 | `win_exe_for` | نسخة البرنامج وبيها عنوان لوحتك + مفتاح الإشعارات (`عنوان \0 مفتاح \0` بالفتحة — باقي البرنامج نفسه با |
+| 30631 | `win_pair` | 💻 v3.26.1: كل تنزيل للبرنامج من ⚙️ = حاسوب مربوط بالإشعارات (المفتاح ينكتب بالبرنامج · هنا sha256 بس |
+| 30723 | `_login_page` | 🔒 صفحة الدخول بالشعار (تنبني مرة وحدة). |
+| 30731 | `_page_cache` | 🗜️ صفحة اللوحة: تنبني وتنضغط مرة وحدة لكل نسخة — والبصمة (ETag) تخلي المتصفح يعيد استعمال نسخته. |
+| 30795 | `sys_stats` |  |
+| 30978 | `_note_rem_parse` | ⏰ الموعد من الصفحة (ملّي ثانية من ساعة الجهاز) ⇒ ثوانٍ · 0/فارغ = بلا تذكير · (None, سبب) لو غلط |
+| 30996 | `notes_remind_tick` | ⏰ كل 20 ثانية: ملاحظة حان موعدها ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها فقط · سطر 🔔 دائماً حتى |
+| 31036 | `_note_px_parse` | 💲 «ذكّرني عند سعر»: العملة + السعر + الاتجاه (auto ⇒ من السعر الآن) ⇒ (dict أو None، سبب) |
+| 31060 | `notes_px_tick` | 💲 كل 20 ثانية: ملاحظة سعرها وصل ⇒ تُعلَّم أولاً (لا تتكرر) ثم إشعار بعنوانها وسعر العملة فقط · 🔔 حتى |
+| 31122 | `notes_remind_loop` |  |
+| 31143 | `_font_label` |  |
+| 31151 | `user_fonts` |  |
+| 31176 | `user_font_path` |  |
+| 31183 | `user_font_add` |  |
+| 31206 | `user_font_del` |  |
+| 31214 | `_overview_cached` | ⚡ لو أكثر من جهاز/تبويب يطلب الملخص بنفس الثانية ⇒ حساب واحد يخدم الكل (والأفعال تصفّره). |
+| 31226 | `_client_ip` |  |
+| 31229 | `_cookie_token` |  |
+| 31237 | `_authed` |  |
+| 31253 | `_send_login` |  |
+| 31266 | `log_message` |  |
+| 31269 | `_check_pin` |  |
+| 31273 | `_gz_ok` |  |
+| 31276 | `_json` |  |
+| 31373 | `do_GET` |  |
+| 31646 | `do_POST` |  |
+| 31707 | `_do_POST_inner` |  |
+| 43281 | `_eng_fp` | بصمة مستقرة: تطبّع نهايات الأسطر والمسافات الذيلية فلا تتأثر بطريقة كتابة الملف على القرص |
+| 43291 | `_file_fp` |  |
+| 47311 | `engine_for` |  |
+| 47335 | `start_all_bots` | user=True: زر «تشغيل الكل» — بوت DCA خلّص «آخر دورة» يبدي دورة جديدة (مثل ▶️ بكرته) · |
+| 47367 | `kill_all_bot_procs` | 💀 قتل قسري لكل عمليات البوتات تحت هذا الجذر — يمسح أي عملية يتيمة عالقة على المنفذ |
+| 47417 | `stop_all_bots` |  |
+| 47432 | `_write_state_flag` |  |
+| 47443 | `_step_left_orders` | 🪜 v3.36.17 (F8): كم أمر للبوت (ببصمته) باقٍ مفتوحاً على المنصة · None = تعذّر السؤال (لا اتصال / لا  |
+| 47458 | `delete_purge` | 💣 حذف نهائي: البوت الحي يلغي أوامره بنفسه؛ الميت تلغى أوامره من اللوحة (بصمته فقط) — ثم أرشفة |
+| 47505 | `_eng_write` | 🧬 محرك البوت المدمج إلى مجلده (نسخة احتياطية _backup) — يوقفه قبلها ويعيد تشغيله إن كان يعمل · None  |
+| 47527 | `_eng_up_one` | 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): زر «تحديث محرك البوت» على البطاقة — هذا ا |
+| 47544 | `upgrade_engines` |  |
+| 47571 | `_port_busy` |  |
+| 47580 | `_kill_port_squatter` | يطفي أي محرك ماسك المنفذ: بأدب (die) أولاً، وإذا نسخة قديمة لا تعرفه → بالقوة عبر netstat/taskkill |
+| 47611 | `_vtuple` | «3.36.91» ⇒ (3, 36, 91) · غير مقروء ⇒ () (يُعامل كأقدم) |
+| 47619 | `_peer_get` | طلب محلي واحد للوحة الماسكة المنفذ ⇒ (رمز الرد, JSON) · لا رد ⇒ (0, {}) |
+| 47628 | `_port_peer` | 🏷️ p190 (المالك 4-12: شغّل v3.36.93 فظهرت v3.36.91): من يمسك المنفذ؟ ⇒ ("take" \| "same" \| "other", ر |
+| 47650 | `_in_temp` | 🗜️ p190: هذا الملف يعمل من مجلد المؤقتات (يحدث عند فتحه من داخل الملف المضغوط مباشرة) |
+| 47661 | `_peer_note` | 🏷️ p190: نص «لوحة من مجلد آخر» (فصحى — يراه الزبون) · العاملة بهذه النسخة أو أحدث ⇒ "" (لا داعي) |
+| 47674 | `_win_notice` | 🪟 p190: رسالة ويندوز قبل النافذة (python.exe يعمل بلا شاشة سوداء ⇒ لا أحد يرى print) · غير ويندوز ⇒  |
+| 47687 | `_startup_peer` | 🏷️ p190: المنفذ مشغول عند التشغيل ⇒ True إذا استلمت هذه النسخة مكان العاملة (وإلا نافذة عليها كما كا |
+| 47709 | `_block_forever` |  |
+| 47715 | `main` |  |
+| 47797 | `_boot_army` |  |
+| 47824 | `_full_shutdown` |  |
+| 47914 | `_open_app_window` | يفتح كروم/إيدج بوضع التطبيق (--app): نافذة نظيفة مستقلة، وإغلاقها يُنهي العملية فنراقبها |
+| 47944 | `health_scan` | 🩺 فحص شامل — **قراءة فقط**، ولا يكتب ولا يلمس ملف بوت أبداً. |
+| 48062 | `money_audit` | 🧾 تدقيق حركة الأموال — كل سنت: من وين جا · وين راح · وشنو معلّق. قراءة فقط. |
+| 48074 | `chk` |  |
+| 48187 | `_money_audit_md` | قسم التقرير التشخيصي: تدقيق حركة الأموال. |
+| 48212 | `_diag_bot_checks` | 🧾 فحوص محسوبة لبوت — تنقرا بلا تشغيل شي (للتشخيص). |
+| 48254 | `_diag_exchange` | 🔌 صورة المنصة لكل محفظة (قراءة فقط): الأوامر المفتوحة والأرصدة — **ولا حرف من المفاتيح**. |
+| 48275 | `books_audit` | 🧮 v3.22.6: تدقيق الحسابات (قراءة فقط) — كل رقم مقابل مصدره، للتقرير التشخيصي. |
+| 48363 | `_loss_audit` | 🧮 v3.25.4: سجل الخسائر — كل خروج بخسارة بسجلات البوتات (من بداية السجل) انقرا · ولا خسارة مكررة |
+| 48391 | `books_audit_md` |  |
+| 48430 | `diag_bundle` | 📦 حزمة تشخيص: تقرير md + json + بيانات كل بوت — **قراءة فقط**. |
+| 48528 | `env_report` | 🩺 تقرير بيئة التشغيل — يُكتب عند كل إقلاع وعند أي فشل. |
+| 48560 | `_write_env` |  |
 
 ## ١ · التقسيم العام للملف
 
@@ -2935,10 +2943,10 @@
 | 9691-9871 | ✈️ تيليگرام · `notifier_loop` · `ledger_loop` |
 | 9872-9995 | 🔐 المصادقة + القفل التلقائي |
 | 9979-10441 | `Handler` — خادم HTTP (كل المسارات) |
-| 10443-16044 | 🎨 **الواجهة** `HTML_PAGE` (HTML + CSS + JS بسلسلة وحدة) |
-| 16045-25125 | 🧬 **المحركات المضمّنة** B64 + بصماتها |
-| 25126-26203 | التشغيل الجماعي · `main()` · الإقلاع |
-| 26204-28829 | الإطفاء · 🩺 الفحص الشامل · 📦 حزمة التشخيص · تقرير البيئة |
+| 10443-16069 | 🎨 **الواجهة** `HTML_PAGE` (HTML + CSS + JS بسلسلة وحدة) |
+| 16070-25150 | 🧬 **المحركات المضمّنة** B64 + بصماتها |
+| 25151-26228 | التشغيل الجماعي · `main()` · الإقلاع |
+| 26229-28854 | الإطفاء · 🩺 الفحص الشامل · 📦 حزمة التشخيص · تقرير البيئة |
 
 **الإحصاء:** 158 دالة بايثون · صنفان (`_AuthMixin` 3570 · `Handler` 3599) · 66 متغيّراً عاماً · 159 دالة JS · 21 مساراً · 11 خيطاً خلفياً.
 
