@@ -15556,12 +15556,37 @@ def build_report(kind, ref=None):
                 + ([f"الدوري `{v['rec']:+.8g}`"] if abs(v.get("rec", 0)) > 1e-12 else []) \
                 + ([f"شبكة عملتين `{v['pair']:+.8g}`"] if abs(v.get("pair", 0)) > 1e-12 else [])
             L.append(f"▫️ *{_tp_md(base)}*: `{v['t']:+.8g}`" + (" = " + " + ".join(parts) if len(parts) > 1 else (" · " + parts[0] if parts else "")))
+    L += _safe(_tp_ctrade_lines, start, end, nd, default=[]) or []     # 🪙 v3.37.4: ربح تداول العملات (المالك 06-12: «التقرير اريد اضيف بيها لربح العملات»)
     A = _tp_alltime()
     L.append(SEP)
     L.append(f"📈 إجمالي التداول `{A['trade']:.4f}$` · 💵 إجمالي المحرر `{A['rel']:.4f}$` (حتى الآن)")
     if A.get("coins"):
         L.append("🪙 إجمالي العملات المحرّرة: " + " · ".join(f"`{q:+.8g}` {_tp_md(base)}" for base, q in sorted(A["coins"].items())))
+    CA = {k: q for k, q in (_safe(coin_trade_all, default={}) or {}).items() if abs(float(q or 0)) > 1e-12}
+    if CA:
+        L.append("🪙 إجمالي ربح تداول العملات: " + " · ".join(f"`{float(q):+.8g}` {_tp_md(base)}" for base, q in sorted(CA.items())))
     return "\n".join(L)
+
+
+def _tp_ctrade_lines(start, end, nd):
+    """🪙 v3.37.4: ربح تداول العملات للفترة — لكل عملة ولكل بوت (DCA البيعي · الدوري البيعي · شبكة عملتين · Earn) من دفتر تداول العملات
+    نفسه (نفس خانات 🪙 بالواجهة ولوحة التقارير) · بعملته لا بالدولار."""
+    CT = coin_trade_period(start, end) or {}
+    cc = {k: float(q) for k, q in (CT.get("coins") or {}).items() if abs(float(q or 0)) > 1e-12}
+    if not cc:
+        return []
+    L = ["━━━━━━━━━━━━━━━", "🪙 *ربح تداول العملات*" + ("" if nd == 1 else " · " + _tp_cnt(nd, "يوم", "يومين", "أيام", "يوم"))]
+    for base, q in sorted(cc.items()):
+        bl = [b for b in (CT.get("bots") or []) if b.get("b") == base and abs(float(b.get("t") or 0)) > 1e-12]
+        nm = lambda b: (str(b.get("name") or "").split(" · ", 1) + [""])[1] or str(b.get("tl") or "")
+        if len(bl) == 1:
+            L.append(f"▫️ *{_tp_md(base)}*: `{q:+.8g}` · {_tp_md(nm(bl[0]))}")
+            continue
+        L.append(f"▫️ *{_tp_md(base)}*: `{q:+.8g}`" + (f" ({_tp_cnt(len(bl), 'بوت', 'بوتين', 'بوتات', 'بوت')})" if len(bl) > 1 else ""))
+        for b in sorted(bl, key=lambda b: -float(b.get("t") or 0)):
+            L.append(f"      · {_tp_md(nm(b))}: `{float(b['t']):+.8g}`")
+    L.append("      ربح كل بيعة بعملتها في يومها — لا يدخل في أرقام الدولار أعلاه")
+    return L
 
 
 def reinvest_report(kind="daily", ref=None):
@@ -38995,9 +39020,9 @@ function pcTable(v){
       const td=document.createElement('td');td.textContent=x;if(i)td.className='n';r.appendChild(td)});t.appendChild(r)});
   el.appendChild(t)}
 /* ── 🖼️ v3.23.3: بطاقة الأرباح — صورة حديثة بس لما تطلبها (تنرسم بالمتصفح · ولا مكتبة بالسيرفر) ── */
-const CARD={days:7,opt:{coins:true,acc:true,fin:true,all:true,priv:false},v:null,flow:null,url:'',blob:null,busy:false};
+const CARD={days:7,opt:{coins:true,ctrade:true,acc:true,fin:true,all:true,priv:false},v:null,flow:null,url:'',blob:null,busy:false};
 const CARD_P=[[1,'اليوم'],['yday','البارحة'],[7,'آخر 7 أيام'],['pweek','الأسبوع السابق'],['month','الشهر الحالي'],['prev','الشهر السابق'],[30,'آخر 30 يوماً'],[90,'آخر 90 يوماً'],[365,'آخر سنة']];   // 🖼️ v3.36.28: + البارحة · الأسبوع السابق · الشهر الحالي · الشهر السابق
-const CARD_OPTS=[['coins','🪙 العملات المحرّرة'],['acc','🪙 المُراكِمات'],['fin','💰 الصندوق النهائي'],['all','📈 الإجمالي الكلي'],['priv','🔒 وضع المشاركة (يخفي المبالغ)']];
+const CARD_OPTS=[['coins','🪙 العملات المحرّرة'],['ctrade','🪙 ربح تداول العملات'],['acc','🪙 المُراكِمات'],['fin','💰 الصندوق النهائي'],['all','📈 الإجمالي الكلي'],['priv','🔒 وضع المشاركة (يخفي المبالغ)']];
 function cardOpen(){
   try{const s=JSON.parse(localStorage.getItem('holy_card')||'null');if(s){if(s.days&&CARD_P.some(p=>String(p[0])===String(s.days)))CARD.days=s.days;Object.assign(CARD.opt,s.opt||{})}}catch(e){}
   showModal(`<h2>🖼️ بطاقة الأرباح</h2>
@@ -39051,6 +39076,8 @@ function cardModel(v,o,D,F){
   M.bots=bs.slice(0,3).map((b,i)=>({m:['🥇','🥈','🥉'][i],name:b.name||b.sym,sym:b.sym||'',v:P?L(`${(b.t/bt*100).toFixed(0)}%`):usd(b.t),f:b.t/bs[0].t}));
   if(o.coins){const C=Object.entries(T.coins||{}).filter(([k,q])=>Math.abs(+q)>1e-12);
     if(C.length)M.extra.push({ic:'🪙',l:'العملات المحرّرة',v:P?`${C.length} عملة`:C.slice(0,3).map(([k,q])=>coin(q,k)).join(' · ')+(C.length>3?` +${C.length-3}`:'')})}
+  if(o.ctrade){const C=Object.entries(T.ctrade||{}).filter(([k,q])=>Math.abs(+q)>1e-12).sort((a,b)=>a[0].localeCompare(b[0]));   // 🪙 v3.37.4: ربح تداول العملات للفترة نفسها (DCA البيعي · الدوري البيعي · شبكة عملتين · Earn) — من /api/profit
+    if(C.length)M.extra.push({ic:'🪙',l:'ربح تداول العملات',v:P?`${C.length} عملة`:C.slice(0,3).map(([k,q])=>coin(q,k)).join(' · ')+(C.length>3?` +${C.length-3}`:'')})}
   if(o.acc){const A=(D.accum||[]).filter(a=>(+a.coin||0)>1e-12);
     if(A.length){const val=A.reduce((s,a)=>s+(+a.value||0),0);
       M.extra.push({ic:'🪙',l:'المُراكِمات',v:P?`${A.length} مُراكِم`:A.slice(0,3).map(a=>L(`${fq(a.coin)} ${a.base}`)).join(' · ')+(val>0?` ≈ ${usd(val)}`:'')})}}

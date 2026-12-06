@@ -171,6 +171,18 @@ ok("🪙 … the period: «XLM · 🔀 شبكة عملتين» — live (not «�
    and near(row["t"], 0.95) and row["act"] == 3, row)
 ok("🪙 … the coins: XLM 0.95 · SOL 0.01 · XRP 1.15", near(P["coins"].get("XLM"), 0.95) and near(P["coins"].get("SOL"), 0.01) and near(P["coins"].get("XRP"), 1.15),
    P["coins"])
+# 📊 v3.37.4 (the owner 06-12: «التقرير اريد اضيف بيها لربح العملات»): the generated report (the same text goes to Telegram) carries
+#    «🪙 ربح تداول العملات» of its period (weekly = the 7 full days before today ⇒ XLM 0.4 + 0.3) and of all time (XLM 0.95)
+import re as _re
+def md_ok(t):
+    t = _re.sub(r"`[^`]*`", "", _re.sub(r"\\[_*`\[]", "", t))
+    return t.count("`") == 0 and t.count("*") % 2 == 0 and t.count("_") % 2 == 0
+RW = m.build_report("weekly")
+sec = RW.split("🪙 *ربح تداول العملات*", 1)[1].split("━━━━━━━━━━━━━━━", 1)[0] if "🪙 *ربح تداول العملات*" in RW else ""
+ok("📊 the weekly report: «🪙 ربح تداول العملات» · XLM +0.7 (two days) from «شبكة عملتين» · XRP from its bots",
+   bool(_re.search(r"▫️ \*XLM\*: `\+0\.7` · شبكة عملتين", sec)) and "▫️ *XRP*:" in sec and "لا يدخل في أرقام الدولار" in sec, sec or RW[-900:])
+ok("📊 … all time at its end: «🪙 إجمالي ربح تداول العملات» XLM +0.95", bool(_re.search(r"🪙 إجمالي ربح تداول العملات: .*`\+0\.95` XLM", RW)), RW[-500:])
+ok("📊 … valid Telegram Markdown (bot folders escaped · stars and code balanced)", md_ok(RW), RW[-1200:])
 m.coin_ledger_tick()
 ok("🪙 … another pass books nothing", ct_().get("daily") == T1.get("daily"), ct_().get("daily"))
 nolink = [x for x in P["bots"] if x["k"] in (km + "|o", ku + "|o")]
