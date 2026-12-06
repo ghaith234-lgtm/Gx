@@ -32822,8 +32822,8 @@ body.btopen{overflow:hidden}
 .cm-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:end;min-width:0}
 .cm-pf{white-space:nowrap;color:var(--mut)}.cm-pf small{font-size:11px;margin-inline-end:3px}.cm-pf b{font-size:14.5px;font-weight:800;unicode-bidi:isolate}
 .cm-pf.up b{color:var(--green)}.cm-pf.dn b{color:var(--red)}.cm-pf.z b{color:var(--mut)}
-.rotc{transition:opacity .28s ease}.rotc.fade{opacity:0}.cm-pf b.rotc{display:inline-block;text-align:right}                      /* 💎 v3.37.3: ربح «شبكة عملتين» يتقلّب بين عملاته */
-.rotn{font-size:10px;font-weight:500;opacity:.6;margin-inline-start:5px;color:var(--mut)}
+.rotc{transition:opacity .28s ease}.rotc.fade{opacity:0}.cm-pf b.rotc{display:inline-block;text-align:right}.rstk{display:inline-grid;vertical-align:baseline}.rstk>.ri{grid-area:1/1;visibility:hidden;white-space:nowrap}.rstk>.ri.on{visibility:visible}                      /* 💎 v3.37.3: ربح «شبكة عملتين» يتقلّب بين عملاته */
+.rotn{font-size:10px;font-weight:500;opacity:.6;margin:0 6px;color:var(--mut)}
 .rq.up{color:var(--green)}.rq.dn{color:var(--red)}.rq.z{color:var(--mut)}
 .cm-px{font-size:11.5px;color:var(--mut);white-space:nowrap}.cm-px .num{color:var(--tx)}
 .cm-ch{font-size:12px;color:var(--mut2);transition:transform .3s}
@@ -34389,7 +34389,7 @@ function cmpApply(el,M,src){if(!el||!M)return;const on=uiCmp();el._cmM=M;el._cmS
   const Q=el._cmq,set=(n,t)=>{if(n.textContent!==t)n.textContent=t};
   set(Q.sym,M.sym);set(Q.typ,M.typ);set(Q.st,M.st);if(Q.st.dataset.c!==M.sc){Q.st.dataset.c=M.sc;Q.st.className='cm-st '+M.sc}
   set(Q.pl,M.pl);
-  if(M.rot&&M.rot.length){rotHtml(Q.pf,M.rot,1,1);if(!Q.pf._rw)rotFit(Q.pf);if(Q.pf.title!==M.ps)Q.pf.title=M.ps}else{if(Q.pf._rh){rotOff(Q.pf);Q.pf.title=''}set(Q.pf,M.ps)}
+  if(M.rot&&M.rot.length){rotHtml(Q.pf,M.rot,1);if(Q.pf.title!==M.ps)Q.pf.title=M.ps}else{if(Q.pf._rh){rotOff(Q.pf);Q.pf.title=''}set(Q.pf,M.ps)}
   const pc=M.pv>1e-12?'up':M.pv<-1e-12?'dn':'z';if(Q.pw.dataset.c!==pc){Q.pw.dataset.c=pc;Q.pw.className='cm-pf '+pc}
   set(Q.px,M.cp?f4(+M.cp):'—');
   if(el._cmrgb!==M.rgb){el._cmrgb=M.rgb;el.style.setProperty('--cm-rgb',M.rgb)}
@@ -35068,8 +35068,11 @@ const ROT=new Set();let ROTI=0;
 function rotSet(el,map){if(!el)return;const L=Object.entries(map||{}).filter(([k,v])=>Math.abs(+v)>1e-12).sort((a,b)=>a[0].localeCompare(b[0]));
   const key=JSON.stringify(L);if(el._key===key)return;el._key=key;el._list=L;ROT.add(el);rotDraw(el)}
 function rotDraw(el){if(el._rh){const H=el._rh,n=H.length,i=n?ROTI%n:0;             // 💎 v3.37.3: قائمة جاهزة (ربح «شبكة عملتين»)
-    if(el._rfit&&!el._rw)rotFit(el);
-    el.innerHTML=n?H[i]+(n>1&&!el._rnc?`<span class="rotn" dir="ltr">${i+1}/${n}</span>`:''):'—';if(el._rshr)rotShr(el);return}
+    if(n<2){el.innerHTML=n?H[0]:'—';el._stk=null;if(el._rshr)rotShr(el);return}      // 💎 v3.37.4: كل العملات مكدّسة بخانة واحدة — أعرضها يحدد العرض ⇒ لا شيء يتحرك
+    let S=el._stk;if(!S||S.parentNode!==el||el.childNodes.length!==1||S.children.length!==n){
+      el.innerHTML=`<span class="rstk">${H.map((h,j)=>`<span class="ri">${h}${el._rnc?'':`<span class="rotn" dir="ltr">${j+1}/${n}</span>`}</span>`).join('')}</span>`;
+      S=el._stk=el.firstElementChild}
+    for(let j=0;j<n;j++)S.children[j].classList.toggle('on',j===i);if(el._rshr)rotShr(el);return}
   const L=el._list||[];
   if(!L.length){el.classList.remove('rotv');el.innerHTML='<span>—</span>';return}
   const[k,v]=L[ROTI%L.length];el.classList.add('rotv');
@@ -35078,18 +35081,19 @@ setInterval(()=>{ROTI++;ROT.forEach(el=>{if(!document.body.contains(el)){ROT.del
   if((el._rh||el._list||[]).length<2)return;el.classList.add('fade');setTimeout(()=>{rotDraw(el);el.classList.remove('fade')},280)})},3200);
 /* 💎 v3.37.3 (المالك 05-12: «خليه يبدل حتى الي بالكرت مثل الي بالواجهة ربح العملات»): ربح «شبكة عملتين» يتقلّب بين عملاته
    مثل خانات العملات بالواجهة — عملة واحدة كل مرة (و1/2) ⇒ السطر المختصر والبطاقة بحجمها مهما تعددت العملات */
-function rotHtml(el,H,nc,fit,shr){if(!el)return;H=H||[];const key=H.join('\u0001');el._rnc=!!nc;el._rfit=!!fit;el._rshr=!!shr;if(el._key===key&&el._rh)return;   // nc: بلا «1/3» (خانة ضيقة — جارتها تقوله)
-  el._key=key;el._rh=H;el._rw=0;el.classList.add('rotc');ROT.add(el);rotDraw(el)}
+function rotHtml(el,H,nc,shr){if(!el)return;H=H||[];const key=(nc?'1':'0')+H.join('\u0001');el._rnc=!!nc;el._rshr=!!shr;if(el._key===key&&el._rh)return;   // nc: بلا «1/3» (خانة ضيقة — جارتها تقوله)
+  el._key=key;el._rh=H;el._stk=null;el.classList.add('rotc');ROT.add(el);rotDraw(el)}
 /* shr: الخانة ضيقة (الربح بالبطاقة على الهاتف) ⇒ الخط يصغر حتى يظهر الرقم كاملاً — لا «…» */
-function rotShr(el){if(!el)return;el.style.removeProperty('font-size');if(!el.offsetParent||el.scrollWidth<=el.clientWidth+1)return;   // (خانات البطاقة حجمها !important)
-  let f=parseFloat(getComputedStyle(el).fontSize)||16,k=0;while(el.scrollWidth>el.clientWidth+1&&f>10&&k++<16){f-=1;el.style.setProperty('font-size',f+'px','important')}}
-/* fit: عرض أعرض عملة محجوز ⇒ السطر لا يتغير ارتفاعه وهو يتقلّب (يُقاس حين يظهر) */
-function rotFit(el){if(!el||!el._rh)return;if(!el.offsetParent){el._rw=0;return}
-  const cur=el.innerHTML;let w=0;el.style.minWidth='';for(const h of el._rh){el.innerHTML=h;w=Math.max(w,el.getBoundingClientRect().width)}
-  el.innerHTML=cur;el._rw=w;el.style.minWidth=w>0?Math.ceil(w)+'px':''}
-function rotOff(el){if(!el||!el._rh)return;ROT.delete(el);el._rh=null;el._key=null;el._rw=0;el.style.minWidth='';el.classList.remove('rotc','fade')}
-function rotPh(H){return `<span class="rotc" data-rot="${gEsc(JSON.stringify(H))}">${H[0]||''}</span>`}      // الأشكال: تُرسم نصاً ثم تُسجَّل
-function rotScan(root){if(root)root.querySelectorAll('[data-rot]').forEach(n=>{if(n._rh)return;try{rotHtml(n,JSON.parse(n.dataset.rot))}catch(e){}})}
+function rotShr(el){if(!el)return;el.style.removeProperty('font-size');const B=getComputedStyle(el).display==='inline'?el.parentElement:el;   // (خانات البطاقة حجمها !important) · الرقم الكبير بالأشكال: يُقاس بصندوقه
+  if(!el.offsetParent){if(!el._shrQ){el._shrQ=1;requestAnimationFrame(()=>{el._shrQ=0;if(el.offsetParent)rotShr(el)})}return}   // بُني قبل أن يُلصق بالصفحة ⇒ يُقاس بالإطار التالي
+  if(!B||B.scrollWidth<=B.clientWidth+1)return;
+  let f=parseFloat(getComputedStyle(el).fontSize)||16,k=0;while(B.scrollWidth>B.clientWidth+1&&f>10&&k++<24){f-=1;el.style.setProperty('font-size',f+'px','important')}}
+/* 💎 v3.37.4: العملات مكدّسة (.rstk) ⇒ عرض أعرضها محجوز بلا قياس — والخط المصغّر يُعاد حسابه إذا تغيّر عرض الشاشة */
+let ROTRZ=0;const rotRefit=()=>ROT.forEach(el=>{if(el._rshr)rotShr(el)});addEventListener('resize',()=>{clearTimeout(ROTRZ);ROTRZ=setTimeout(rotRefit,250)});
+try{document.fonts.addEventListener('loadingdone',rotRefit);document.fonts.ready.then(rotRefit)}catch(e){}      // خط الأرقام وصل متأخراً ⇒ يُقاس من جديد
+function rotOff(el){if(!el||!el._rh)return;ROT.delete(el);el._rh=null;el._key=null;el._stk=null;el.classList.remove('rotc','fade')}
+function rotPh(H,nc,shr){return `<span class="rotc" data-rot="${gEsc(JSON.stringify(H))}"${nc?' data-rnc="1"':''}${shr?' data-rshr="1"':''}>${H[0]||''}</span>`}      // الأشكال: تُرسم نصاً ثم تُسجَّل
+function rotScan(root){if(root)root.querySelectorAll('[data-rot]').forEach(n=>{if(n._rh)return;try{rotHtml(n,JSON.parse(n.dataset.rot),n.dataset.rnc==='1',n.dataset.rshr==='1')}catch(e){}})}
 function coinsModal(){
   const D=DATA||{},T=D.coins_today||{},A=D.coins_all||{},ks=[...new Set([...Object.keys(T),...Object.keys(A)])].sort();
   let h='';
@@ -35463,7 +35467,8 @@ function pairRotK(P){const pt=P.pt||'main',z=x=>Math.abs(+x||0)>1e-12,T={m:P.pro
 function pairRotI(P,MN,O,k,day){const v=+(day?{m:P.today,o:P.today_other,u:P.today_usd}:{m:P.profit,o:P.profit_other,u:P.usd_profit})[k]||0;
   return [v,k==='m'?MN:k==='o'?O:'USDT',k]}
 function pairRotC(v){return v>1e-12?'up':v<-1e-12?'dn':'z'}
-function pairRotD(P,MN,O,K){return K.map(k=>{const x=pairRotI(P,MN,O,k,1);return `<span dir="ltr" class="rq ${pairRotC(x[0])}">${gEsc(pairBkS(x))}</span>`})}
+function pairRotD(P,MN,O,K){return K.map(k=>{const x=pairRotI(P,MN,O,k,1);return `<span dir="ltr" class="rq ${pairRotC(x[0])}">${gEsc(pairRotS(x))}</span>`})}
+function pairRotS(x){return x[2]==='u'?pairU(x[0]).replace(' USDT','$'):pairBkS(x)}      // 💎 v3.37.4: الدولار بالرمز «$» على البطاقة (مثل السطر المختصر وبقية البطاقات)
 function pairBkV(m,o,u,P){const pm=+P.px_main||0,v=(+m||0)+(+o||0)*(+P.ratio||0);return pm>0?(+u||0)+v*pm:v+(+u||0)}   // الإشارة فقط (أخضر/أحمر)
 function pairDay(P,MN,O){const L=pairBk(P.today,P.today_other,P.today_usd,P.pt,MN,O);
   return {v:pairBkV(P.today,P.today_other,P.today_usd,P),s:L.map(pairBkS).join(' · '),L}}
@@ -35572,7 +35577,7 @@ function updPairCard(el,b){
   const RK=pairRotK(P);                                             // 💎 v3.37.3: عملات التقلّب — الربح و«اليوم» على العملة نفسها
   {const d=R.profit.parentElement.querySelector('.dl'),t=RK.length>1?'💎 الربح':`💎 الربح (${tu(t0)})`;if(d&&d.textContent!==t){d.textContent=t;
     d.title='الربح المحقق من بيعات أُغلقت — صافياً بعد العمولات الأربع (رجلا الشراء ورجلا البيع) وفرق السعر'+(RK.length>1?' · يتقلّب بين عملاته كل ثلاث ثوانٍ: الوجهة الحالية أولاً، وما قبلها يبقى بعملته':'')+(t0[2]==='u'?' — دولار حرّ في محفظتك':'')}}
-  rotHtml(R.profit,RK.map(k=>{const x=pairRotI(P,MN,O,k,0);return `<span dir="ltr" class="rq ${pairRotC(x[0])==='dn'?'dn':'up'}">${gEsc(k==='u'?pairU(x[0]).replace(' USDT','$'):pairBkS(x))}</span>`}),1,0,1);   // «1/3» على «اليوم» بجانبه (العملة نفسها) · كل عملة بلونها · الخط يصغر ليظهر كاملاً
+  rotHtml(R.profit,RK.map(k=>{const x=pairRotI(P,MN,O,k,0);return `<span dir="ltr" class="rq ${pairRotC(x[0])==='dn'?'dn':'up'}">${gEsc(pairRotS(x))}</span>`}),1,1);   // «1/3» على «اليوم» بجانبه (العملة نفسها) · كل عملة بلونها · الخط يصغر ليظهر كاملاً
   rotShr(R.profit);
   R.profit.title=T.map(pairBkS).join(' · ');R.profit.className='num rotc '+(pairBkV(P.profit,P.profit_other,P.usd_profit,P)>=0?'dcacoin':'dcaloss');
   {const u=+P.usd_profit||0,m=+P.profit||0,o=+P.profit_other||0,pm=+P.px_main||0,d=R.usd.parentElement.querySelector('.dl');
@@ -41882,12 +41887,12 @@ function skModel(el,b,kd){
     M.sym=O+'/'+MN;M.kind='🔀 شبكة عملتين';M.sub=skText(el,'mode');
     M.st=!b.alive?'متوقف':(P.destructing?'ينسحب':(pbz&&psz?'الشراء والبيع موقوفان':pbz?'الشراء موقوف':psz?'البيع موقوف':'نشط'));
     M.stc=!b.alive?'off':((pbz||psz||P.destructing)?'wait':'');
-    {const K_=pairRotK(P),T_=K_.map(k=>pairRotI(P,MN,O,k,0)),q=x=>x[2]==='u'?(+x[0]||0).toFixed(4):pairQ(x[0]),un=x=>x[2]==='u'?'USDT':x[1];   // 💎 p192 + v3.37.3: الوجهة أولاً ثم ما بقي بعملته · يتقلّب بينها
+    {const K_=pairRotK(P),T_=K_.map(k=>pairRotI(P,MN,O,k,0)),q=x=>x[2]==='u'?(+x[0]||0).toFixed(4):pairQ(x[0]),un=x=>x[2]==='u'?'$':x[1];   // 💎 p192 + v3.37.3: الوجهة أولاً ثم ما بقي بعملته · يتقلّب بينها · v3.37.4: الدولار «$»
       M.big=q(T_[0]);M.unit=un(T_[0]);
-      if(T_.length>1){M.rotB=T_.map(x=>`${SKE(q(x))}<small>${SKE(un(x))}</small>`);M.rotBp=T_.map(x=>`${SKE(q(x))} ${SKE(un(x))}`);M.rotD=pairRotD(P,MN,O,K_)}   // 💎 v3.37.3: يتقلّب بين عملاته (مثل الواجهة) · rotBp: الشكل ب (الوحدة بالسطر نفسه)
+      if(T_.length>1){M.rotB=T_.map(x=>`${SKE(q(x))}<small>${SKE(un(x))}</small>`);M.rotBp=T_.map(x=>`${SKE(q(x))}${x[2]==='u'?'':' '}${SKE(un(x))}`);M.rotD=pairRotD(P,MN,O,K_)}   // 💎 v3.37.3: يتقلّب بين عملاته (مثل الواجهة) · rotBp: الشكل ب (الوحدة بالسطر نفسه)
       M.lbl=T_.length>1?(T_.some(x=>x[2]==='u')?'💎 الربح بعملاته':'💎 الربح بالعملتين'):({m:'💎 الربح بالعملة الرئيسية',o:'💎 الربح بالعملة الثانية',u:'💎 الربح بالدولار'})[T_[0][2]];
       M.pt=`<div class="ptrow sk">${pairPtRow(b,1)}</div>`}
-    {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.s];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
+    {const D_=pairDay(P,MN,O);M.pl=['اليوم',D_.L.map(pairRotS).join(' · ')];M.pc=sign(D_.v)}     // 🔀 v3.36.92: الربحان حسب «الربح يذهب إلى» (مثل البطاقة)
     M.px=+((window.JPX&&JPX[b.symbol])||P.ratio||0);
     const L=P.levels||[];
     M.gfx=skLadder(L.filter(l=>l.side==='sell').map(l=>({p:+l.sp,q:+l.q||0})),L.filter(l=>l.side==='buy').map(l=>({p:+l.bp,q:(+P.mv||0)/(+l.bp||1)})),M.px,
@@ -41939,7 +41944,7 @@ function skShort(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=t.match(/
 function skMainCls(M){const m=M.main||{};return 'main'+(m.go?' go':'')+(m.loss?' loss':'')}
 function skC(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
-  return skHead(el,M)+`<div class="sk-big"><span class="v num${M.big2!=null?' two':''}">${M.rotB?rotPh(M.rotB):`${SKE(M.big)}${M.unit?`<small>${SKE(M.unit)}</small>`:''}${skBig2(M)}`}</span><span class="sk-pill ${M.pc}">${SKE(M.pl[0])} ${M.rotD?rotPh(M.rotD):SKN(M.pl[1])}</span></div>
+  return skHead(el,M)+`<div class="sk-big"><span class="v num${M.big2!=null?' two':''}">${M.rotB?rotPh(M.rotB,1,1):`${SKE(M.big)}${M.unit?`<small>${SKE(M.unit)}</small>`:''}${skBig2(M)}`}</span><span class="sk-pill ${M.pc}">${SKE(M.pl[0])} ${M.rotD?rotPh(M.rotD):SKN(M.pl[1])}</span></div>
   <div class="sk-sub"><span>${SKE(M.lbl)}</span><span>السعر <b class="num px ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></span></div>${M.pt||''}
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
   ${M.chips?`<div class="sk-chips">${M.chips}</div>`:''}
@@ -41948,7 +41953,7 @@ function skC(el,M){
   ${M.note?`<div class="sk-note">${M.kd==='va'||M.kd==='hyb'?M.note:SKN(M.note)}</div>`:''}`}
 function skB(el,M){
   const mn=M.main||{k:'',t:'—',dis:true};
-  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${M.rotBp?rotPh(M.rotBp):`${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}${M.big2!=null?' · '+SKE(M.big2)+' '+SKE(M.unit2||''):''}${M.big3!=null?' · '+SKE(M.big3)+' '+SKE(M.unit3||''):''}`}</b></div>
+  return skHead(el,M)+`<div class="sk-kpi"><div><small>${SKE(M.lbl)}</small><b class="num ${/^[-−]/.test(String(M.big).trim())?'dcaloss':'dcacoin'}">${M.rotBp?rotPh(M.rotBp,1,1):`${SKE(M.big)}${M.unit?' '+SKE(M.unit):''}${M.big2!=null?' · '+SKE(M.big2)+' '+SKE(M.unit2||''):''}${M.big3!=null?' · '+SKE(M.big3)+' '+SKE(M.unit3||''):''}`}</b></div>
     <div><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dcaloss':(M.pc==='z'?'':'dcacoin')}">${M.rotD?rotPh(M.rotD):SKN(M.pl[1]||'—')}</b></div>
     <div><small>السعر</small><b class="num ${M.dn===1?'dcaloss':(M.dn===0?'dcacoin':'')}">${M.px?f4(M.px):'—'}${M.dn===1?' ▼':(M.dn===0?' ▲':'')}</b></div></div>${M.pt||''}
   <div class="sk-gfx">${M.gfx}${M.cap?`<div class="sk-cap">${M.cap}</div>`:''}</div>
@@ -41962,7 +41967,7 @@ function skO(el,M){
   return `<div class="ok-hd">${M.img}<div class="t"><b>${SKE(M.sym)}</b>${M.ex?exBadge(M.ex,1):''}<span class="ok-tag">${SKE(M.kind)}</span></div>
     ${M.hb?`<span class="sk-hb" data-sk="hb" title="صحة البوت">${SKE(M.hb)}</span>`:''}<span class="ok-st ${M.stc}"><i></i>${SKE(M.st)}</span><button type="button" class="lkbtn" data-sk="lock" style="display:none">🔒</button></div>
   ${M.sub?`<div class="ok-sub">${SKN(M.sub)}</div>`:''}
-  <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit&&M.big2==null&&!M.rotB?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}${M.big2!=null?' two':''}">${M.rotB?rotPh(M.rotB):`${SKE(M.big)}${M.big2!=null?`<small>${SKE(M.unit)}</small>`+skBig2(M):''}`}</span></div>
+  <div class="ok-pnl"><div><small>${SKE(M.lbl)}${M.unit&&M.big2==null&&!M.rotB?' ('+SKE(M.unit)+')':''}</small><span class="v num ${neg?'dn':'up'}${M.big2!=null?' two':''}">${M.rotB?rotPh(M.rotB,1,1):`${SKE(M.big)}${M.big2!=null?`<small>${SKE(M.unit)}</small>`+skBig2(M):''}`}</span></div>
     <div class="r"><small>${SKE(M.pl[0]||'—')}</small><b class="${M.pc==='n'?'dn':(M.pc==='z'?'':'up')}">${M.rotD?rotPh(M.rotD):SKN(M.pl[1]||'—')}</b></div>
     <div class="r"><small>السعر</small><b class="num ${M.dn===1?'dn':(M.dn===0?'up':'')}">${M.px?f4(M.px):'—'}</b></div></div>${M.pt||''}
   <div class="ok-g">${M.m.map(x=>`<div title="${SKE(x[0]+': '+x[1])}"><small>${SKE(x[0])}</small><b>${SKN(x[1]||'—')}</b></div>`).join('')}</div>

@@ -14,6 +14,7 @@
 //   ⑭ v3.37.3 (the owner 05-12: «خليه يبدل حتى الي بالكرت مثل الي بالواجهة ربح العملات»): the profit rotates between its coins like the
 //     coin tiles on the main page — one coin at a time with «1/3» · the big profit and «اليوم» on the same coin · the compact row keeps its height
 //     (each list check above reads every coin a cell rotates through: __rl / __flat)
+//   ⑮ v3.37.4 (the owner 06-12): the rotating cells stand still (one stacked slot) · «1/3» apart · «$» · the image card's «🪙 ربح تداول العملات»
 //   ⑦ a phone width: no sideways scroll · no page error
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -185,8 +186,8 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ok('⑨ the card: «💎 الربح» (each number with its coin) +2.7500$ then its XRP rounding −0.010009 (v3.37.3: rotating — the whole «+2.7500 USDT» in its title) · «🔁 الربح محسوباً بـXRP» ≈ 1.36 XRP · the lit chip «💵 الدولار»',
      /^(💎 )?الربح$/.test(pU.lb.trim()) && /^\+2\.7500\$ · −0\.010009 XRP$/.test(pU.p) && /^\+2\.7500 USDT · −0\.010009 XRP$/.test(pU.ti) && /الربح محسوباً بـXRP/.test(pU.ul) && /≈ 1\.36\d* XRP/.test(pU.u)
      && !/💎 إلى/.test(pU.md) && /الدولار/.test(pU.on), pU);
-  ok('⑨ today +0.6200 USDT · −0.000009 XRP · the rates per day / month / year in USDT · the last sale «الربح +0.5500 USDT»',
-     /\+0\.6200 USDT · −0\.000009 XRP/.test(pU.td) && /USDT/.test(pU.rt) && !/XRP/.test(pU.rt) && /الربح \+0\.5500 USDT · −0\.000009 XRP/.test(tU), { pU, s: tU.slice(-220) });
+  ok('⑨ today +0.6200$ · −0.000009 XRP (v3.37.4: «$» on the card) · the rates per day / month / year in USDT · the last sale «الربح +0.5500 USDT»',
+     /\+0\.6200\$ · −0\.000009 XRP/.test(pU.td) && /USDT/.test(pU.rt) && !/XRP/.test(pU.rt) && /الربح \+0\.5500 USDT · −0\.000009 XRP/.test(tU), { pU, s: tU.slice(-220) });
   await pg.evaluate(() => pairDetails(botOf(document.querySelector('.card.pair[data-dir]').dataset.dir))); await sleep(700);
   const dU = await pg.evaluate(() => ([...document.querySelectorAll('.modal, #modal, .mdl')].pop() || document.body).innerText.replace(/\s+/g, ' '));
   ok('⑨ ⚙ its details: the profit +2.7500 USDT · «الربح يذهب إلى الدولار (USDT) — حرّ في محفظتك»', /\+2\.7500 USDT/.test(dU) && /الربح يذهب إلى الدولار \(USDT\) — حرّ في محفظتك/.test(dU),
@@ -195,8 +196,8 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ({ ctx, pg } = await page(br, errs, { skin: 'c' }));
   const kU = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), sk = el && el.querySelector('.skin'); if (!sk) return ''; __flat(sk);
     const t = sk.innerText.replace(/\s+/g, ' '); ROT.forEach(rotDraw); return t });
-  ok('⑨ the skin: «💎 الربح بعملاته» 2.7500 USDT · −0.010009 XRP (v3.37.2: the rounding beside it, as on the card) · today +0.6200 USDT · «🔁 الربح محسوباً بالرئيسية»',
-     /الربح بعملاته/.test(kU) && /2\.7500 ?USDT · -0\.010009 ?XRP/.test(kU) && /\+0\.6200 USDT/.test(kU) && /الربح محسوباً بالرئيسية/.test(kU), kU.slice(0, 700));
+  ok('⑨ the skin: «💎 الربح بعملاته» 2.7500$ · −0.010009 XRP (v3.37.2: the rounding beside it, as on the card · v3.37.4: «$») · today +0.6200$ · «🔁 الربح محسوباً بالرئيسية»',
+     /الربح بعملاته/.test(kU) && /2\.7500 ?\$ · -0\.010009 ?XRP/.test(kU) && /\+0\.6200\$/.test(kU) && /الربح محسوباً بالرئيسية/.test(kU), kU.slice(0, 700));
   if (SHOTS) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(2500);
     await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_skin_c_usd.png') }) }
   await ctx.close();
@@ -211,7 +212,7 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
     .map(b => `${(b.parentNode.querySelector('.dl') || {}).innerText || '?'}: ${b.innerText.replace(/\s+/g, ' ')} (${b.scrollWidth} > ${b.clientWidth})`));
   const pW = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'); return el && el._r ? (__rl(el._r.profit) || []).join(' · ') : '' });
   const rW = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r, o = [];
-    for (let i = 0; i < 2; i++) { ROTI = i; ROT.forEach(rotDraw); const q = R.profit.querySelector('.rq');
+    for (let i = 0; i < 2; i++) { ROTI = i; ROT.forEach(rotDraw); const q = R.profit.querySelector('.ri.on .rq') || R.profit.querySelector('.rq');
       o.push({ t: R.profit.innerText.trim(), cut: R.profit.scrollWidth - R.profit.clientWidth, c: q ? q.className : '', fs: getComputedStyle(R.profit).fontSize }) } return o });
   ok(`⑭ a phone (390): each coin of the rotating profit shows whole — «${rW.map(x => `${x.t} (${x.fs})`).join('» ⇄ «')}» (a long one in a smaller font) · each in its own colour (the dollar green, the XRP rounding red)`,
      /^\+2\.7500\$$/.test(rW[0].t) && /^−0\.010009 XRP$/.test(rW[1].t) && rW.every(x => x.cut <= 1) && /\bup\b/.test(rW[0].c) && /\bdn\b/.test(rW[1].c), rW);
@@ -386,15 +387,15 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
         fit: pr.scrollWidth - pr.clientWidth, cut: [...el.querySelectorAll('.dcacell b')].filter(b => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
           .map(b => `${(b.parentNode.querySelector('.dl') || {}).innerText || '?'}: ${b.scrollWidth} > ${b.clientWidth} · ${getComputedStyle(b).whiteSpace} · ${getComputedStyle(b).overflow}`) } });
     const w = vp ? vp.width : 1280;
-    ok(`⑬ three coins (${w}): the profit «+0.3000$» then «+1.2 XRP» and «+0.05 LINK» · today «+0.1000 USDT · +0.4 XRP · +0.05 LINK» · nothing cut, no sideways scroll`,
-       /^\+0\.3000\$ · \+1\.2 XRP · \+0\.05 LINK$/.test(r.p) && /^\+0\.1000 USDT · \+0\.4 XRP · \+0\.05 LINK$/.test(r.td) && r.ov <= 1 && r.fit <= 1 && !r.cut.length, r);
+    ok(`⑬ three coins (${w}): the profit «+0.3000$» then «+1.2 XRP» and «+0.05 LINK» · today «+0.1000$ · +0.4 XRP · +0.05 LINK» · nothing cut, no sideways scroll`,
+       /^\+0\.3000\$ · \+1\.2 XRP · \+0\.05 LINK$/.test(r.p) && /^\+0\.1000\$ · \+0\.4 XRP · \+0\.05 LINK$/.test(r.td) && r.ov <= 1 && r.fit <= 1 && !r.cut.length, r);
     // ⑭ the card rotates: the big profit and the green «اليوم» on the same coin, «1/3 · 2/3 · 3/3», the box keeps its height · then back to the first
     const rr = await pg.evaluate(() => { const R = document.querySelector('.card.pair[data-dir]')._r, o = [];
       for (let i = 0; i < 4; i++) { ROTI = i; ROT.forEach(rotDraw); o.push({ p: R.profit.innerText.replace(/\s+/g, ' '), t: R.today.innerText.replace(/\s+/g, ' '),
         h: R.profit.offsetHeight + R.today.offsetHeight, c: R.profit.scrollWidth - R.profit.clientWidth + R.today.scrollWidth - R.today.clientWidth }) }
       return o });
     ok(`⑭ the card (${w}) rotates like the main page: ${rr.slice(0, 3).map(x => `«${x.p}» + «${x.t}»`).join(' → ')} → back to the first · same coin in both («1/3» on «اليوم») · one height · nothing cut`,
-       /^\+0\.3000\$$/.test(rr[0].p) && /^\+0\.1000 USDT ?1\/3$/.test(rr[0].t) && /^\+1\.2 XRP$/.test(rr[1].p) && /^\+0\.4 XRP ?2\/3$/.test(rr[1].t)
+       /^\+0\.3000\$$/.test(rr[0].p) && /^\+0\.1000\$ ?1\/3$/.test(rr[0].t) && /^\+1\.2 XRP$/.test(rr[1].p) && /^\+0\.4 XRP ?2\/3$/.test(rr[1].t)
        && /^\+0\.05 LINK$/.test(rr[2].p) && /^\+0\.05 LINK ?3\/3$/.test(rr[2].t) && rr[3].p === rr[0].p && rr.every(x => x.h === rr[0].h && x.c <= 2), rr);
     if (SHOTS && vp) { await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(1500);
       await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, 'pair_pt_three_390.png') }) }
@@ -402,8 +403,43 @@ const cardText = pg => pg.evaluate(() => { const el = document.querySelector('.c
   ({ ctx, pg } = await page(br, errs, { skin: 'c', vp: { width: 390, height: 840 } }));
   { const k = await bigOf('c'), ov = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(`⑬ skin ج on a phone: the three in the big profit «${k.v}» · «💎 الربح بعملاته» · fits (${k.fit} · page ${ov})`,
-       /^0\.3000 ?USDT · 1\.2 ?XRP · 0\.05 ?LINK$/.test(k.v) && /💎 الربح بعملاته/.test(k.t) && k.fit <= 1 && ov <= 1, { k, ov }) }
+       /^0\.3000 ?\$ · 1\.2 ?XRP · 0\.05 ?LINK$/.test(k.v) && /💎 الربح بعملاته/.test(k.t) && k.fit <= 1 && ov <= 1, { k, ov }) }
   await ctx.close();
+  // ⑮ v3.37.4 (the owner 06-12: «عندما يقلب العملات كل عملة الها حجم فيتغير مكانها فأريدها ثابته» · «ما يظهر رمز دولار»): on a phone, the
+  //   old card and every skin — every coin in one stacked slot (the widest sets its width) ⇒ while it rotates nothing moves (same left,
+  //   right and width at each coin) · «1/3» apart from its number · the dollar as «$» · the slot shrinks once for its widest coin
+  for (const sk of ['', 'c', 'b', 'o']) {
+    ({ ctx, pg } = await page(br, errs, { skin: sk, vp: { width: 390, height: 840 } }));
+    await pg.locator('.card.pair[data-dir]').scrollIntoViewIfNeeded(); await sleep(600);
+    const st = await pg.evaluate(() => { const el = document.querySelector('.card.pair[data-dir]'), o = [];
+      for (let i = 0; i < 3; i++) { ROTI = i; ROT.forEach(rotDraw);
+        o.push([...el.querySelectorAll('.rotc')].filter(n => n.offsetParent && n._rh && n._rh.length > 1).map(n => { const b = n.getBoundingClientRect(),
+          q = n.querySelector('.ri.on .rq') || n.querySelector('.ri.on'), c = n.querySelector('.ri.on .rotn'), qb = q && q.getBoundingClientRect(), cb = c && c.getBoundingClientRect();
+          return { t: n.innerText.replace(/\s+/g, ' ').trim(), l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width), cut: n.scrollWidth - n.clientWidth,
+            gap: qb && cb ? Math.round(Math.max(cb.left - qb.right, qb.left - cb.right)) : null, fs: getComputedStyle(n).fontSize } })) }
+      return o });
+    const nm = { '': 'the old card', c: 'skin ج', b: 'skin ب', o: 'skin OKX' }[sk];
+    const fixed = st[0].length >= 2 && st.every(s => s.length === st[0].length && s.every((x, j) => x.l === st[0][j].l && x.r === st[0][j].r && x.w === st[0][j].w && x.fs === st[0][j].fs));
+    ok(`⑮ ${nm} (390): the profit and «اليوم» stand still while they rotate — ${st.map(s => s.map(x => `«${x.t}»`).join(' + ')).join(' → ')}`,
+       fixed && st.every(s => s.every(x => x.cut <= 1)), st);
+    const gaps = st.flat().filter(x => x.gap != null);
+    ok(`⑮ ${nm}: «1/3» stands apart from its number (gaps ${[...new Set(gaps.map(x => x.gap))].join(' · ')} px) · the dollar is «$» («${st[0].map(x => x.t).join(' · ')}»)`,
+       gaps.length >= 3 && gaps.every(x => x.gap >= 3) && st[0].every(x => /\$/.test(x.t) && !/USDT/.test(x.t)), { gaps, s0: st[0] });
+    if (SHOTS) { await sleep(1300); await pg.locator('.card.pair[data-dir]').screenshot({ path: path.join(SHOTS, `pair_still_${sk || 'old'}_390.png`) }) }
+    if (sk) { await ctx.close(); continue }
+    // 🖼️ the profit image card (the owner: «كذلك في بطاقة ربح الصورة»): «🪙 ربح تداول العملات» of the period beside «🪙 العملات المحرّرة» —
+    //    its own switch (on by default) · the privacy mode says how many coins only · off ⇒ gone · the real window draws with it
+    const cm = await pg.evaluate(() => { const v = { tot: { t: 1.5, led: 1, avg: 0.2, coins: {}, ctrade: { XRP: 0.4, LINK: 0.05, SOL: 0 } }, days: [{ d: '2026-12-01', t: 1, c: 2 }, { d: '2026-12-02', t: 0.5, c: 1 }], _d: 7 };
+      const f = M => (M.extra.find(e => /ربح تداول العملات/.test(e.l)) || {}).v || null;
+      return { on: f(cardModel(v, { ctrade: true }, DATA || {}, null)), priv: f(cardModel(v, { ctrade: true, priv: true }, DATA || {}, null)), off: f(cardModel(v, { ctrade: false }, DATA || {}, null)),
+        opt: CARD_OPTS.map(o => o[0]).join(','), def: CARD.opt.ctrade } });
+    ok(`⑮ 🖼️ the image card: «🪙 ربح تداول العملات» «${cm.on}» · privacy «${cm.priv}» · its switch off ⇒ none · on by default`,
+       cm.on && /\+0\.05\d* LINK/.test(cm.on) && /\+0\.4\d* XRP/.test(cm.on) && !/SOL/.test(cm.on) && cm.priv === '2 عملة' && cm.off === null && /coins,ctrade,acc/.test(cm.opt) && cm.def === true, cm);
+    await pg.evaluate(() => { try { localStorage.removeItem('holy_card') } catch (e) {} cardOpen() });
+    const cw = await pg.waitForFunction(() => { const i = document.getElementById('cd_img'), b = document.getElementById('cd_ctrade');
+      return i && i.src && i.dataset.h && b ? { h: +i.dataset.h, on: b.checked } : false }, null, { timeout: 20000 }).then(h => h.jsonValue()).catch(() => null);
+    ok(`⑮ 🖼️ … the real window: the switch «🪙 ربح تداول العملات» ticked · the image drawn (${cw && cw.h}px high)`, cw && cw.on && cw.h >= 1080, cw);
+    await ctx.close() }
   // the map: LINK destination with XRP from before — «🔀 اليوم» LINK first, then XRP
   await plantMix('other');
   ({ ctx, pg } = await page(br, errs));
