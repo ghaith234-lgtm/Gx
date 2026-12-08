@@ -124,6 +124,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const sw5 = await modal(pg);
   ok(`… reopened before the engine applies it ⇒ «waits for the bot» · no inputs`, /طلب تمديد سابق ينتظر/.test(sw5.txt) && !sw5.btn.some(t => /تطبيق/.test(t)), sw5.txt.slice(0, 300));
   await pg.evaluate(() => hideModal());
+  await pg.waitForFunction(dir => { const b = DATA.bots.find(x => x.dir === dir); return b && b.scfg && b.scfg.ext_wait }, ud, { timeout: 15000 }).catch(() => {});
+  await sleep(800);
+  const uch = await pg.evaluate(dir => { const c = document.querySelector(`.card[data-dir="${dir}"]`), ch = c && [...c.querySelectorAll('.chip')].find(x => /تمديد ينتظر/.test(x.textContent));
+    return ch ? ch.textContent : null }, ud);
+  ok(`… its card says the request waits: «${uch}»`, uch === '↕️ تمديد ينتظر (5 مستوى تحت · 2 مستوى فوق) — البوت متوقف', uch);
   // ④ 🔀 SOL-XRP: levels below and above
   const pd = await dirOf(pg, PAIR);
   await pg.evaluate(dir => openDrawer(dir), pd);

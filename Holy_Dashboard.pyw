@@ -1090,7 +1090,8 @@ def bot_snapshot(b):
                       "G": float(b["cfg"].get("grid_percentage") or 0), "Q": float(b["cfg"].get("usd_value") or 0),
                       "up": int(float(b["cfg"].get("up_groups") or 0)), "floor": float(b["cfg"].get("min_price") or 0), "f": float(b["cfg"].get("fee_rate") or 0.0008),
                       "P0": float(((st.get("step") or {}).get("P0")) or b["cfg"].get("forced_base_price") or 0),
-                      "slots": len(st.get("slots") or {}), "W": int(float(b["cfg"].get("step_window") or 8))}
+                      "slots": len(st.get("slots") or {}), "W": int(float(b["cfg"].get("step_window") or 8)),
+                      "ext_wait": _safe(_step_ext_wait, b, st, default=None)}           # ↕️ v3.37.5: طلب تمديد ينتظر المحرك (سطر البطاقة)
                      if b["cfg"].get("bot_type") == "grid_step" else None),
             "fee": float((_safe(okx_fee_rate, b, default=None) or {}).get("maker")
                          or b["cfg"].get("fee_rate") or FEE_RATE_DEFAULT),
@@ -1447,6 +1448,22 @@ def _ext_wait(b, st):
     except Exception:
         dn, up, ts = 0, 0, 0.0
     return {"id": rid, "dn": dn, "up": up, "age": round(max(0.0, time.time() - ts), 1) if ts > 0 else None}
+
+
+def _step_ext_wait(b, st):
+    """↕️ v3.37.5: طلب تمديد 🪜 لم يطبّقه المحرك بعد — كم مجموعة تحت وفوق (من الأرضية والمستويات المطلوبة مقابل سلّمه الآن)"""
+    w = _ext_wait(b, st)
+    stp = (st or {}).get("step") if isinstance((st or {}).get("step"), dict) else None
+    if not w or not stp:
+        return None
+    rq = ((b or {}).get("cfg") or {}).get("ext_req") or {}
+    try:
+        P0, G, f0, u0 = float(stp["P0"]), float(stp["G"]), float(stp.get("floor") or 0), int(stp.get("up") or 0)
+        w["dn"] = max(0, _step_m(P0, G, float(rq["floor"])) - _step_m(P0, G, f0)) if rq.get("floor") not in (None, "") else 0
+        w["up"] = max(0, int(float(rq.get("up") if rq.get("up") not in (None, "") else u0)) - u0)
+    except Exception:
+        return None
+    return w
 
 
 def _pt_wait(b, st):
@@ -26279,7 +26296,7 @@ def _control_do(d_rel, action, value):
         if action == "guard":
             return {"ok": False, "msg": "🪜 درع السكين غير متاح للشبكي المتدرج — استعمل ⏸ إيقاف الشراء بدلاً منه"}
         if action == "edit":
-            return {"ok": False, "msg": "🪜 إعدادات الشبكي المتدرج ثابتة منذ تشغيله (الجدول = المحرك) — للتغيير: احذفه وانشر من جديد"}
+            return {"ok": False, "msg": "🪜 إعدادات الشبكي المتدرج ثابتة منذ تشغيله (الجدول = المحرك) — لإضافة مستويات تحت أو فوق: «↕️ التمديد» من ⚙ التفاصيل · لغير ذلك: احذفه وانشر من جديد"}
         if action == "clone_info":
             c = b["cfg"]
             return {"ok": True, "cfg": {"bot_type": "grid_step", "symbol": c.get("symbol"), "usd_value": c.get("usd_value"),
@@ -34804,6 +34821,8 @@ function updCard(el,b,bench){
   ch+=accChipsOf(b);
   if(b.launch_err)ch+=`<span class="chip" style="color:var(--hi);background:rgb(var(--red-rgb)/.25);border-color:var(--red)" title="${(b.launch_err||'').replace(/"/g,'')}">💥 ${b.launch_err.length>46?b.launch_err.slice(0,46)+'…':b.launch_err}</span>`;
   if(b.eng_old)ch+=`<span class="chip ck" style="color:var(--red);border-color:rgb(var(--red-rgb)/.45)" onclick="engUp('${b.dir}')" title="محرك البوت أقدم من اللوحة — اضغط لتحديثه (الذاكرة والإعدادات لا تُلمس)">🧬 محرك قديم — حدّثه</span>`;   // 🧬 v3.37.0: الشريحة زر
+  if(b.scfg&&b.scfg.ext_wait){const W=b.scfg.ext_wait,lv=[W.dn?`${W.dn} مستوى تحت`:'',W.up?`${W.up} مستوى فوق`:''].filter(Boolean).join(' · ');   // ↕️ v3.37.5: 🪜 طلب تمديد ينتظر
+    ch+=`<span class="chip" style="color:var(--amber)" title="${b.alive?'يطبّقه البوت خلال ثوانٍ':'البوت متوقف: يطبّقه حين تشغّله'}">↕️ تمديد ينتظر${lv?` (${lv})`:''}${b.alive?'':' — البوت متوقف'}</span>`}
   if(b.bot_type!=='dca'&&b.bot_type!=='dca_buy'){   // 🪜 v3.36.18: 🔄 داخل محركه (بلا ⚔️)
     const _ri=b.ri||{};const _on=!!(_ri.on||_ri.cfg_on);const _uwn=+_ri.n_unwind||0;
     ch+=`<span class="chip ck ${_on?'gOn':''}" onclick="askReinvest('${b.dir}')" title="${_on?'إلغاء إعادة الاستثمار وتحرير الأرباح فوراً':'تشغيل إعادة الاستثمار — البوت يُعاد تشغيله تلقائياً'}">🔄 إعادة استثمار ${_on?'مفعّلة':(_uwn?'تتفكّك '+_uwn:'متوقفة')}</span>`;
@@ -35694,7 +35713,7 @@ function pairPtAsk(dir,pt){const b=botOf(dir);if(!b)return;const P=b.pair||{},MN
 function skBig2(M){return (M.big2!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big2)}<small>${SKE(M.unit2||'')}</small></span>`:'')+(M.big3!=null?` <span class="v2"><span class="sk-dot">· </span>${SKE(M.big3)}<small>${SKE(M.unit3||'')}</small></span>`:'')}
 /* 🧬 v3.37.0 (المالك 05-12: «يقولي على الكرت وياتيني إشعار»): تحديث اللوحة لا يغيّر محرك البوت الموجود في مجلده ⇒ سطر واضح على البطاقة
    وزر يحدّث محرك هذا البوت وحده · طلب تمديد «شبكة عملتين» ينتظر يُقال سببه (محرك قديم · بوت متوقف) */
-function engWarnHtml(b){const W=((b.pair||{}).ext_wait)||null,btn=`<button class="primary" style="margin-top:6px;padding:5px 12px;font-size:12px" onclick="event.stopPropagation();engUp('${b.dir}')">🧬 تحديث محرك البوت</button>`;
+function engWarnHtml(b){const W=((b.pair||{}).ext_wait)||((b.scfg||{}).ext_wait)||null,btn=`<button class="primary" style="margin-top:6px;padding:5px 12px;font-size:12px" onclick="event.stopPropagation();engUp('${b.dir}')">🧬 تحديث محرك البوت</button>`;
   const lv=W?[W.dn?`${W.dn} مستوى تحت`:'',W.up?`${W.up} مستوى فوق`:''].filter(Boolean).join(' · '):'';
   if(b.eng_old&&W)return ['plxred',`↕️ طلب التمديد (${lv}) ينتظر: محرك البوت أقدم من ميزة التمديد فلا يطبّقه.<br>${btn}`];
   if(b.eng_old)return ['plxamb',`🧬 محرك البوت أقدم من اللوحة — لا تصله الإصلاحات والميزات الجديدة (مثل التمديد).<br>${btn}`];
