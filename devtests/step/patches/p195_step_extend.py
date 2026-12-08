@@ -184,16 +184,10 @@ def _extend(state):
 # ================= 📤 الأوامر: قيد قبل الإرسال · معرّف ثابت · مرة وحدة =================
 def _o_live(s):''')
 
-# ── ⏸ found by t_ext ⑩: a buy the price crossed is sent at the MARKET price (cp × 1.002) — under a ⏸ floor that could be a buy
-#    UNDER the floor (the floor only looked at the slot's own price). Now: under a floor, a buy goes out only at or over it.
-rep("""        if side == "buy":
-            rows.sort(key=lambda t: (-t[1]["bp"], -t[1]["j"], t[1]["k"]))
-            ok = (lambda s: not (fl > 0 and s["bp"] < fl))""", """        if side == "buy":
-            rows.sort(key=lambda t: (-t[1]["bp"], -t[1]["j"], t[1]["k"]))
-            ok = (lambda s: not (fl > 0 and min(s["bp"], cp * (1 + CROSS) if cp > 0 else s["bp"]) < fl))   # ⏸ لا شراء تحت الأرضية (ولا بسعر السوق)""")
-rep("""            rows.sort(key=lambda t: (t[1]["sp"], t[1]["j"], t[1]["k"]))
-            ok = (lambda s: not (ce > 0 and s["sp"] > ce))""", """            rows.sort(key=lambda t: (t[1]["sp"], t[1]["j"], t[1]["k"]))
-            ok = (lambda s: not (ce > 0 and max(s["sp"], cp * (1 - CROSS) if cp > 0 else s["sp"]) > ce))   # ⏸ لا بيع فوق السقف (ولا بسعر السوق)""")
+# ── ⏸ the floor/ceiling stay as they were: they filter by the LEVEL's own price (bp ≥ floor · sp ≤ ceiling), and a level the
+#    price crossed trades at the market — like ♾️ (a limit buy over the market fills at the market). «🔓 افتح المؤقت» depends on it
+#    (the floor drops just under the last covered kept level, over the market, and those levels buy at the market). A first draft
+#    of p195 also filtered by the market price — t_temp_pause 🪜 E/J caught it (the opening bought nothing) ⇒ dropped.
 
 # ── the loop: after the price and the buttons, before the orders · an error closes the request (no retry every loop)
 rep("""    _ri_tick(state)                                       # 💠 النسبة حيّة

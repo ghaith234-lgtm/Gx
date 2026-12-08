@@ -298,34 +298,26 @@ if want("i"):
             ok(f"⑨ coins short ({extra} free): no new sell fits ⇒ ⛔ «لا تكفي» · nothing added · books = wallet",
                not new and len(X) == 1 and "لا تكفي" in X[0] and not b.errors and b.st["step"]["up"] == 2, (X, b.errors[:2]))
 
-# ── ⑩ ⏸ paused (found by this test: a crossed buy went out at the market price under the ⏸ floor): under a floor no buy goes out under it,
-#     under a ceiling no sell over it — not even at the market price · ▶️ ⇒ they trade
+# ── ⑩ ⏸ paused: the floor/ceiling filter by the LEVEL's own price, as before the extension (and like ♾️ — «🔓 افتح المؤقت» needs it:
+#     its floor sits over the market and the kept levels over it buy at the market): a new level over the ⏸ floor that the price
+#     crossed buys at the market · a level under the floor waits · under a ceiling no level over it sells · ▶️ ⇒ the rest trade
 if want("j"):
     c = Clock(); ex = Ex(c, base=100, quote=1500)
     b = Bot(ex, dict(BASE))
-    seen = {"ids": set()}
 
-    def watch(bb):
-        fl = float((bb.st or {}).get("buy_floor") or 0)
-        if fl > 0:
-            for o in bb.ex.orders.values():
-                if o["cl"].startswith(bb.bot_id) and o["side"] == "buy" and o["px"] < D(str(fl)) and o["t"] > seen.get("t0", 1e18):
-                    seen["ids"].add(o["ordId"])
-    b.on_loop = watch
-    b.run(walk(DOWN + [0.82, 0.80], 12) + [press(None, pause_buy=True), ("wait", 12), ("do", lambda bb: seen.__setitem__("t0", bb.clock.t)),
-                                           ("px", 0.78, 12), ext(None, "J1", floor=0.75), ("wait", 40)])
-    got = [x for x in b.fill_lines if x.startswith("🟢") and ("المستوى -6 " in x or "المستوى -7 " in x or "المستوى -8 " in x)]
-    ok("⑩ ⏸ buys paused at 0.80, the price at 0.78: the extension is added (12 buys) but no buy goes out under the floor — not even the "
-       "3 groups the price crossed (0.8375 · 0.8131 · 0.7894)", not seen["ids"] and not got and b.st.get("ext_done") == "J1"
-       and len([s for s in b.st["slots"].values() if s.get("ext") == "J1"]) == 12, (len(seen["ids"]), len(got)))
+    def lv_fills(*js):
+        return [x for x in b.fill_lines if x.startswith("🟢") and any(f"المستوى {j} " in x for j in js)]
+    b.run(walk(DOWN + [0.82, 0.80], 12) + [press(None, pause_buy=True), ("wait", 12), ("px", 0.78, 12), ext(None, "J1", floor=0.75), ("wait", 40)])
+    g67, g8 = lv_fills(-6, -7), lv_fills(-8, -9, -10, -11)
+    ok("⑩ ⏸ buys paused at 0.80, the price at 0.78: the extension is added (12 buys) · the 2 new levels over the floor the price crossed "
+       "(−6 · −7 = 0.8375 · 0.8131 ⇒ 6 buys) buy at the market price (≈ 0.78 — like ♾️) · −8 (0.7894) and under it wait under the floor",
+       len(g67) == 6 and all(float(x.split("السعر: ")[1].split(" ")[0]) <= 0.78 * 1.0021 for x in g67) and not g8 and b.st.get("ext_done") == "J1"
+       and len([s for s in b.st["slots"].values() if s.get("ext") == "J1"]) == 12 and not b.errors, (len(g67), len(g8), g67[:2], b.errors[:2]))
     b.run([("px", 0.81, 24)])
-    got = [x for x in b.fill_lines if x.startswith("🟢") and ("المستوى -6 " in x or "المستوى -7 " in x)]
-    ok("⑩ still paused, the price back over the floor (0.81): the crossed buys over the floor buy at the market price (≥ 0.80) — as the ⏸ "
-       "floor says («الشراءات تحتها تنتظر»): −6 · −7 (0.8375 · 0.8131 ⇒ 6 buys)", len(got) == 6 and all(float(x.split("السعر: ")[1].split(" ")[0]) >= 0.80 for x in got) and not seen["ids"],
-       (len(got), got[:2]))
+    ok("⑩ still paused, the price back over the floor (0.81): nothing under the floor bought (−8 … −11)", not lv_fills(-8, -9, -10, -11), lv_fills(-8)[:2])
     b.run([press(None, buy_floor=0), ("px", 0.78, 30)])
-    got = [x for x in b.fill_lines if x.startswith("🟢") and ("المستوى -6 " in x or "المستوى -7 " in x or "المستوى -8 " in x)]
-    ok("⑩ ▶️ buys back on ⇒ the 9 buys the price crossed bought · books = wallet", len(got) == 9 and not b.errors, (len(got), b.errors[:2]))
+    ok("⑩ ▶️ buys back on ⇒ −8 (the 3 buys the price crossed) bought too (9 in all on −6 · −7 · −8) · books = wallet",
+       len(lv_fills(-6, -7, -8)) == 9 and not b.errors, (len(lv_fills(-6, -7, -8)), b.errors[:2]))
     # ⏸ sells: paused at 1.07 (ceiling), the price 1.12, up 2 ⇒ 4: the new sells the price crossed wait (no sell over the ceiling)
     c = Clock(); ex = Ex(c, base=100, quote=1500)
     b = Bot(ex, dict(BASE))
