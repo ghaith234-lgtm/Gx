@@ -9457,6 +9457,31 @@ def _gd_free_claims(b, st):
             out[mn] = max(0.0, m_)
             out[oth] = max(0.0, o_)
             out[quote_] = max(0.0, float(st.get("usd_booked") or 0))
+        elif bt == "grid_step":                 # 🪜 v3.37.5: بيعاته خارج النافذة (عملتها بالمحفظة لا بأمر) + شراء جزئي + كسور — نفس _ext_own بالمحرك
+            S = st.get("slots") if isinstance(st.get("slots"), dict) else {}
+            q = float(st.get("fee_dust") or 0)
+            for s in S.values():
+                if not isinstance(s, dict):
+                    continue
+                q += float(s.get("dq") or 0)
+                o = s.get("o") if isinstance(s.get("o"), dict) else {}
+                if s.get("side") == "sell" and not (o.get("id") and o.get("st") == "live"):
+                    q += max(0.0, float(s.get("sq") or 0) - float(s.get("acc") or 0))
+                elif s.get("side") == "buy":
+                    q += max(0.0, float(s.get("acc") or 0) - float(s.get("accf") or 0))
+            if not S and not isinstance(st.get("step"), dict):      # 🪜 ما وُلد بعد (انتشر قبل ثوانٍ) ⇒ بيعات مستوياته فوق من إعداده
+                _c = b.get("cfg") or {}
+                try:
+                    _p0 = float(_c.get("forced_base_price") or 0) or float(PX.get(str(b.get("symbol") or "")) or 0)
+                    _g, _d = float(_c.get("grid_percentage") or 0), float(_c.get("step_sell") or 0)
+                    _d1 = _c.get("step_first")
+                    if _p0 > 0 and int(float(_c.get("up_groups") or 0)) > 0:
+                        q += sum(r["sq"] for r in _step_layout(_p0, _g, _d, int(float(_c.get("step_parts") or 1)), float(_c.get("usd_value") or 0),
+                                                               _p0, int(float(_c.get("up_groups") or 0)), float(_c.get("fee_rate") or 0),
+                                                               d1=None if _d1 in (None, "") else float(_d1)) if not r.get("skip"))
+                except Exception:
+                    pass
+            out[base] = max(0.0, q)
         elif bt in ("dca", "dca_buy"):
             if st.get("phase") == "selling" and st.get("filled") and not st.get("close") and not st.get("pending_close_id"):
                 v = sum(float(f.get("net") if f.get("net") is not None else (f.get("qty") if bt == "dca_buy" else float(f.get("qty") or 0) * float(f.get("price") or 0)) or 0)
