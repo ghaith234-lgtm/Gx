@@ -662,7 +662,7 @@ class Bot:
         L = D(st.get("fee_dust") or 0)
         U = D(st.get("total_profit") or 0)
         rb = st.get("reinvest") or {}
-        W0 = self.W0
+        W0 = self.W0 + D(str(st.get("ext_coin") or 0))   # ↕️ v3.37.5: wallet coins the extension added to new sell slots …
         if rb:                                   # 💠 the real profit = the ordinary (total_profit) + what was reinvested
             g_ = lambda f: D(str(rb.get(f) or 0))
             U += g_("credited") - g_("out_usd")             # ➖ reinvested profit moved to total_profit is not new money
@@ -688,6 +688,7 @@ class Bot:
             self.err(f"a sale line written twice: {self.dup_lines[:2]}")
         if not self.legacy:                      # v3.36.17: every basis dollar is either still held (a selling slot's spent ·
             U += self.V0                         # any slot's leftover dc) or was used by a sale ⇒ usd = usd0 + profit + V0 − held
+            U += D(str(st.get("ext_basis") or 0))   # ↕️ … «as if bought» at their base, like the birth's wallet slots (V0)
         refd = {}
         for k, s in S.items():
             acc, accv, accf = D(s.get("acc") or 0), D(s.get("accv") or 0), D(s.get("accf") or 0)
