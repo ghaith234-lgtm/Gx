@@ -10186,6 +10186,11 @@ def _gd_apply(g, snap, now):
             tolp = px * (0.001 if bb.get("dca") else float(bb.get("g") or 0.008) * 0.3)
             if any(abs(x - px) <= tolp for x in ((bb.get("rungs") or {}).get(side) or [])):
                 continue          # الدرجة موجودة (ذاكرة/مخزن/أُعيد نشرها) ⇒ البوت هو اللي حرّكها
+            if any(str(f.get("side") or "") == side and str(f.get("instId") or sym) == sym
+                   and abs(float(f.get("fillPx") or 0) - px) <= tolp
+                   and any(str(f.get("clOrdId") or "").startswith(p) for p in (bb.get("ids") or []))
+                   for f in (snap.get("fills") or [])):
+                continue          # 🛡️ v3.37.5: البوت أعاد نشر الدرجة نفسها وتنفّذت قبل هذا الفحص (نافذة ثم ارتداد سريع) ⇒ هو اللي حرّكها
             src = str(d.get("src") or "")
             srcl = _GD_CANCEL_SRC.get(src, (f"رمز {src}" if src else "مصدر غير معروف"))
             _gd_event(g, "cxl:" + oid, "🟠" if src == "32" else "🔴",

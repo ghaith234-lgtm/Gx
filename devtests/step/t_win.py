@@ -10,7 +10,9 @@
 #   ③ the accumulator: a 🪜 coin handoff (➖ coin profit · 🔓 release) received by the dashboard (accum_coin_handoff) at its real
 #      cost · exactly once · the guard's coin book = the wallet before, in transit and after · a 50% accumulator ⇒ the rest is the
 #      wallet's (counted by the guard)
-#   python3 devtests/step/t_win.py [Holy_Dashboard.pyw] [-q] [--only=window,owner,partial,guard,quote,stall,acc]
+#   ④ v3.37.5: the guard on a 🪜 extended from both sides mid-run (plain · reinvest 60%) ⇒ no alert · the coin book = the wallet
+#   ⑤ v3.37.5: «✂️ أُلغي من خارج البوت» — a real outside cancel alerts · the bot's own re-placed rung that filled before the round does not
+#   python3 devtests/step/t_win.py [Holy_Dashboard.pyw] [-q] [--only=window,owner,partial,guard,quote,stall,acc,ext,cxl]
 #   (STEP_ENGINE=… runs another engine copy · tests never touch the network: fake keys, the mock answers everything)
 import importlib.machinery, importlib.util, json, math, os, random, shutil, sys, tempfile, time as _rt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -435,6 +437,98 @@ if want("acc"):
         ok(f"… the guard's coin book = the wallet before · in transit · received · after the next trades ({how} {pct}%) · no alert",
            all(d and abs(d[1]) <= 1e-6 for d in ds) and not gd.coin_al and not [x for x in gd.ev if x[1] not in ("acc_run",)]
            and not b.errors, (ds, gd.coin_al[:2], gd.ev[:3], b.errors[:2]))
+
+# ─────────────── ④ the extension from both sides under the guard (v3.37.5) ───────────────
+if want("ext"):
+    def ext_rq(gd, rid, floor, up):
+        """the dashboard's ↕️ request (an id + the new limits in the config, one write) — the guard reads the new config like the server"""
+        def f(bb):
+            p = os.path.join(bb.dir, f"config_{bb.ex.sym}.json")
+            c_ = json.load(open(p))
+            c_.update(min_price=floor, up_groups=up, ext_req={"id": rid, "floor": floor, "up": up, "ts": 1})
+            json.dump(c_, open(p + ".t", "w"))
+            os.replace(p + ".t", p)
+            bb.cfg = c_
+            gd.B["cfg"] = dict(c_)
+        return ("do", f)
+
+    def ramp(a, z, n):
+        return [round(a + (z - a) * i / n, 4) for i in range(1, n + 1)]
+
+    def accept(gd, M):
+        """the owner's free XRP in the wallet (for the new sells over) ⇒ the guard's first round shows it ⇒ ✅ accepted once, as the
+        owner does (guard_ack's own ledger line) — from then on the coin book must match on its own"""
+        def f(bb):
+            gd.scan()
+            C = gd.g["wallets"][gd.wid]["coins"]["XRP"]
+            m._gd_hist(C, "accept", float(C["diff"]), note="the owner's free coins", by="test", px=float(C.get("px") or 0))
+            C["strike"], C["first_over"] = 0, 0
+            C.pop("alert", None)
+            M["n0"] = len(gd.diffs)
+        return ("do", f)
+    for name, extra in (("plain", {}), ("reinvest 60%", {"reinvest": True, "reinvest_pct": 60})):
+        c = Clock()
+        ex = Ex(c, sym="XRP-USDT", price=P0, base=150, quote=2000)
+        b = Bot(ex, dict(OWNER, up_groups=2, **extra))
+        b.audit_on = False
+        bad = []
+        strict(b, 8, bad)
+        gd = Guard(b).every()
+        ch, M = chop(7, 2), {}
+        b.run([("wait", 5), accept(gd, M)] + walk(ch, 10) + [ext_rq(gd, "W1", 0.85, 6), ("wait", 60)]
+              + walk(ramp(ch[-1], 0.86, 240) + ramp(0.86, 1.23, 360) + chop(8, 1, p0=1.2), 10))
+        gd.diffs = gd.diffs[M.get("n0", 0):]
+        st = b.disk()
+        new = [s_ for s_ in (st.get("slots") or {}).values() if s_.get("ext") == "W1"]
+        sales = sum(int(s_.get("n") or 0) for s_ in (st.get("slots") or {}).values() if s_.get("ext") == "W1")
+        qa = ((gd.g.get("qa") or {}).get("view") or {}).get("coins") or []
+        ok(f"④ the guard on a 🪜 extended at 2 h (floor 0.9 ⇒ 0.85 · up 2 ⇒ 6 · {name}): {len(new)} new slots · {sales} of their sales · "
+           f"{len(gd.diffs)} guard rounds — NO alert at all · the coin book = the wallet every round (the new sells' coins came from the wallet)",
+           st.get("ext_done") == "W1" and len(new) == 42 and sales >= 10 and not gd.ev and not gd.coin_al and len(gd.diffs) >= 25
+           and all(abs(d) <= t for _t, d, t in gd.diffs) and not any(r.get("st") == "alert" or r.get("q2") == "alert" for r in qa) and not bad,
+           (st.get("ext_done"), len(new), sales, gd.ev[:3], gd.coin_al[:2], [x for x in gd.diffs if abs(x[1]) > x[2]][:2], bad[:2]))
+
+# ─────────────── ⑤ «✂️ أُلغي من خارج البوت» — a real outside cancel still alerts · the bot's own re-placed rung that filled does not ───────────────
+if want("cxl"):
+    import copy
+    c = Clock()
+    ex = Ex(c, sym="XRP-USDT", price=P0, base=0, quote=2000)
+    b = Bot(ex, OWNER)
+    b.audit_on = False
+    gd = Guard(b).every()
+    b.run(walk(chop(3, 1), 10))
+    snap1 = gd.scan()                                            # a real round: the bot's live orders tracked by the guard
+    T = sorted(snap1["tracked"].items(), key=lambda x: float(x[1]["px"]))
+    oid, t = T[0]
+    px, bn, sd = float(t["px"]), t["bot"], t["side"]
+    od = "buy" if sd == "sell" else "sell"
+    t1 = c.t + 600
+
+    def round2(fills, keep_rung=False):
+        """the next round: that order canceled on OKX (by the account) · its rung gone from the bot (a ♾️ that lost it) or kept"""
+        g2, s2 = copy.deepcopy(gd.g), copy.deepcopy(snap1)
+        s2["tracked"].pop(oid, None)
+        s2["pending"].pop(oid, None)
+        s2["details"] = {oid: {"state": "canceled", "fill": 0.0, "src": "1", "why": ""}}
+        if not keep_rung:
+            tol = px * float(s2["bots"][bn].get("g") or 0.008) * 0.3
+            s2["bots"][bn]["rungs"][sd] = [x for x in s2["bots"][bn]["rungs"][sd] if abs(x - px) > tol]
+        s2["fills"] = fills
+        m._gd_apply(g2, s2, t1)
+        return [e for e in (g2.get("events") or []) if e.get("kind") == "ext_cancel" and e.get("status") == "open"]
+
+    def fill(cl, side=sd, p=px):
+        return [{"ordId": "990001", "clOrdId": cl, "instId": "XRP-USDT", "side": side, "fillSz": str(t["qty"]), "fillPx": str(p),
+                 "fee": "-0.001", "feeCcy": "USDT", "tradeId": "990001", "billId": "990001", "ts": int(t1 * 1000) - 5000}]
+    e_out = round2([])
+    ok(f"⑤ ✂️ a {sd} ({px}) canceled by the account and its rung gone ⇒ the alert «{(e_out or [{}])[0].get('title', '')}» (🔴)",
+       len(e_out) == 1 and "أُلغي من خارج البوت" in e_out[0].get("title", ""), e_out)
+    ok("… its rung still in the bot's memory (the 🪜 window) ⇒ no alert", not round2([], keep_rung=True))
+    ok("… the bot re-placed the same rung and it filled before this round (v3.37.5: a window cancel then a fast bounce) ⇒ no alert",
+       not round2(fill(b.bot_id + "x1")))
+    ok("… a fill at that price by ANOTHER client ⇒ still the alert", len(round2(fill("XYZ12345"))) == 1)
+    ok("… a bot fill on the OTHER side at that price ⇒ still the alert", len(round2(fill(b.bot_id + "x2", side=od))) == 1)
+    ok("… a bot fill far from that price ⇒ still the alert", len(round2(fill(b.bot_id + "x3", p=px * 1.02))) == 1)
 
 shutil.rmtree(R, ignore_errors=True)
 print(f"{'✅' if all(res) else '❌'} t_win: {sum(res)}/{len(res)}")

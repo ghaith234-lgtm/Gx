@@ -4,7 +4,8 @@
 #     groups: off (no reinvest) · ri (the same suites with reinvest 60%) · reinvest (t_ri · t_inj · t_wd · t_rel · t_ri_dash) ·
 #             cut (t_cut · --move, without and with reinvest) · ui (the browser: ui_first · ui_card · ui_ri · ui_full · ui_lines) · soak (t_soak · t_osc) ·
 #             win (t_win: the strict window · the dashboard's real guard on the 🪜 · the accumulator receiving 🪜 handoffs — v3.36.19) ·
-#             deep (t_deep: the independent per-part ledger from OKX's fills · far memory · gaps · the matrix · reinvest ops · scale — v3.36.20)
+#             deep (t_deep: the independent per-part ledger from OKX's fills · far memory · gaps · the matrix · reinvest ops · scale — v3.36.20) ·
+#             ext (t_ext · its 💠60% · t_ext_dash: the extension from both sides on the engine and through the dashboard — v3.37.5)
 #   STEP_ENGINE=… tests another engine copy (default: the one extracted from the dashboard) · the browser tests need `unset TMPDIR`
 import json, os, subprocess, sys, time
 
@@ -35,6 +36,9 @@ SUITES = [   # (group, name, argv, env)
     ("reinvest", "t_rel", ["t_rel.py", "-q", f"--every={EVERY}"], {}),
     ("reinvest", "t_ri_dash", ["t_ri_dash.py", DASH, "-q"], {}),
     ("win", "t_win", ["t_win.py", DASH, "-q"], {}),
+    ("ext", "t_ext", ["t_ext.py", "-q"], {}),                       # ↕️ v3.37.5: the extension from both sides (engine · dashboard)
+    ("ext", "t_ext 💠60%", ["t_ext.py", "-q"], {"STEP_CFG": RI}),
+    ("ext", "t_ext_dash", ["t_ext_dash.py", DASH, "-q"], {}),
     ("deep", "t_deep", ["t_deep.py", DASH, "-q"], {}),
     ("deep", "t_pair", ["t_pair.py", DASH, "-q"], {}),
     ("cut", "t_cut", ["t_cut.py", "-q"], {}),
