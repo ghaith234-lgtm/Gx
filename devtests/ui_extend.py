@@ -3,7 +3,10 @@
 #   · XRP ♾️ (min 1.8): ⚙ details ⇒ «↕️ التمديد» ⇒ its window (rule 14: <h2> first) · the free dollars of the wallet · −10 levels ⇒
 #     the preview counts the new levels and their dollars · a higher min ⇒ the apply button off · 1.7 ⇒ applied (config 1.7)
 #   · ADA 🎚️ (0.6 ↔ 0.9): both bounds · the free ADA for the new sell levels · 0.55 ↔ 1.0 ⇒ applied (min follows the lower bound)
-#   · SOL ➕: the button too · «بلا حد» in the preview · 🪜 SUI: no button (later) · the server refuses it too
+#   · SOL ➕: the button too · «بلا حد» in the preview
+#   · 🪜 SUI (v3.37.5: born · 30 groups under · 0 over · 2 sells outside an order): the button · its window (levels · the free SUI after
+#     its own coins) · +5 under ⇒ the preview · +20 over ⇒ «يكفي k» · apply off · k over ⇒ applied (the request for the engine) · reopened ⇒
+#     «waits for the bot» · the phone: the window fits
 #   · SOL-XRP 🔀: levels below and above · the free XRP/SOL after the bots' needs · too many ⇒ the most that fits, apply off · 2 below +
 #     1 above ⇒ the request for the engine · reopened ⇒ «waits for the bot»
 #   · 🧬 v3.37.0 (the owner 05-12: «يقولي على الكرت وياتيني إشعار»): SUI-XRP 🔀 with an engine from before the extension and a request
@@ -40,7 +43,8 @@ BAL = '''
 def _get(path, *a, **k):                                         # the wallet's balance (fake · no network): 137.5 USDT · 50 ADA free
     if "account/balance" in path:
         return {"code": "0", "data": [{"details": [{"ccy": "USDT", "availBal": "137.5"}, {"ccy": "ADA", "availBal": "50"},
-                                                   {"ccy": "XRP", "availBal": "100"}, {"ccy": "SOL", "availBal": "1"}]}]}
+                                                   {"ccy": "XRP", "availBal": "100"}, {"ccy": "SOL", "availBal": "1"},
+                                                   {"ccy": "SUI", "availBal": "20"}]}]}
     return None
 m._okx_get = _get
 print("dashboard up", flush=True)'''
@@ -53,6 +57,28 @@ d = None
 try:
     made = seed_cards.seed(R, DASH)
     rel = {s: os.path.relpath(made[s], R) for s in ("XRP-USDT", "ADA-USDT", "SOL-USDT", "SUI-USDT")}
+    # 🪜 SUI born (the engine's layout: P0 3.6 · G 0.6% · d 0.2% · first 0.3% · 3 parts · 25$ · floor 3 ⇒ 30 groups under · 0 over) · the
+    #   top group's first 2 parts bought ⇒ 2 sells outside an order (their coins are the bot's own — not free for the extension)
+    scp = os.path.join(made["SUI-USDT"], "config_SUI-USDT.json")
+    sc = json.load(open(scp, encoding="utf-8"))
+    fee = float(sc.get("fee_rate") or 0)
+    ssp = os.path.join(made["SUI-USDT"], "grid_state_SUI-USDT.json")
+    sst = json.load(open(ssp, encoding="utf-8"))
+    sig = lambda x: float("%.12g" % x)
+    fl6 = lambda x: int(x * 1e6 + 1e-6) / 1e6
+    slots, own = {}, 0.0
+    for j in range(-30, 0):
+        bp = sig(3.6 * 1.006 ** j)
+        for k in (1, 2, 3):
+            q = fl6(25 / 3 / bp)
+            sell = j == -1 and k < 3
+            sq = fl6(q * (1 - fee)) if sell else 0.0
+            own += sq
+            slots[f"{j}:{k}"] = {"j": j, "k": k, "bp": bp, "sp": sig(bp * (1.003 + (k - 1) * 0.002)), "q": q, "sq": sq, "side": "sell" if sell else "buy",
+                                 "cost": round(q * bp, 8) if sell else 0.0, "acc": 0.0, "accv": 0.0, "accf": 0.0, "spent": 0.0, "dq": 0.0, "dc": 0.0,
+                                 "cyc": 0, "n": 0, "o": None}
+    sst.update(step={"P0": 3.6, "G": 0.006, "d": 0.002, "d1": 0.003, "N": 3, "Q": 25.0, "floor": 3.0, "up": 0, "f": fee, "t": 0.001}, slots=slots)
+    json.dump(sst, open(ssp, "w", encoding="utf-8"))
     # 🔀 a «شبكة عملتين» SOL-XRP bot (its config + the state its engine writes): 3 below · 2 above · 20 XRP each · ratio 74
     pd = os.path.join(R, "pair_sol_ext")
     os.makedirs(pd)
@@ -86,7 +112,7 @@ try:
     d = subprocess.Popen([sys.executable, os.path.join(R, "_ui_launch.py"), R, str(P1)], stdout=subprocess.PIPE, text=True, env=env)
     assert "dashboard up" in d.stdout.readline()
     rr = subprocess.run(["node", os.path.join(H, "ui_extend.js"), f"http://127.0.0.1:{P1}/", rel["XRP-USDT"], rel["ADA-USDT"], rel["SOL-USDT"],
-                         rel["SUI-USDT"], rel["SOL-XRP"], rel["SUI-XRP"]] + (["-q"] if Q else []), capture_output=True, text=True, timeout=900, cwd="/tmp", env=env)
+                         rel["SUI-USDT"], rel["SOL-XRP"], rel["SUI-XRP"], f"{own:.10f}"] + (["-q"] if Q else []), capture_output=True, text=True, timeout=900, cwd="/tmp", env=env)
     out = (rr.stdout or "").strip()
     for ln in out.splitlines():
         if ln.startswith(("✅", "❌")) and not ln.startswith(("✅ ui_extend.js", "❌ ui_extend.js")):
@@ -114,7 +140,12 @@ try:
        eo != OLD and "def " in eo and open(os.path.join(od, "main_backup.py"), encoding="utf-8").read() == OLD
        and json.load(open(os.path.join(od, "config_SUI-XRP.json")))["ext_req"]["id"] == "77"
        and open(os.path.join(made["XRP-USDT"], "main.py"), encoding="utf-8").read() == OLD)
-    ok("SOL ➕ untouched (the preview only) · SUI 🪜 untouched", float(cs.get("min_price")) == 150.0 and float(cu.get("min_price")) == 3.0, (cs.get("min_price"), cu.get("min_price")))
+    ok("SOL ➕ untouched (the preview only)", float(cs.get("min_price")) == 150.0, cs.get("min_price"))
+    urq = cu.get("ext_req") or {}
+    nf = 3.6 * 1.006 ** -35.5                                   # half a step under the 5th new group (j −35)
+    ok(f"SUI 🪜: the request for the engine (an id · floor {urq.get('floor')} = half a step under the 5th new group · up 2) · the config min / up follow",
+       urq.get("id") and abs(float(urq.get("floor") or 0) - nf) < 1e-9 and urq.get("up") == 2 and cu.get("min_price") == urq.get("floor")
+       and cu.get("up_groups") == 2, cu)
 finally:
     if d:
         d.kill()

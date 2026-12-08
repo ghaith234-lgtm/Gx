@@ -1,6 +1,6 @@
-// ↕️ v3.36.99 in a real browser — the extension window. node ui_extend.js URL XRPDIR ADADIR SOLDIR SUIDIR PAIRDIR PAIR2DIR [-q]   (see ui_extend.py)
+// ↕️ v3.36.99 in a real browser — the extension window. node ui_extend.js URL XRPDIR ADADIR SOLDIR SUIDIR PAIRDIR PAIR2DIR SUIOWN [-q]   (see ui_extend.py)
 const { chromium, devices } = require('playwright');
-const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], PAIR = process.argv[7], PAIR2 = process.argv[8], Q = process.argv.includes('-q');
+const URL = process.argv[2], XRP = process.argv[3], ADA = process.argv[4], SOL = process.argv[5], SUI = process.argv[6], PAIR = process.argv[7], PAIR2 = process.argv[8], OWN = +process.argv[9], Q = process.argv.includes('-q');
 const res = [];
 function ok(name, cond, det) {
   res.push(!!cond);
@@ -83,7 +83,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1500);
   const t2 = await pg.evaluate(() => ((window.__ctl || {}).msg || ''));
   ok(`… applied: «${t2.slice(0, 140)}»`, /تم التمديد/.test(t2) && /الحد الأدنى 0\.55/.test(t2) && /الحد الأعلى 1 /.test(t2), t2);
-  // ③ SOL ➕ the button and «بلا حد» · 🪜 SUI no button
+  // ③ SOL ➕ the button and «بلا حد» · 🪜 SUI (v3.37.5) both sides
   await pg.evaluate(dir => openDrawer(dir), sd);
   await sleep(500);
   await pg.evaluate(() => document.getElementById('gd_ext').click());
@@ -94,9 +94,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => hideModal());
   await pg.evaluate(dir => openDrawer(dir), ud);
   await sleep(500);
-  const u1 = await pg.evaluate(() => !!document.getElementById('gd_ext'));
-  const u2 = await pg.evaluate(dir => api('/api/control', { dir, action: 'extend', value: { min: '1' } }), ud);
-  ok(`… 🪜 SUI: no «↕️ التمديد» (later) · the server refuses it too («${(u2 || {}).msg}»)`, !u1 && u2 && !u2.ok && /غير متاح/.test(u2.msg), { u1, u2 });
+  const u0 = await modal(pg);
+  ok(`③ 🪜 SUI ⚙ details has «↕️ التمديد» (v3.37.5)`, u0.btn.some(t => /↕️ التمديد/.test(t)), u0.btn);
+  await pg.evaluate(() => document.getElementById('gd_ext').click());
+  await sleep(1200);
+  const sw1 = await modal(pg);
+  const SI = await pg.evaluate(() => EXT.I);
+  ok(`… its window (<h2> first · «${sw1.h2}»): levels 30 · 0 · 90 slots · the free SUI ${(+SI.free_b).toFixed(6)} = the wallet 20 − its own 2 sells outside an order (${OWN.toFixed(6)}) · a calm hint · apply off`,
+    sw1.first === 'H2' && /تمديد «الشبكي المتدرج» — SUI-USDT/.test(sw1.h2) && /30 · 0/.test(sw1.txt) && SI.n === 90 && Math.abs(SI.free_b - (20 - OWN)) < 1e-6
+    && /اختر من الأزرار/.test(sw1.prev) && sw1.go === true, { sw1, SI });
+  await pg.evaluate(() => [...document.querySelectorAll('#modal button')].filter(b => b.textContent === '+5')[0].click());
+  const sw2 = await modal(pg);
+  ok(`… +5 under ⇒ «${sw2.prev.slice(0, 150)}» · apply on`, /تحت: 5 مستوى شراء ثابت جديد/.test(sw2.prev) && /\(15 شراء\)/.test(sw2.prev) && sw2.go === false, sw2.prev);
+  await pg.evaluate(() => [...document.querySelectorAll('#modal button')].filter(b => b.textContent === '+20')[1].click());
+  let kf = 0, acc = 0;
+  for (const g of SI.up) { acc += +g.coin; if (acc > SI.free_b * (1 + 1e-9) + 1e-12) break; kf++ }
+  const sw3 = await modal(pg);
+  ok(`… +20 over (more SUI than free) ⇒ «${sw3.prev.slice(0, 140)}» · apply off`, sw3.prev.includes(`يكفي ${kf} مستوى`) && kf === 2 && sw3.go === true, { prev: sw3.prev, kf });
+  await setv(pg, 'ext_upn', String(kf));
+  const sw4 = await modal(pg);
+  ok(`… ${kf} over ⇒ «${sw4.prev.slice(sw4.prev.indexOf('فوق:'), sw4.prev.indexOf('فوق:') + 120)}» · apply on`,
+    /فوق: 2 مستوى جديد/.test(sw4.prev) && /كأنها اشتُريت/.test(sw4.prev) && /✅ المستويات الجديدة على سلّم البوت نفسه/.test(sw4.prev) && sw4.go === false, sw4.prev);
+  await pg.evaluate(() => document.getElementById('ext_go').click());
+  await sleep(1500);
+  const tu = await pg.evaluate(() => ((window.__ctl || {}).msg || ''));
+  ok(`… applied: «${tu.slice(0, 160)}»`, /تم طلب التمديد/.test(tu) && /5 مستوى تحت/.test(tu) && /2 مستوى فوق/.test(tu) && /البوت متوقف: يطبّقه حين تشغّله/.test(tu), tu);
+  await pg.evaluate(dir => extOpen(dir), ud);
+  await sleep(1200);
+  const sw5 = await modal(pg);
+  ok(`… reopened before the engine applies it ⇒ «waits for the bot» · no inputs`, /طلب تمديد سابق ينتظر/.test(sw5.txt) && !sw5.btn.some(t => /تطبيق/.test(t)), sw5.txt.slice(0, 300));
   await pg.evaluate(() => hideModal());
   // ④ 🔀 SOL-XRP: levels below and above
   const pd = await dirOf(pg, PAIR);
@@ -178,6 +204,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return { h2: (m.querySelector('h2') || {}).textContent, w: r.width, iw: innerWidth, il: i.left, ir: i.right, sw: document.documentElement.scrollWidth } });
   ok(`⑤ the phone: the window fits (${Math.round(ph.w)}px of ${ph.iw}) · the input inside it · no sideways scroll`,
     /تمديد الشبكة للأسفل/.test(ph.h2 || '') && ph.w <= ph.iw + 1 && ph.il >= 0 && ph.ir <= ph.iw + 1 && ph.sw <= ph.iw + 1, ph);
+  const ud2 = await dirOf(pg, SUI);
+  await pg.evaluate(dir => extOpen(dir), ud2);
+  await sleep(1200);
+  const ph2 = await pg.evaluate(() => { const m = document.getElementById('modal'), r = m.getBoundingClientRect();
+    return { h2: (m.querySelector('h2') || {}).textContent, txt: m.textContent, w: r.width, iw: innerWidth, sw: document.documentElement.scrollWidth } });
+  ok(`… 🪜 SUI on the phone: its window fits (${Math.round(ph2.w)}px of ${ph2.iw}) · no sideways scroll`,
+    /الشبكي المتدرج/.test(ph2.h2 || '') && ph2.w <= ph2.iw + 1 && ph2.sw <= ph2.iw + 1, ph2);
   ok(`no page error on the phone (${errs.length - e0})`, errs.length === e0, errs.slice(e0));
   await ctx.close();
   await br.close();

@@ -25347,11 +25347,13 @@ def _bot_extend(b, sp, apply, v):
     """↕️ v3.36.99 (المالك 05-12: «سوي الانفنتي والبلس وخليه داخل التمديد داخل التفاصيل · المدى والعملتين من الجانبين اقدر اعدل عليهم ·
     المتدرج بعدين»): ♾️ ➕ أدنى سعر أقل (للأسفل فقط) · 🎚️ حدّا المدى أوسع (الأدنى أقل · الأعلى أعلى) — حقل الإعداد وحده والمحرك يقرؤه كل
     دورة (المحركات كما هي — يكمل السلم نزولاً بنفس مرساته، والدرجات التي عبرها السعر تحت الحد القديم تُشترى بأمر واحد بسعر السوق) ·
-    🔀 مستويات جديدة تحت وفوق (_pair_extend) · 🪜 لاحقاً. apply=False ⇒ بيانات نافذة التمديد (لا يكتب شيئاً)."""
+    🔀 مستويات جديدة تحت وفوق (_pair_extend) · 🪜 v3.37.5 مجموعات جديدة تحت وفوق (_step_extend). apply=False ⇒ بيانات نافذة التمديد (لا يكتب شيئاً)."""
     c = b.get("cfg") or {}
     bt = str(c.get("bot_type") or "grid")
     if bt == "grid_pair":
         return _pair_extend(b, sp, apply, v)
+    if bt == "grid_step":                         # 🪜 v3.37.5: من الجهتين (_step_extend)
+        return _step_extend(b, sp, apply, v)
     if bt not in ("grid", "grid_plus", "grid_range"):
         return {"ok": False, "msg": "↕️ التمديد غير متاح لهذا النوع من البوتات حالياً"}
     st = _safe(load_json, sp, default={}) or {}
@@ -25520,6 +25522,168 @@ def _pair_extend(b, sp, apply, v):
     b["cfg"] = {**c, **upd}
     said = ([f"{kd} مستوى تحت ({need_m:.8g} {mn})"] if kd else []) + ([f"{ku} مستوى فوق ({need_o:.8g} {oth} من محفظتك)"] if ku else [])
     msg = ("↕️ تم طلب التمديد — " + " · ".join(said) + (" · يطبّقه البوت خلال ثوانٍ" if alive else " · البوت متوقف: يطبّقه حين تشغّله")
+           + (" · " + _dep_note(_E) if _dep_note(_E) else ""))
+    log_event(f"↕️ تمديد {sym}: " + " · ".join(said))
+    _tg_b(b, f"↕️ *تمديد* — `{sym}`\n" + "\n".join(said))
+    return {"ok": True, "msg": msg, "upd": upd}
+
+
+STEP_MAX_DOWN = 400        # 🪜 مجموعات الشراء تحت البداية — نفس max_down بـstep_layout (المحرك)
+
+
+def _step_m(P0, G, floor):
+    """🪜 عدد مجموعات الشراء تحت البداية لأرضية — نفس step_layout بالحرف (بحد 400)"""
+    P0, G, floor = float(P0), float(G), float(floor or 0)
+    if 0 < floor < P0:
+        m = int(math.floor(math.log(P0 / floor) / math.log(1.0 + G) + 1e-9))
+    elif floor <= 0:
+        m = STEP_MAX_DOWN
+    else:
+        m = 0
+    return min(m, STEP_MAX_DOWN)
+
+
+def _step_ext_groups(stp, lot, mn, cp):
+    """↕️ v3.37.5: كل مجموعة يمكن أن يضيفها التمديد — نفس step_layout المحرك (الجدول = المحرك): تحت الأرضية الحالية حتى 400 مجموعة
+    (الأقرب أولاً) · فوق أعلى مجموعة حتى STEP_MAX_UP. لكل مجموعة: j · قاعدتها · أجزاؤها التي تُضاف (بلا الأصغر من حد المنصة) ·
+    دولارها (تحت) أو عملاتها (فوق) · ما عبره السعر الآن (يُنفَّذ فوراً بسعر السوق)."""
+    P0, G, d, N, Q, fee = float(stp["P0"]), float(stp["G"]), float(stp["d"]), int(stp["N"]), float(stp["Q"]), float(stp["f"])
+    d1 = stp.get("d1")
+    f0, u0 = float(stp.get("floor") or 0), int(stp.get("up") or 0)
+    m0 = _step_m(P0, G, f0)
+    deep = P0 * (1.0 + G) ** -(STEP_MAX_DOWN + 0.5)
+    dn, up = {}, {}
+    for r in _step_layout(P0, G, d, N, Q, deep, u0, fee, lot, mn, d1=d1):
+        if r["j"] < -m0:
+            dn.setdefault(r["j"], []).append(r)
+    for r in _step_layout(P0, G, d, N, Q, f0, max(u0, STEP_MAX_UP), fee, lot, mn, d1=d1):
+        if r["j"] >= u0:
+            up.setdefault(r["j"], []).append(r)
+
+    def grp(j, rows, buy):
+        ok_ = [r for r in rows if not r.get("skip")]
+        x = {"j": j, "bp": rows[0]["bp"], "n": len(ok_), "skip": len(rows) - len(ok_)}
+        if buy:
+            x["usd"] = round(sum(r["q"] * r["bp"] for r in ok_), 6)
+            now = [r for r in ok_ if cp > 0 and r["bp"] > cp]
+            x["now"], x["now_v"] = len(now), round(sum(r["q"] * min(r["bp"], cp * 1.002) for r in now), 6)
+        else:
+            x["coin"] = round(sum(r["sq"] for r in ok_), 10)
+            x["hi"] = max(r["sp"] for r in rows)
+            now = [r for r in ok_ if cp > 0 and r["sp"] < cp]
+            x["now"], x["now_v"] = len(now), round(sum(r["sq"] for r in now), 10)
+        return x
+    return {"m0": m0, "u0": u0, "dn": [grp(j, dn[j], True) for j in sorted(dn, reverse=True)],
+            "up": [grp(j, up[j], False) for j in sorted(up)]}
+
+
+def _step_extend(b, sp, apply, v):
+    """↕️ v3.37.5 (المالك 08-12: «تمديد المتدرج من الجهتين سويه مع التجارب واكتشف المشاكل»): 🪜 مجموعات جديدة تحت الأرضية (شراء ثابت ·
+    نفس الأجزاء والمبلغ) وفوق أعلى مستوى (بيع من عملاتك «كأنها اشتُريت» بقاعدتها) — مثل بوت وُلد بالحدود الجديدة. اللوحة تفحص الحر
+    (العملات للبيعات الجديدة الآن · الدولار لما عبره السعر) ثم تكتب طلباً بمعرّف (ext_req + الأرضية والمستويات بالإعداد) يطبّقه المحرك
+    مرة واحدة (ext_done) · طلب واحد بانتظار المحرك · الديمو بلا محفظة حقيقية ⇒ لا تمديد · محرك أقدم ⇒ «🧬 تحديث محرك البوت» أولاً."""
+    c = b.get("cfg") or {}
+    sym = str(b.get("symbol") or "")
+    base, quote = (sym.split("-") + ["USDT"])[:2]
+    if c.get("is_demo"):
+        return {"ok": False, "msg": "تمديد الشبكي المتدرج يستعمل محفظتك الحقيقية، ولا محفظة للديمو — انشر ديمو جديداً بالحدود التي تريدها"}
+    st = _safe(load_json, sp, default={}) or {}
+    stp = st.get("step") if isinstance(st.get("step"), dict) else None
+    S = st.get("slots") if isinstance(st.get("slots"), dict) else {}
+    if not stp or not S:
+        return {"ok": False, "msg": "البوت لم يضع مستوياته بعد — انتظر حتى يبدأ ثم مدّده"}
+    if st.get("self_destruct") or st.get("destruct_done"):
+        return {"ok": False, "msg": "البوت قيد الحذف — لا تمديد"}
+    cp = float(PX.get(sym) or st.get("current_price") or 0)
+    sp_ = _acc_spec(sym) or {}
+    lot, mn = float(sp_.get("lotSz") or 0) or None, float(sp_.get("minSz") or 0) or None
+    try:
+        X = _step_ext_groups(stp, lot, mn, cp)
+    except Exception:
+        return {"ok": False, "msg": "سلّم البوت غير مكتمل — لا تمديد"}
+    rq = c.get("ext_req") if isinstance(c.get("ext_req"), dict) else {}
+    pend = bool(rq.get("id")) and str(rq.get("id")) != str(st.get("ext_done") or "")
+    alive = bool(_safe(is_alive, b.get("dir"), sp, default=(False,))[0])
+    eold = bool(_safe(_eng_old, b, default=False))
+    P0, G = float(stp["P0"]), float(stp["G"])
+    f0, u0 = float(stp.get("floor") or 0), int(stp.get("up") or 0)
+    js = [int(x.get("j")) for x in S.values() if isinstance(x, dict) and x.get("j") is not None]
+    bps = [float(x.get("bp") or 0) for x in S.values() if isinstance(x, dict)]
+    sps = [float(x.get("sp") or 0) for x in S.values() if isinstance(x, dict) and int(x.get("j") or 0) >= 0]
+    if not apply:
+        fq, wq = _ext_free(b, quote)
+        fb, wb = _ext_free(b, base)
+        return {"ok": True, "kind": "grid_step", "sym": sym, "base": base, "quote": quote, "cp": cp, "P0": P0, "G": G, "Q": float(stp["Q"]),
+                "N": int(stp["N"]), "floor": f0, "m0": X["m0"], "up0": u0, "n": len(S), "max_slots": STEP_MAX_SLOTS, "max_up": STEP_MAX_UP,
+                "max_dn": STEP_MAX_DOWN, "lo": min(bps) if bps else 0.0, "hi": max(sps) if sps else 0.0, "dn": X["dn"], "up": X["up"],
+                "free_q": fq, "why_q": wq, "free_b": fb, "why_b": wb, "pending": pend, "alive": alive, "eng_old": eold,
+                "earn_q": _ext_earn(b, quote)[0], "earn_b": _ext_earn(b, base)[0], "pk_on": bool(_ext_earn(b, quote)[1]),
+                "pb": bool(st.get("pause_buy") or float(st.get("buy_floor") or 0) > 0), "ps": bool(st.get("pause_sell") or float(st.get("sell_ceiling") or 0) > 0),
+                "bf": float(st.get("buy_floor") or 0), "sc": float(st.get("sell_ceiling") or 0)}
+    if pend:
+        return {"ok": False, "msg": "طلب التمديد السابق لم يطبّقه البوت بعد" + (" — محرك البوت أقدم من ميزة التمديد: اضغط «🧬 تحديث محرك البوت»" if eold else
+                                                                                ("" if alive else " — البوت متوقف: شغّله ليطبّقه") + " — ثم أعد المحاولة")}
+    if eold:
+        return {"ok": False, "msg": "محرك هذا البوت أقدم من ميزة التمديد — اضغط «🧬 تحديث محرك البوت» أولاً ثم مدّده", "eng_old": True}
+    try:
+        kd, ku = _ext_int((v or {}).get("dn")), _ext_int((v or {}).get("up"))
+    except Exception:
+        return {"ok": False, "msg": "تأكد من الأرقام — عدد المستويات عدد صحيح موجب أو صفر"}
+    if kd + ku <= 0:
+        return {"ok": False, "msg": "اكتب عدد المستويات الجديدة تحت أو فوق"}
+    if kd > len(X["dn"]):
+        return {"ok": False, "msg": f"أقصى ما يُضاف تحت {len(X['dn'])} مستوى (حد البوت {STEP_MAX_DOWN} مستوى تحت سعر البداية)"}
+    if ku > len(X["up"]):
+        return {"ok": False, "msg": f"أقصى ما يُضاف فوق {len(X['up'])} مستوى (حد البوت {STEP_MAX_UP} مستوى من عملاتك)"}
+    gd, gu = X["dn"][:kd], X["up"][:ku]
+    n_new = sum(g["n"] for g in gd + gu)
+    if n_new <= 0:
+        return {"ok": False, "msg": "كل الخانات الجديدة أصغر من حد المنصة الأدنى — لا شيء يُضاف"}
+    if len(S) + n_new > STEP_MAX_SLOTS:
+        return {"ok": False, "msg": f"الخانات بعد التمديد {len(S) + n_new} أكثر من الحد ({STEP_MAX_SLOTS}) — قلّل عدد المستويات"}
+    nf = P0 * (1.0 + G) ** -(X["m0"] + kd + 0.5) if kd else f0          # نصف مسافة شراء تحت أدنى مجموعة جديدة ⇒ نفس العدد بالمحرك بلا تقريب
+    nf = float("%.12g" % nf)
+    if kd and _step_m(P0, G, nf) != X["m0"] + kd:
+        return {"ok": False, "msg": "تعذّر حساب الأرضية الجديدة — لم يتغيّر شيء"}
+    nu = u0 + ku
+    need_c = round(sum(g["coin"] for g in gu), 10)
+    now_u = round(sum(g["now_v"] for g in gd), 6)
+    usd = round(sum(g["usd"] for g in gd), 6)
+    # 🅿️ مثل النشر: عملات البيعات الجديدة الآن · ودولار ما عبره السعر (يُشترى فوراً) — الناقص يعود من Earn أولاً وننتظر وصوله
+    _E = _dep_earn(_bot_keys(b), {base: need_c if ku else 0, quote: now_u if kd else 0}, f"↕️ تمديد شبكي متدرج {sym}", held=True)
+    if ku and need_c > 0:
+        fr, why = _ext_free(b, base)
+        if fr is None:
+            return {"ok": False, "msg": f"تعذّر التحقق من {base} الحر في المحفظة ({why}) — لم يتغيّر شيء"}
+        if need_c > fr * (1 + 1e-9) + 1e-12:
+            if base in _dep_waiting(_E):
+                return {"ok": False, "msg": _dep_wait_msg(_E, [base])}
+            k, acc = 0, 0.0
+            for g in X["up"]:
+                acc += g["coin"]
+                if acc > fr * (1 + 1e-9) + 1e-12:
+                    break
+                k += 1
+            return {"ok": False, "msg": f"{base} الحر في حساب التداول ({fr:.8g}) لا يكفي {ku} مستوى فوق ({need_c:.8g} مطلوب) — يكفي {k} مستوى"
+                                        + (" · " + _dep_note(_E) if _dep_note(_E) else _ext_earn_hint(b, base))}
+    if kd and now_u > 0 and quote in _dep_waiting(_E):
+        return {"ok": False, "msg": _dep_wait_msg(_E, [quote])}
+    rid = str(int(time.time() * 1000))
+    rq_ = {"id": rid, "up": nu, "ts": time.time()}
+    upd = {"ext_req": rq_, "up_groups": nu}
+    if kd:                                         # الأرضية فقط حين يمتد تحت (بلا أرضية 0 = كما هي)
+        rq_["floor"] = upd["min_price"] = nf
+    write_cfg_keys(b["cfg_path"], upd)
+    b["cfg"] = {**c, **upd}
+    said = []
+    if kd:
+        said.append(f"{kd} مستوى تحت حتى {gd[-1]['bp']:.8g} ({sum(g['n'] for g in gd)} شراء ثابت · {usd:.2f} {quote} حين تمتلئ · الأرضية {nf:.8g})")
+    if ku:
+        said.append(f"{ku} مستوى فوق حتى {gu[-1]['hi']:.8g} ({sum(g['n'] for g in gu)} بيعة · {need_c:.8g} {base} من محفظتك)")
+    now_b, now_s = sum(g["now"] for g in gd), sum(g["now"] for g in gu)
+    msg = ("↕️ تم طلب التمديد — " + " · ".join(said) + (" · يطبّقه البوت خلال ثوانٍ" if alive else " · البوت متوقف: يطبّقه حين تشغّله")
+           + (f" · ⚡ {now_b} شراء عبرها السعر يُشترى فوراً بسعر السوق" if now_b else "")
+           + (f" · ⚡ {now_s} بيعة عبرها السعر تُباع فوراً بسعر السوق" if now_s else "")
            + (" · " + _dep_note(_E) if _dep_note(_E) else ""))
     log_event(f"↕️ تمديد {sym}: " + " · ".join(said))
     _tg_b(b, f"↕️ *تمديد* — `{sym}`\n" + "\n".join(said))
@@ -38620,7 +38784,7 @@ function gridDetails(b){
     </div>
     <div class="mbtns" style="margin-top:14px">
       <button class="primary" onclick="hideModal();gridLadder(botOf('${b.dir}'))">🪜 السلم الكامل</button>
-      ${['grid','grid_plus','grid_range'].includes(b.bot_type||'grid')?`<button id="gd_ext" onclick="hideModal();extOpen('${b.dir}')" title="${b.bot_type==='grid_range'?'توسيع حدّي المدى':'تمديد الشبكة للأسفل'}">↕️ التمديد</button>`:''}
+      ${['grid','grid_plus','grid_range','grid_step'].includes(b.bot_type||'grid')?`<button id="gd_ext" onclick="hideModal();extOpen('${b.dir}')" title="${b.bot_type==='grid_range'?'توسيع حدّي المدى':b.bot_type==='grid_step'?'مستويات جديدة تحت وفوق':'تمديد الشبكة للأسفل'}">↕️ التمديد</button>`:''}
       <button onclick="btFromBot('${b.dir}')" title="إعدادات هذا البوت على مسار تجريبي — لا يمسّ البوت">🧪 اختبار تجريبي</button><button onclick="hideModal()">إغلاق</button></div>`);
   // اربط الأزرار
   if($('#gd_guard'))$('#gd_guard').onclick=()=>{ctl(b.dir,'guard');hideModal()};
@@ -38653,6 +38817,7 @@ async function extOpen(dir){let I=null;try{I=await api('/api/control',{dir,actio
   if(!I||!I.ok){toast((I&&I.msg)||'تعذّر فتح التمديد',false);return}
   EXT={dir,I};
   if(I.kind==='grid_pair')return extPair();
+  if(I.kind==='grid_step')return extStepUi();
   const rng=I.kind==='grid_range',q=I.quote||'USDT';
   const row=(k,v)=>`<tr><td style="text-align:right">${k}</td><td class="num">${v}</td></tr>`;
   const fr=I.free!=null?`${(+I.free).toFixed(2)} ${q}`:`— <small style="color:var(--mut2)">${gEsc(I.free_why||'')}</small>`;
@@ -38686,7 +38851,8 @@ async function extOpen(dir){let I=null;try{I=await api('/api/control',{dir,actio
 /* 🅿️ v3.37.1: ما في Earn المرن — الركن التلقائي يعيد منه ما ينقص التمديد قبل تطبيقه */
 function extEarnRow(x,c,on){return x>0?`<tr><td style="text-align:right">${gEsc(c)} في Earn المرن</td><td class="num">${f4(+x)} ${gEsc(c)}<br><small style="color:var(--mut2)">${on?'يعود منه الناقص تلقائياً قبل التطبيق':'الركن التلقائي متوقف — لا يُسحب منه'}</small></td></tr>`:''}
 function extEarnOk(I,need,free,earn){return !!(I&&I.pk_on&&earn>0&&free!=null&&need<=free+earn+1e-12)}
-function extSet(k,v){const e=$('#ext_'+k);if(e){e.value=v>0?stN(v):'0';(EXT&&EXT.I&&EXT.I.kind==='grid_pair'?extPrevPair:extPrev)()}}
+function extRe(){const k=EXT&&EXT.I&&EXT.I.kind;(k==='grid_pair'?extPrevPair:k==='grid_step'?extPrevStep:extPrev)()}
+function extSet(k,v){const e=$('#ext_'+k);if(e){e.value=v>0?stN(v):'0';extRe()}}
 function extStep(k,n){const I=EXT&&EXT.I;if(!I)return;const g=+I.g||0;
   const b={min:I.min,lo:I.lo,up:I.up}[k];if(!(b>0&&g>0))return;
   extSet(k,+(k==='up'?b*Math.pow(1+g,n):b/Math.pow(1+g,n)).toPrecision(6))}
@@ -38740,7 +38906,7 @@ function extPair(){const I=EXT.I,MN=gEsc(I.main||''),O=gEsc(I.other||'');   // �
       ${row('أدنى نسبة شراء ↔ أعلى نسبة بيع',`${pairQ(I.r_lo,8)} ↔ ${pairQ(I.r_hi,8)}`)}${row('الخطوة',`${pairQ((+I.g||0)*100)}%`)}${row('كمية كل شراء',`${pairQ(I.mv)} ${MN}`)}
       ${row(`${MN} الحر في المحفظة`,fr(I.free_m,I.why_m,MN))}${row(`${O} الحر في المحفظة`,fr(I.free_o,I.why_o,O))}${extEarnRow(I.earn_m,I.main||'',I.pk_on)}${extEarnRow(I.earn_o,I.other||'',I.pk_on)}</tbody></table>${body}`);
   if(!I.pending&&!I.eng_old)extPrevPair()}
-function extAdd(k,n){const e=$('#ext_'+k);if(!e)return;const v=Math.floor(+e.value)||0;e.value=String(Math.max(0,v)+n);extPrevPair()}
+function extAdd(k,n){const e=$('#ext_'+k);if(!e)return;const v=Math.floor(+e.value)||0;e.value=String(Math.max(0,v)+n);extRe()}
 function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='grid_pair')return;
   const MN=gEsc(I.main||''),O=gEsc(I.other||''),g=+I.g,mv=+I.mv,r0=+I.r0,go=$('#ext_go'),L=[];let bad='',soft=0;
   const rd=id=>{const e=$('#'+id),t=String(e&&e.value||'').trim();if(t==='')return 0;const v=+t;return isFinite(v)&&v>=0&&v===Math.floor(v)?v:NaN};
@@ -38768,9 +38934,68 @@ function extPrevPair(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='
                                              :'✅ الحر في محفظتك يكفي — المستويات الجديدة على سلّم البوت نفسه، ويُحسب ربحها مثل باقي مستوياته')}
   P.innerHTML=(bad?`<div style="color:var(${soft?'--mut':'--amber'})">${bad}</div>`:'')+L.map(x=>`<div>${x}</div>`).join('');
   if(go)go.disabled=!!bad}
+/* 🪜 v3.37.5 (المالك 08-12: «تمديد المتدرج من الجهتين»): مجموعات جديدة تحت الأرضية (شراء ثابت) وفوق أعلى مستوى (بيع من عملاتك «كأنها اشتُريت»)
+   على سلّم البوت نفسه — المجموعات وحاجتها من الخادم (نفس جدول المحرك) والمعاينة هنا بلا طلب جديد */
+function extStepUi(){const I=EXT.I,q=gEsc(I.quote||'USDT'),bs=gEsc(I.base||'');
+  const row=(k,v)=>`<tr><td style="text-align:right">${k}</td><td class="num">${v}</td></tr>`;
+  const fr=(x,w,c,d)=>x!=null?`${d?(+x).toFixed(2):f4(+x)} ${c}`:`— <small style="color:var(--mut2)">${gEsc(w||'')}</small>`;
+  const chip=(k,n)=>`<button onclick="extAdd('${k}',${n})">+${n}</button>`;
+  const nd=(I.dn||[]).length,nu=(I.up||[]).length;
+  const eup=`<div class="mbtns"><button class="primary" onclick="hideModal();engUp('${EXT.dir}')">🧬 تحديث محرك البوت</button><button onclick="hideModal()">إغلاق</button></div>`;
+  const body=I.eng_old?`<p style="font-size:13px;line-height:1.9;color:var(--red)">${I.pending?'⏳ طلب تمديد سابق ينتظر: ':''}محرك هذا البوت أقدم من ميزة التمديد${I.pending?' فلا يطبّق الطلب':''} — حدّثه أولاً؛ يُعاد تشغيله${I.pending?' ويطبّق الطلب خلال ثوانٍ':' ثم تمدّده من هنا'} (الذاكرة والمستويات لا تُلمس).</p>${eup}`
+    :I.pending?`<p style="font-size:13px;line-height:1.9;color:var(--amber)">⏳ طلب تمديد سابق ينتظر أن يطبّقه البوت${I.alive?' خلال ثوانٍ':' — البوت متوقف: شغّله ليطبّقه'}.</p>
+      <div class="mbtns"><button onclick="hideModal()">إغلاق</button></div>`
+    :`${nd?`<div class="fld"><label>مستويات جديدة تحت الأرضية (شراء ثابت بـ${q})</label><input id="ext_dn" class="num" inputmode="numeric" value="0" oninput="extPrevStep()"></div>
+      <div class="mbtns extch" style="margin:0 0 10px">${chip('dn',5)}${chip('dn',10)}${chip('dn',20)}<button onclick="extSet('dn',0)">صفر</button></div>`
+      :`<p style="font-size:12px;color:var(--mut)">بلغ البوت ${I.max_dn} مستوى تحت سعر البداية — لا تمديد للأسفل.</p>`}
+      ${nu?`<div class="fld"><label>مستويات جديدة فوق (بيع من ${bs} في محفظتك)</label><input id="ext_upn" class="num" inputmode="numeric" value="0" oninput="extPrevStep()"></div>
+      <div class="mbtns extch" style="margin:0 0 10px">${chip('upn',5)}${chip('upn',10)}${chip('upn',20)}<button onclick="extSet('upn',0)">صفر</button></div>`
+      :`<p style="font-size:12px;color:var(--mut)">بلغ البوت ${I.max_up} مستوى فوق سعر البداية — لا تمديد للأعلى.</p>`}
+      <div id="ext_prev" style="font-size:12.5px;line-height:1.95;color:var(--mut);margin:4px 0 2px"></div>
+      <div class="mbtns"><button class="primary" id="ext_go" onclick="extApply()">✅ تطبيق التمديد</button><button onclick="hideModal()">إلغاء</button></div>`;
+  showModal(`<h2>↕️ تمديد «الشبكي المتدرج» — ${gEsc(I.sym)}</h2>
+    <table class="dntbl" style="margin-bottom:12px"><tbody>${row('السعر الآن',stN(I.cp))}${row('سعر البداية',stN(I.P0))}
+      ${row('المستويات الآن (تحت · فوق)',`${I.m0} · ${I.up0}`)}${row('أدنى شراء ↔ أعلى بيع',`${stN(I.lo)} ↔ ${stN(I.hi)}`)}
+      ${row('مسافة الشراء',`${+(I.G*100).toFixed(4)}%`)}${row('مبلغ كل مستوى',`${+I.Q} ${q} · ${I.N} أجزاء`)}${row('الخانات الآن',`${I.n} من ${I.max_slots}`)}
+      ${row(`${q} الحر في المحفظة`,fr(I.free_q,I.why_q,q,1))}${row(`${bs} الحر في المحفظة`,fr(I.free_b,I.why_b,bs))}${extEarnRow(I.earn_q,I.quote||'',I.pk_on)}${extEarnRow(I.earn_b,I.base||'',I.pk_on)}</tbody></table>${body}`);
+  if(!I.pending&&!I.eng_old)extPrevStep()}
+function extPrevStep(){const I=EXT&&EXT.I,P=$('#ext_prev');if(!I||!P||I.kind!=='grid_step')return;
+  const q=gEsc(I.quote||'USDT'),bs=gEsc(I.base||''),go=$('#ext_go'),L=[],A=I.dn||[],B=I.up||[];let bad='',soft=0;
+  const rd=id=>{const e=$('#'+id),t=String(e&&e.value||'').trim();if(t==='')return 0;const v=+t;return isFinite(v)&&v>=0&&v===Math.floor(v)?v:NaN};
+  const sum=(a,k)=>a.reduce((x,g)=>x+(+g[k]||0),0),kd=rd('ext_dn'),ku=rd('ext_upn');
+  if(isNaN(kd)||isNaN(ku))bad='اكتب عدد مستويات صحيحاً (صفر أو أكثر)';
+  else if(kd+ku<=0){bad='اكتب عدد المستويات الجديدة تحت أو فوق، أو اختر من الأزرار';soft=1}
+  else if(kd>A.length)bad=`أقصى ما يُضاف تحت ${A.length} مستوى (حد البوت ${I.max_dn} مستوى تحت سعر البداية)`;
+  else if(ku>B.length)bad=`أقصى ما يُضاف فوق ${B.length} مستوى (حد البوت ${I.max_up} مستوى من عملاتك)`;
+  else{const D=A.slice(0,kd),U=B.slice(0,ku),nn=sum(D,'n')+sum(U,'n');
+    if(nn<=0)bad='كل الخانات الجديدة أصغر من حد المنصة الأدنى — لا شيء يُضاف';
+    else if(I.n+nn>I.max_slots)bad=`الخانات بعد التمديد ${I.n+nn} أكثر من الحد (${I.max_slots}) — قلّل عدد المستويات`;
+    else{
+      if(kd>0){const usd=sum(D,'usd'),now=sum(D,'now'),nv=sum(D,'now_v'),sk=sum(D,'skip');
+        L.push(`تحت: <b class="num">${kd}</b> مستوى شراء ثابت جديد حتى <b class="num">${stN(D[kd-1].bp)}</b> (<b class="num">${sum(D,'n')}</b> شراء) — تحتاج نحو <b class="num">${usd.toFixed(2)}</b> ${q} عندما ينزل السعر إليها`);
+        if(now>0)L.push(`⚡ السعر الآن تحت <b class="num">${now}</b> شراء جديد ⇒ يُشترى فوراً بسعر السوق (نحو <b class="num">${nv.toFixed(2)}</b> ${q}) — أرخص من مستوياته`);
+        if(I.free_q!=null){
+          if(nv>I.free_q+1e-9&&extEarnOk(I,nv,I.free_q,+I.earn_q))L.push(`↩️ ${q} الحر لا يكفي الشراء الفوري — يعود الناقص (نحو <b class="num">${(nv-I.free_q).toFixed(2)}</b> ${q}) من Earn أولاً ثم يُطبَّق التمديد`);
+          else if(nv>I.free_q+1e-9)L.push(`⚠️ ${q} الحر لا يكفي الشراء الفوري كله — يشتري البوت ما يكفيه الآن، ويكمل الباقي حين يتوفر`);
+          else if(usd>I.free_q+1e-9)L.push(`ℹ️ ${q} الحر الآن (${(+I.free_q).toFixed(2)}) أقل من كل المستويات الجديدة — أضف ${q} قبل أن يصل السعر إليها`);
+          else L.push(`✅ ${q} الحر يكفي كل المستويات الجديدة تحت`)}
+        if(sum(D,'skip')>0)L.push(`ℹ️ ${sum(D,'skip')} خانة تحت أصغر من حد المنصة الأدنى لا تُضاف`);
+        if(I.pb)L.push('⏸ الشراء موقوف الآن — المستويات الجديدة تحت تنتظر الاستئناف')}
+      if(ku>0){const need=sum(U,'coin'),now=sum(U,'now');
+        L.push(`فوق: <b class="num">${ku}</b> مستوى جديد حتى <b class="num">${stN(U[ku-1].hi)}</b> (<b class="num">${sum(U,'n')}</b> بيعة) — يبيع من ${bs} الحرة في محفظتك <b class="num">${f4(need)}</b> ${bs} «كأنها اشتُريت» بقاعدة مستواها`);
+        if(now>0)L.push(`⚡ السعر الآن فوق <b class="num">${now}</b> بيعة جديدة ⇒ تُباع فوراً بسعر السوق — أعلى من أسعارها`);
+        if(I.free_b==null)bad=`تعذّر التحقق من ${bs} الحر (${gEsc(I.why_b||'')})`;
+        else if(need>I.free_b*(1+1e-9)+1e-12&&extEarnOk(I,need,I.free_b,+I.earn_b))L.push(`↩️ ${bs} الحر (${f4(+I.free_b)}) أقل من المطلوب — يعود الناقص (<b class="num">${f4(need-I.free_b)}</b> ${bs}) من Earn أولاً ثم يُطبَّق التمديد`);
+        else if(need>I.free_b*(1+1e-9)+1e-12){let k=0,acc=0;for(const g of B){acc+=+g.coin||0;if(acc>I.free_b*(1+1e-9)+1e-12)break;k++}
+          bad=`${bs} الحر (${f4(+I.free_b)}) لا يكفي ${ku} مستوى فوق (${f4(need)} مطلوب) — يكفي ${k} مستوى`}
+        if(sum(U,'skip')>0)L.push(`ℹ️ ${sum(U,'skip')} خانة فوق أصغر من حد المنصة الأدنى لا تُضاف`);
+        if(I.ps)L.push('⏸ البيع موقوف الآن — المستويات الجديدة فوق تنتظر الاستئناف')}
+      if(!bad)L.push('✅ المستويات الجديدة على سلّم البوت نفسه (نفس الأجزاء والمبلغ والمسافات) — مثل بوت وُلد بهذه الحدود، ويُحسب ربحها مثل باقي مستوياته')}}
+  P.innerHTML=(bad?`<div style="color:var(${soft?'--mut':'--amber'})">${bad}</div>`:'')+L.map(x=>`<div>${x}</div>`).join('');
+  if(go)go.disabled=!!bad}
 async function extApply(){const I=EXT&&EXT.I;if(!I)return;const val={},go=$('#ext_go');
   if(I.kind==='grid_range'){if($('#ext_lo'))val.lo=$('#ext_lo').value;if($('#ext_up'))val.up=$('#ext_up').value}
-  else if(I.kind!=='grid_pair')val.min=$('#ext_min').value;
+  else if(I.kind!=='grid_pair'&&I.kind!=='grid_step')val.min=$('#ext_min').value;
   else{val.dn=$('#ext_dn')?$('#ext_dn').value:0;val.up=$('#ext_upn')?$('#ext_upn').value:0}
   if(go)go.disabled=true;let r=null;
   try{r=await api('/api/control',{dir:EXT.dir,action:'extend',value:val})}catch(e){r=null}

@@ -258,10 +258,13 @@ b["cfg"]["is_demo"] = False
 b["cfg"]["api_key"] = ""
 I = m._bot_extend(b, sp, False, {})
 ok("info · missing keys explained", I["ok"] and I["free"] is None and "مفاتيح" in I["free_why"], I)
-for k in ("grid_step", "dca", "dca_plus"):
+for k in ("dca", "dca_plus"):
     b, sp = bot(k)
     r = m._bot_extend(b, sp, True, {"min": "1"})
     ok(f"{k} · not available for this kind (config unchanged)", not r["ok"] and "غير متاح" in r["msg"] and cfg_of(b) == b["cfg"], r)
+b, sp = bot("grid_step")             # 🪜 v3.37.5: its own extension (devtests/step/t_ext_dash.py) — a bot with no levels yet waits
+r = m._bot_extend(b, sp, True, {"dn": "2"})
+ok("grid_step · no levels yet ⇒ «wait until it starts» (config unchanged)", not r["ok"] and "لم يضع مستوياته بعد" in r["msg"] and cfg_of(b) == b["cfg"], r)
 
 shutil.rmtree(R, ignore_errors=True)
 print(f"✅ t_extend: {sum(res)}/{len(res)}" if res and all(res) else f"❌ t_extend: {sum(res)}/{len(res)}")
