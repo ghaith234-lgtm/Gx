@@ -195,14 +195,39 @@ ok(f"⑤ 🗓️ the next high-impact US release in its own line: «{L3[-1][1] i
 st = {}
 cal = {"cal": {"ev": [{"t": int(NOW) + 28 * 60, "ti": "Non-Farm Employment Change", "im": "h"}, {"t": int(NOW) + 2 * 3600, "ti": "CPI m/m", "im": "h"},
                       {"t": int(NOW) + 20 * 60, "ti": "Pending Home Sales", "im": "m"}, {"t": int(NOW) + 25 * 60, "ti": "Some Speech", "im": "h"}]}}
-F1 = m._cal_facts(cal, st, NOW, {})
-F2 = m._cal_facts(cal, st, NOW + 120, {})
-F0 = m._cal_facts(cal, {}, NOW, {"cal": "off"})
+F1a = m._cal_facts(cal, st, NOW, {})
+F2a = m._cal_facts(cal, st, NOW + 120, {})
+F0a = m._cal_facts(cal, {}, NOW, {"cal": "off"})
+F1, F2, F0 = ([f for f in F if f["ty"] == "cal"] for F in (F1a, F2a, F0a))
 ln = [f["ln"] for f in F1]
 ok(f"⑥ 🗓️ ~30 minutes before: «{(ln or [''])[0][:110]}» · the far one and the medium one wait · once per release · ⛔ silences it",
    len(F1) == 2 and not F2 and not F0 and all(f["ty"] == "cal" and f["sym"] == "السوق" and f["lv"] == "now" for f in F1) and "بعد 28 دقيقة" in ln[0] + ln[1], F1)
 ok("⑥ plain words: a known release by its Arabic name · an English-only title becomes «خبر اقتصادي أمريكي عالي التأثير» · no Latin letters",
    any("خبر اقتصادي أمريكي عالي التأثير" in x for x in ln) and not any(re.search(r"[A-Za-z]", x) for x in ln), ln)
+# ⑥b 🗓️ v3.37.6: a day before — one message for the next 24 hours (after the half hour) · same time ⇒ one row · once per release
+D1 = [f for f in F1a if f["ty"] == "cal1d"]
+d1 = (D1 or [{}])[0].get("ln", "")
+ok(f"⑥b 🗓️ the day before, in the same pass: «{d1[:150]}»", len(D1) == 1 and D1[0]["sym"] == "السوق" and D1[0]["lv"] == "now"
+   and "بعد ساعتين" in d1 and "التضخم الأمريكي" in d1 and "بعد 28 دقيقة" not in d1 and not [f for f in F2a if f["ty"] == "cal1d"], F1a)
+st2 = {}
+cal2 = {"cal": {"ev": [{"t": int(NOW) + 22 * 3600, "ti": "CPI m/m", "im": "h"}, {"t": int(NOW) + 22 * 3600, "ti": "Core CPI m/m", "im": "h"},
+                       {"t": int(NOW) + 23 * 3600, "ti": "Federal Funds Rate", "im": "h"}, {"t": int(NOW) + 5 * 3600, "ti": "Pending Home Sales", "im": "m"},
+                       {"t": int(NOW) + 30 * 3600, "ti": "Non-Farm Employment Change", "im": "h"}, {"t": int(NOW) + 20 * 60, "ti": "Some Speech", "im": "h"}]}}
+G1 = [f for f in m._cal_facts(cal2, st2, NOW, {}) if f["ty"] == "cal1d"]
+G2 = [f for f in m._cal_facts(cal2, st2, NOW + 3600, {}) if f["ty"] == "cal1d"]
+G3 = [f for f in m._cal_facts(cal2, st2, NOW + 7 * 3600, {}) if f["ty"] == "cal1d"]
+G0 = [f for f in m._cal_facts(cal2, {}, NOW, {"cal1d": "off"}) if f["ty"] == "cal1d"]
+GV = [f for f in m._cal_facts(cal2, {}, NOW, {"cal1d": "view"}) if f["ty"] == "cal1d"]
+g1 = (G1 or [{}])[0].get("ln", "")
+rows = [x for x in g1.split("\n") if x.startswith("•")]
+ok(f"⑥b two releases at one time ⇒ one row («{(rows or [''])[0]}») · the rate decision its own row · the medium one, the one after 24 h and the "
+   f"one within the half hour stay out · once (an hour later nothing) · the one 30 h away comes when it enters the 24 h · ⛔ silences · 👁 the window only",
+   len(G1) == 1 and len(rows) == 2 and "بعد 22 ساعة" in rows[0] and rows[0].count("التضخم الأمريكي") == 1 and "بعد 23 ساعة" in rows[1]
+   and "قرار الفائدة الأمريكية" in rows[1] and "الوظائف" not in g1 and not G2 and len(G3) == 1 and "الوظائف الأمريكية" in G3[0]["ln"]
+   and "بعد 23 ساعة" in G3[0]["ln"] and "التضخم" not in G3[0]["ln"] and not G0 and len(GV) == 1 and GV[0]["lv"] == "view"
+   and not re.search(r"[A-Za-z]", g1) and "غرينتش" in rows[0], (G1, G2, G3))
+ok("⑥b ⚙️ its own type in 🌐 the market group (📲 by default) — beside «بعد قليل»",
+   m.AN_TY.get("cal1d", ("",))[2:] == ("mkt", "now") and m.AN_TY["cal"][2:] == ("mkt", "now"), m.AN_TY.get("cal1d"))
 m.save_json_atomic(m.PRO_FILE, cal)
 m._sg_universe = lambda: []
 m._sg_cidx = lambda cdb=None: {"c": {}, "c4": {}, "c1": {}}

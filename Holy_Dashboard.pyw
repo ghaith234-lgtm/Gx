@@ -21340,7 +21340,7 @@ def sg_set(v):
 # ───────────── 📨 النصوص ─────────────
 _SG_AR = {"day": ("يوم واحد", "يومين", "أيام", "يوماً"), "time": ("مرة واحدة", "مرتين", "مرات", "مرة"), "coin": ("عملة واحدة", "عملتين", "عملات", "عملة"),
           "sig": ("إشارة واحدة", "إشارتان", "إشارات", "إشارة"), "case": ("حالة واحدة", "حالتين", "حالات", "حالة"),
-          "grp": ("مجموعة واحدة", "مجموعتان", "مجموعات", "مجموعة")}
+          "grp": ("مجموعة واحدة", "مجموعتان", "مجموعات", "مجموعة"), "hour": ("ساعة واحدة", "ساعتين", "ساعات", "ساعة")}
 
 
 def _sg_ar(n, kind):
@@ -22025,7 +22025,8 @@ AN_TY = {   # 📈 v3.36.75 · 🔔 v3.36.76: (الأيقونة · الاسم ·
     "ad": ("🧲", "التجميع والتصريف", "coin", "view"),
     "mtrend": ("🧭", "تغيّر اتجاه السوق", "mkt", "now"), "storm": ("🎢", "السوق هاج أو هدأ", "mkt", "now"),
     "season": ("🪙", "السيولة بين البيتكوين والعملات", "mkt", "view"), "fng": ("😨", "خوف أو طمع شديد", "mkt", "view"),
-    "cal": ("🗓️", "خبر أمريكي مهم بعد قليل (قبل نصف ساعة)", "mkt", "now")}
+    "cal": ("🗓️", "خبر أمريكي مهم بعد قليل (قبل نصف ساعة)", "mkt", "now"),
+    "cal1d": ("🗓️", "أخبار أمريكية مهمة خلال الساعات الـ24 القادمة (قبل يوم)", "mkt", "now")}     # 🗓️ v3.37.6
 AN_LV = ("now", "view", "off")
 AN_DUP = {"bstorm": 6 * 3600, "wave": 12 * 3600, "surge": 12 * 3600}     # منع التكرار لكل نوع (الباقي 20 ساعة)
 AN_COOL = 6 * 3600                                                      # بطاقة العملة التالية بعد 6 ساعات إلا إذا انقلب اتجاهها
@@ -22117,7 +22118,42 @@ def _cal_facts(pdb, st, now, lv):
         out.append({"sym": "السوق", "ty": "cal", "lv": L_, "urg": False, "ln": ln, "t": "السوق: " + ln.split("\n")[0], "b": ln.split("\n")[1]})
     for k in [k for k, v in sent.items() if now - float(v) > 3 * _PRO_DAY]:
         sent.pop(k, None)
-    return out
+    return out + (_cal_day_facts(pdb, st, now, lv) or [])
+
+
+def _cal_day_facts(pdb, st, now, lv):
+    """🗓️ v3.37.6 (المالك 09-12: «٦ اوكي»): قبل يوم — رسالة واحدة تجمع الأخبار الأمريكية عالية التأثير في الساعات الـ24 القادمة
+    (ما بعد نصف ساعة فقط — الأقرب يخصه إشعار «بعد قليل») · كل خبر مرة واحدة · الأخبار في الوقت نفسه بسطر واحد"""
+    L_ = (lv or {}).get("cal1d") or AN_TY["cal1d"][3]
+    if L_ not in ("now", "view"):
+        return []
+    sent, new = st.setdefault("cal1d_sent", {}), []
+    for x in ((pdb or {}).get("cal") or {}).get("ev") or []:
+        try:
+            t = int(x["t"])
+        except Exception:
+            continue
+        if x.get("im") != "h" or not (35 * 60 < t - now <= 24 * 3600):
+            continue
+        key = f"{t}|{str(x.get('ti') or '')[:40]}"
+        if key not in sent:
+            new.append((t, key, _cal_ar(x.get("ti"))))
+    for k in [k for k, v in sent.items() if now - float(v) > 3 * _PRO_DAY]:
+        sent.pop(k, None)
+    if not new:
+        return []
+    by = {}
+    for t, key, nm in sorted(new):
+        sent[key] = round(now)
+        if nm not in by.setdefault(t, []):
+            by[t].append(nm)
+    rows = []
+    for t, nms in sorted(by.items()):
+        g, hh = time.gmtime(t), max(1, round((t - now) / 3600))
+        rows.append(f"• بعد {_sg_ar(hh, 'hour')}: {' · '.join(nms)} ({_AR_WD[g.tm_wday]} {g.tm_hour:02d}:{g.tm_min:02d} بتوقيت غرينتش)")
+    ln = ("🗓️ أخبار أمريكية مهمة خلال الساعات الـ24 القادمة:\n" + "\n".join(rows)
+          + "\nالحركة حول هذه الأخبار عادة أكبر من المعتاد — احتمالات لا ضمانات. ويصلك تنبيه آخر قبل كل خبر بنصف ساعة.")
+    return [{"sym": "السوق", "ty": "cal1d", "lv": L_, "urg": False, "ln": ln, "t": "السوق: " + ln.split("\n")[0], "b": "\n".join(ln.split("\n")[1:])}]
 
 
 def an_scan(cdb, pdb, fdb, coins):
