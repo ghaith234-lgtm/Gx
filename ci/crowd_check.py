@@ -16,6 +16,7 @@ import importlib.machinery, importlib.util, json, math, os, random, shutil, sys,
 import numpy as np
 
 DASH = os.path.abspath(sys.argv[1])
+BAR = next((a.split("=", 1)[1] for a in sys.argv[2:] if a.startswith("--bar=")), "1H")
 R = tempfile.mkdtemp(prefix="crowd_")
 shutil.copy(DASH, os.path.join(R, "Holy_Dashboard.pyw"))
 os.chdir(R)
@@ -28,8 +29,18 @@ m.app_feed_push = lambda *a, **k: True
 m._okx_post = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no orders"))
 DRY = os.environ.get("CROWD_DRY") == "1"
 T0 = time.time()
-DAY, H = 86400, 3600
-DAYS = 730
+DAY = 86400
+if BAR == "1D":                                   # daily: OKX keeps the contract data far longer by day (open interest from 2023-12)
+    H, D, HZ, COOL, DAYS = DAY, 1, (1, 2, 3), 3, 1100
+else:                                             # hourly: as deep as OKX gives (the contract data by hour: ~60 days)
+    H, D, HZ, COOL, DAYS = 3600, 24, (4, 12, 24), 24, 730
+HM = HZ[-1]
+
+
+def hl(h):
+    return f"{h}{'h' if BAR == '1H' else 'd'}"
+
+
 COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LINK", "AVAX", "LTC", "SUI", "XLM", "ASTER"]
 OUT = {"version": m.APP_VERSION, "coins": COINS}
 
@@ -38,7 +49,7 @@ def P(*a):
     print("HOLYCROWD", *a, flush=True)
 
 
-P("dashboard", m.APP_VERSION, "· coins", len(COINS), "· up to", DAYS, "days hourly")
+P("dashboard", m.APP_VERSION, "· coins", len(COINS), "· up to", DAYS, "days · bar", BAR)
 
 
 def okx(path):
@@ -90,7 +101,7 @@ def span(d):
 def synth():
     """CROWD_DRY: hourly random prices; crowded-long spells (premium · OI · long/short up) are followed by a sharp drop 60% of the time"""
     rnd = random.Random(5)
-    n = 24 * 400
+    n = 24 * 400 if BAR == "1H" else 900
     t_end = int(time.time()) // H * H - H
     ts = [t_end - (n - 1 - i) * H for i in range(n)]
     data = {}
@@ -141,16 +152,16 @@ else:
         t1 = time.time()
         sw = f"{c}-USDT-SWAP"
         d = {}
-        d["px"], n1 = page(f"/api/v5/market/history-candles?instId={sw}&bar=1H&limit=100", "after", 0.09)
+        d["px"], n1 = page(f"/api/v5/market/history-candles?instId={sw}&bar={BAR}&limit=100", "after", 0.09)
         if not d["px"]:
             P(f"⓪ {c}: no perpetual on OKX (or it didn't answer) — skipped")
             DEPTH[c] = {"px": (0, None, None)}
             continue
-        d["idx"], n2 = page(f"/api/v5/market/history-index-candles?instId={c}-USDT&bar=1H&limit=100", "after", 0.09)
-        d["oi"], n3 = page(f"/api/v5/rubik/stat/contracts/open-interest-history?instId={sw}&period=1H&limit=100", "end", 0.42)
-        d["ls"], n4 = page(f"/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId={sw}&period=1H&limit=100", "end", 0.42)
-        d["top"], n5 = page(f"/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader?instId={sw}&period=1H&limit=100", "end", 0.42)
-        d["tk"], n6 = page(f"/api/v5/rubik/stat/taker-volume-contract?instId={sw}&period=1H&unit=2&limit=100", "end", 0.42)
+        d["idx"], n2 = page(f"/api/v5/market/history-index-candles?instId={c}-USDT&bar={BAR}&limit=100", "after", 0.09)
+        d["oi"], n3 = page(f"/api/v5/rubik/stat/contracts/open-interest-history?instId={sw}&period={BAR}&limit=100", "end", 0.42)
+        d["ls"], n4 = page(f"/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId={sw}&period={BAR}&limit=100", "end", 0.42)
+        d["top"], n5 = page(f"/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader?instId={sw}&period={BAR}&limit=100", "end", 0.42)
+        d["tk"], n6 = page(f"/api/v5/rubik/stat/taker-volume-contract?instId={sw}&period={BAR}&unit=2&limit=100", "end", 0.42)
         d["fund"], n7 = page(f"/api/v5/public/funding-rate-history?instId={sw}&limit=100", "after", 0.15, tkey="fundingTime")
         RAW[c] = d
         DEPTH[c] = {k: span(v) for k, v in d.items()}
@@ -187,8 +198,9 @@ OUT["liq"] = LIQ
 
 
 # ── features per coin (hourly grid = the perpetual's candles)
-def zs(x, win=24 * 90, mn=24 * 30):
+def zs(x, win=None, mn=None):
     """z-score of x[i] vs x[i−win … i−1] (only the past) — NaN-aware rolling sums"""
+    win, mn = win or D * 90, mn or D * 30
     v = np.where(np.isfinite(x), x, 0.0)
     k = np.isfinite(x).astype(float)
     c1, c2, cn = np.concatenate([[0], np.cumsum(v)]), np.concatenate([[0], np.cumsum(v * v)]), np.concatenate([[0], np.cumsum(k)])
@@ -222,8 +234,8 @@ F = {}
 for c, d in RAW.items():
     ts = np.array(sorted(d["px"]), dtype=np.int64)
     n = len(ts)
-    if n < 24 * 120:
-        P(f"{c}: only {n} hours — skipped")
+    if n < D * 120:
+        P(f"{c}: only {n} bars — skipped")
         continue
     ix = {int(t): i for i, t in enumerate(ts)}
 
@@ -244,16 +256,16 @@ for c, d in RAW.items():
     TS_, TB = col("tk", 1), col("tk", 2)
     with np.errstate(divide="ignore", invalid="ignore"):
         prem = C / I - 1
-        prem8 = rmean(prem, 8)
-        oi24 = np.concatenate([np.full(24, np.nan), OI[24:] / OI[:-24] - 1])
-        tb24, ts24 = rmean(TB, 24) * 24, rmean(TS_, 24) * 24
+        prem8 = rmean(prem, 8) if D == 24 else prem
+        oi24 = np.concatenate([np.full(D, np.nan), OI[D:] / OI[:-D] - 1])
+        tb24, ts24 = rmean(TB, D) * D, rmean(TS_, D) * D
         tk24 = tb24 / (tb24 + ts24)
-        ret24 = np.concatenate([np.full(24, np.nan), C[24:] / C[:-24] - 1])
-    # the usual 24-h move (past 90 days)
-    s24 = rmean(np.abs(ret24), 24 * 90)
+        ret24 = np.concatenate([np.full(D, np.nan), C[D:] / C[:-D] - 1])
+    # the usual one-day move (past 90 days)
+    s24 = rmean(np.abs(ret24), D * 90)
     # outcomes
     fw = {}
-    for h in (4, 12, 24):
+    for h in HZ:
         lo = np.full(n, np.nan)
         hi = np.full(n, np.nan)
         end = np.full(n, np.nan)
@@ -278,7 +290,7 @@ for c, d in RAW.items():
     corr = float(np.corrcoef(np.array(fr).T)[0, 1]) if len(fr) > 30 else None
     F[c] = {"ts": ts, "z": {"prem": zs(prem8), "oi": zs(oi24), "ls": zs(LS), "top": zs(TOP), "tk": zs(tk24), "ret": zs(ret24)},
             "s24": s24, "fw": fw, "fund_corr": corr, "fund_n": len(fr)}
-    P(f"① {c}: {n} hours · premium↔real funding corr {corr if corr is None else round(corr, 2)} ({len(fr)}) · "
+    P(f"① {c}: {n} bars · premium↔real funding corr {corr if corr is None else round(corr, 2)} ({len(fr)}) · "
       + " · ".join(f"{k} {int(np.isfinite(v).sum())}" for k, v in F[c]["z"].items()))
 OUT["fund_corr"] = {c: (f["fund_corr"], f["fund_n"]) for c, f in F.items()}
 COIN_MONTHS = sum((int(f["ts"][-1]) - int(f["ts"][0])) / (30 * DAY) for f in F.values())
@@ -328,17 +340,17 @@ def stats(hits):
 
 # the usual: every hour (and one hour a day ⇒ the episode-like base)
 BASE = {}
-for h in (4, 12, 24):
+for h in HZ:
     for s in (1, -1):
         v = []
         for c, f in F.items():
-            for i in range(24 * 30, len(f["ts"]), 24):
+            for i in range(D * 30, len(f["ts"]), D):
                 o = outcome(f, i, s, h)
                 if o:
                     v.append(o)
         BASE[(h, s)] = stats(v)
-OUT["base"] = {f"{h}h {'long' if s > 0 else 'short'}": v for (h, s), v in BASE.items()}
-P("the usual (one hour a day, every coin): " + " · ".join(f"{h}h {'long' if s > 0 else 'short'}: against {v['against'] * 100:.1f}% either {v['either'] * 100:.1f}%"
+OUT["base"] = {f"{hl(h)} {'long' if s > 0 else 'short'}": v for (h, s), v in BASE.items()}
+P("the usual (one bar a day, every coin): " + " · ".join(f"{hl(h)} {'long' if s > 0 else 'short'}: against {v['against'] * 100:.1f}% either {v['either'] * 100:.1f}%"
                                                         for (h, s), v in BASE.items() if v.get("n")))
 
 
@@ -356,15 +368,15 @@ for th in (1.5, 2.0):
                     on = np.nan_to_num(fn(f["z"], s, th)).astype(bool)
                 last = -10 ** 9
                 for i in np.nonzero(on)[0]:
-                    if i - last >= 24:
+                    if i - last >= COOL:
                         eps.append((c, int(i), int(f["ts"][i])))
-                    last = i                                      # a spell ⇒ one episode (re-arms after 24 h quiet)
+                    last = i                                      # a spell ⇒ one episode (re-arms after a quiet day — 3 days by day)
             key = f"{nm} ≥{th} {'long' if s > 0 else 'short'}"
             if not eps:
                 RES[key] = {"n": 0}
                 continue
             o = {}
-            for h in (4, 12, 24):
+            for h in HZ:
                 hits = [(e, outcome(F[e[0]], e[1], s, h)) for e in eps]
                 hits = [(e, x) for e, x in hits if x]
                 st = stats([x for _, x in hits])
@@ -372,7 +384,8 @@ for th in (1.5, 2.0):
                 st["base_against"], st["base_either"] = b.get("against"), b.get("either")
                 st["x"] = (st["against"] / b["against"]) if (st.get("n") and b.get("against")) else None
                 st["z"] = z_of(st.get("against", 0), b.get("against", 0), st.get("n", 0))
-                if h == 24 and hits:
+                if h == HM and hits:
+                    st["days"] = len({e[2] // DAY for e, _ in hits})          # different days (the coins move together)
                     tmid = sorted(e[2] for e, _ in hits)[len(hits) // 2]
                     st["halves"] = [stats([x for e, x in hits if e[2] < tmid]).get("against"), stats([x for e, x in hits if e[2] >= tmid]).get("against")]
                     pc = {}
@@ -380,13 +393,13 @@ for th in (1.5, 2.0):
                         pc.setdefault(e[0], []).append(x)
                     st["per_coin"] = {k: (len(v), round(sum(1 for y in v if y[0]) / len(v), 3)) for k, v in pc.items()}
                     st["per_month"] = round(len(hits) / max(COIN_MONTHS, 1e-9) * len(F), 2)     # all the coins together, a month
-                o[f"{h}h"] = st
+                o[hl(h)] = st
             RES[key] = o
-            s24 = o.get("24h", {})
+            s24 = o.get(hl(HM), {})
             if s24.get("n", 0) >= 5:
-                P(f"② {key}: {s24['n']} episodes · 24h against {s24['against'] * 100:.1f}% vs {s24['base_against'] * 100:.1f}% "
+                P(f"② {key}: {s24['n']} episodes on {s24.get('days')} days · {hl(HM)} against {s24['against'] * 100:.1f}% vs {s24['base_against'] * 100:.1f}% "
                   f"(×{s24['x']:.2f} · z {s24['z']:+.1f}) · either {s24['either'] * 100:.1f}% vs {s24['base_either'] * 100:.1f}% · "
-                  f"end {s24['end'] * 100:+.2f}% · 4h ×{(o['4h'].get('x') or 0):.2f} · 12h ×{(o['12h'].get('x') or 0):.2f} · "
+                  f"end {s24['end'] * 100:+.2f}% · {hl(HZ[0])} ×{(o[hl(HZ[0])].get('x') or 0):.2f} · {hl(HZ[1])} ×{(o[hl(HZ[1])].get('x') or 0):.2f} · "
                   f"halves {[round(x * 100, 1) if x is not None else None for x in s24.get('halves', [])]}")
 OUT["signals"] = RES
 
@@ -405,30 +418,30 @@ if "BTC" in F:
         hits, last = [], -10 ** 12
         for t in sorted(cnt):
             if len(cnt[t]) >= 0.4 * len(F) and t - last >= DAY and t in bt:
-                o = outcome(F["BTC"], bt[t], s, 24)
+                o = outcome(F["BTC"], bt[t], s, HM)
                 if o:
                     hits.append(o)
                 last = t
         st = stats(hits)
-        b = BASE[(24, s)]
+        b = BASE[(HM, s)]
         st["x"] = (st["against"] / b["against"]) if (st.get("n") and b.get("against")) else None
         MW["long" if s > 0 else "short"] = st
         if st.get("n"):
-            P(f"③ market-wide crowded {'long' if s > 0 else 'short'} (≥ 40% of coins): {st['n']} days · Bitcoin 24h against {st['against'] * 100:.1f}% "
+            P(f"③ market-wide crowded {'long' if s > 0 else 'short'} (≥ 40% of coins): {st['n']} days · Bitcoin {hl(HM)} against {st['against'] * 100:.1f}% "
               f"vs usual {b['against'] * 100:.1f}% (×{st['x']:.2f}) · end {st['end'] * 100:+.2f}%")
 OUT["market"] = MW
 # ── the best (≥ 30 episodes, both halves above the usual)
 best = []
 for k, o in RES.items():
-    s24 = (o or {}).get("24h") or {}
+    s24 = (o or {}).get(hl(HM)) or {}
     if s24.get("n", 0) >= 30 and s24.get("x"):
         hv = s24.get("halves") or [None, None]
         ok = all(x is not None and x > s24["base_against"] for x in hv)
-        best.append((s24["x"], k, s24["n"], s24.get("z"), ok))
+        best.append((s24["x"], k, s24["n"], s24.get("z"), ok, s24.get("days")))
 best.sort(reverse=True)
-for x, k, n, z, ok in best[:12]:
-    P(f"④ {k}: ×{x:.2f} · {n} episodes · z {z:+.1f} · both halves above the usual: {'yes' if ok else 'no'}")
+for x, k, n, z, ok, dd in best[:12]:
+    P(f"④ {k}: ×{x:.2f} · {n} episodes on {dd} days · z {z:+.1f} · both halves above the usual: {'yes' if ok else 'no'}")
 OUT["best"] = best[:20]
 OUT["took_s"] = round(time.time() - T0)
-json.dump(OUT, open("/tmp/holycrowd.json", "w"), ensure_ascii=False, default=lambda o: o.tolist() if hasattr(o, "tolist") else float(o))
-P(f"done · {time.time() - T0:.0f}s · /tmp/holycrowd.json")
+json.dump(OUT, open(f"/tmp/holycrowd_{BAR}.json", "w"), ensure_ascii=False, default=lambda o: o.tolist() if hasattr(o, "tolist") else float(o))
+P(f"done · {time.time() - T0:.0f}s · /tmp/holycrowd_{BAR}.json")

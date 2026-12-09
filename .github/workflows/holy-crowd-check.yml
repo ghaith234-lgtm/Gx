@@ -1,5 +1,5 @@
 # ⚖️ Holy crowding check (the owner 09-12: warn BEFORE a liquidation cascade): premium (funding stand-in) · open interest · long/short ·
-# takers on OKX hourly data ⇒ a sharp move against the crowded side within 4–24 h vs usual · lines HOLYCROWD.
+# takers on OKX data (by hour: ~60 days · by day: from 2023-12) ⇒ a sharp move against the crowded side within 4–24 h vs usual · lines HOLYCROWD.
 # Public market data only — no keys, no orders, no notifications. Runs only when the check, ci/RUN_CROWD or this file changes.
 name: Holy crowding check
 on:
@@ -12,6 +12,10 @@ jobs:
   crowd:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        bar: ['1D']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,10 +24,10 @@ jobs:
       - name: crowded futures ⇒ a sharp move against the crowd? (public data · no keys · no orders · no notifications)
         run: |
           pip install -q requests numpy
-          python3 ci/crowd_check.py Holy_Dashboard.pyw
+          python3 ci/crowd_check.py Holy_Dashboard.pyw --bar=${{ matrix.bar }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: holycrowd
-          path: /tmp/holycrowd.json
+          name: holycrowd-${{ matrix.bar }}
+          path: /tmp/holycrowd_${{ matrix.bar }}.json
           if-no-files-found: ignore
