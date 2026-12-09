@@ -1,0 +1,33 @@
+# ₿ Holy Bitcoin-lead check (the owner 09-12: an alert BEFORE the coins move): when Bitcoin moves hard within minutes, do the other coins
+# follow AFTER it or WITH it? 5-minute candles 365 days (30+ coins) and 1-minute candles 90 days (Bitcoin + 11) · lines HOLYLEAD.
+# Public market data only — no keys, no orders, no notifications. Runs only when the check, ci/RUN_LEAD or this file changes.
+name: Holy Bitcoin-lead check
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/lead_check.py', 'ci/RUN_LEAD', '.github/workflows/holy-lead-check.yml']
+permissions:
+  contents: read
+jobs:
+  lead:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['5m', '1m']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bitcoin moves hard ⇒ do the coins follow after it? (public candles · no keys · no orders · no notifications)
+        run: |
+          pip install -q requests numpy
+          python3 ci/lead_check.py Holy_Dashboard.pyw --part=${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holylead-${{ matrix.part }}
+          path: /tmp/holylead_${{ matrix.part }}.json
+          if-no-files-found: ignore
