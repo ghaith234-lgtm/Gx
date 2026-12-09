@@ -145,7 +145,7 @@ ALL = {k: "now" for k in m.AN_TY}
 F = m._an_facts(prev, new, rng_prev, ["SOL-USDT"], ALL, SCX, LVD, cdbu)
 tys = sorted({f["ty"] for k, f in F})
 ok(f"④ what changed becomes a notice — all {len(tys)} fact types (the group types 🧩 come from the groups · 🗓️ from the calendar): {' · '.join(tys)}",
-   tys == sorted(k for k in m.AN_TY if not k.startswith("g_") and k not in ("cal", "cal1d")) and "tend" not in m.AN_TY, [(k, f["ln"][:40]) for k, f in F])
+   tys == sorted(k for k in m.AN_TY if not k.startswith("g_") and k not in ("cal", "cal1d", "crowd")) and "tend" not in m.AN_TY, [(k, f["ln"][:40]) for k, f in F])
 L = {f["ty"]: f["ln"] for k, f in F}
 ok(f"④ plain words with the numbers: «{L['trend']}» · «{L['out'][:60]}…» · «{L['lvl'][:60]}…»",
    L["trend"].startswith("📈 الاتجاه اليومي أصبح صاعداً") and "صعد أكثر من المتوقع" in L["out"] and "فوق المدى المتوقع للساعات الأربع" in L["out"]

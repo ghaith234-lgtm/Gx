@@ -18298,6 +18298,65 @@ def _pro_fund(db, now, coins):
     return ch
 
 
+PRO_PREM_OPEN = 16 * 3600        # ⚖️ v3.37.6: اليوم في شموع OKX اليومية (1D) يبدأ 16:00 بتوقيت غرينتش
+
+
+def _pro_prem_last(now):
+    """افتتاح آخر شمعة يومية مغلقة في OKX (ثوانٍ)"""
+    return (int(now) - PRO_PREM_OPEN) // _PRO_DAY * _PRO_DAY + PRO_PREM_OPEN - _PRO_DAY
+
+
+def _pro_candles(path, pages):
+    """شموع OKX العامة للخلف (after = أقدم شمعة في الصفحة السابقة) ⇒ {اليوم: الإغلاق} للشموع المغلقة فقط ·
+    None إن تعذّر الطلب الأول · {} إن لم توجد الأداة في المنصة"""
+    out, cur = {}, None
+    for k in range(max(1, pages)):
+        r = _okx_pub(path + (f"&after={cur}" if cur else ""))
+        if not r or str(r.get("code")) != "0":
+            if k == 0:
+                return {} if (r and str(r.get("code")) == "51001") else None
+            break
+        d = r.get("data") or []
+        if not d:
+            break
+        for x in d:
+            try:
+                if str(x[-1]) == "1" and float(x[4]) > 0:
+                    out[_pro_dk(x[0])] = float(x[4])
+            except Exception:
+                continue
+        if d[-1][0] == cur:
+            break
+        cur = d[-1][0]
+        time.sleep(0.2)
+    return out
+
+
+def _pro_prem(db, now, coins):
+    """⚖️ v3.37.6: علاوة العقد الدائم على المؤشر عند إغلاق كل يوم [العلاوة · إغلاق العقد] لكل عملة — من شموع OKX اليومية العامة
+    (العقد الدائم والمؤشر · نفس ما قيس في فحص الازدحام) · بعد كل إغلاق يومي (16:00 غرينتش) مرة · أول مرة 200 يوم ثم 100"""
+    ch = False
+    want = _pro_dk(_pro_prem_last(now))
+    for ccy in coins:
+        e = db.setdefault("prem", {}).setdefault(ccy, {})
+        d = e.get("d") or {}
+        if want in d or now - float(e.get("ts") or 0) < (_PRO_DAY if e.get("na") else 1800 if e.get("f", 0) >= 6 else 900):
+            continue                                           # اليوم موجود · أو محاولة قريبة (لا عقد ⇒ يوم · تعذّر 6 مرات ⇒ نصف ساعة)
+        e["ts"] = now
+        ch = True
+        pg = 1 if len(d) > 100 else 2
+        px = _pro_candles(f"/api/v5/market/history-candles?instId={ccy}-USDT-SWAP&bar=1D&limit=100", pg)
+        ix = _pro_candles(f"/api/v5/market/history-index-candles?instId={ccy}-USDT&bar=1D&limit=100", pg) if px else px
+        if px is None or ix is None:
+            e["f"] = int(e.get("f") or 0) + 1                 # ما وصل ⇒ يحاول بعد ربع ساعة
+            continue
+        e["f"] = 0
+        e["na"] = not px or not ix                             # العملة بلا عقد دائم (أو مؤشر) في OKX
+        _pro_merge(e, [(k_, [round(c_ / ix[k_] - 1.0, 7), c_]) for k_, c_ in px.items() if ix.get(k_)])
+        time.sleep(0.25)
+    return ch
+
+
 def _pro_basis(db, now):
     """📆 علاوة العقود الفصلية على المؤشر (سنوياً %) للبيتكوين والإيثيريوم — لقطة يومية من الآن (المنصة لا تحفظ تاريخ العقود المنتهية) — كل 4 ساعات"""
     ch = False
@@ -18741,7 +18800,7 @@ def pro_tick(now=None):
         ch = False
         for f, a in ((_pro_ls, (uc,)), (_pro_tk, (uc,)), (_pro_pc, ()), (_pro_dv, ()), (_pro_mv, (coins,)), (_pro_cal, ()),
                      (_pro_vix, ()), (_pro_us10, ()), (_pro_dxy, ()), (_pro_epu, ()), (_pro_gpr, ()), (_pro_tone, ()),
-                     (_pro_oi, (uc,)), (_pro_top, (uc,)), (_pro_fund, (uc,)), (_pro_basis, ()), (_pro_cbp, ()), (_pro_stb, ())):
+                     (_pro_oi, (uc,)), (_pro_top, (uc,)), (_pro_fund, (uc,)), (_pro_prem, (uc,)), (_pro_basis, ()), (_pro_cbp, ()), (_pro_stb, ())):
             ch = bool(_safe(f, db, now, *a, default=False)) or ch
         with PRO["lock"]:                                    # 🔒 الحفظ فقط: المصادر من هنا · «rel» يبقى اللي كتبه `_pro_rel`
             cur = _pro_db()
@@ -19064,6 +19123,12 @@ _GUIDE = {
            "read": "قراءة عكسية: ازدحام الشراء تحذير من هبوط مفاجئ، وازدحام البيع تحذير من صعود مفاجئ (عصر المراكز القصيرة) — وهي قراءة شائعة لم تتفوق على الصدفة في قياسنا.",
            "meas": "على 20 عملة منذ بداية 2024 (10,936 قراءة): 50.2% مقابل الصدفة 50.1% — لا أفضلية في اتجاه السعر بعد ثلاثة أيام.",
            "limit": "يعدّ الحسابات لا الأموال؛ حساب صغير وحوت كبير يُحسبان واحداً. والازدحام قد يستمر أياماً قبل أن ينفجر."},
+    "crowd": {"sec": "pro", "ico": "⚖️", "name": "ازدحام المشترين في العقود (تنبيه)", "lead": "s",     # ⚖️ v3.37.6
+              "idea": "حين يتحمس المشترون بالرافعة في العقود الدائمة يرتفع سعر العقد فوق السعر الفوري، وهذه العلاوة هي التي تتحول بعد ذلك إلى رسوم تمويل مرتفعة. ازدحام الشراء يجعل السوق هشاً: هبوط صغير يجبر بعضهم على الخروج فيتسارع الهبوط.",
+              "calc": "عند إغلاق كل يوم (16:00 بتوقيت غرينتش) نقسم إغلاق العقد الدائم على إغلاق المؤشر للعملة نفسها من شموع OKX اليومية العامة، ثم نقارن علاوة اليوم بمعدّل الأيام التسعين السابقة وتشتتها: إذا زادت على المعدّل بانحرافين معياريين فأكثر يصلك تنبيه ⚖️ لعملاتك، مرة واحدة لكل نوبة ازدحام، ولا يعود للعملة نفسها إلا بعد ثلاثة أيام بلا ازدحام.",
+              "read": "تحذير من هبوط حاد محتمل في اليوم التالي، لا إشارة بيع: كثيراً ما يمر الازدحام دون هبوط، ومتوسط حركة السعر بعد ثلاثة أيام قريب من الصفر (−0.8%). وازدحام البائعين (العلاوة السالبة الشديدة) لم يسبق صعوداً حاداً في قياسنا، فلا ننبّه عليه.",
+              "meas": "على 13 عملة وثلاث سنوات من شموع OKX اليومية (304 حالات في 194 يوماً مختلفاً): هبوط حاد (مرة ونصف حركة يوم العملة المعتادة) خلال يوم في نحو 42% من الحالات مقابل 24% في الأيام العادية، وخلال ثلاثة أيام 59.5% مقابل 49% — وثبت في نصفي الفترة كليهما (65.6% و53.6%). للمقارنة: صعود السعر بقوة دون ازدحام رفع الاحتمال خلال يوم إلى نحو 32% فقط. ومع ازدياد العقود المفتوحة في اليوم نفسه بلغ نحو 57%، لكن على 30 حالة فقط فلا نعتمده. أما نسبة الحسابات ومراكز الكبار فلم تضيفا شيئاً.",
+              "limit": "يعتمد على إغلاق اليوم فقط، فقد يصل التنبيه بعد أن يبدأ الهبوط، وقد يفوته ازدحام نشأ وانتهى داخل اليوم. والعلاوة بديل تقريبي للتمويل الحقيقي (ارتباطهما اليومي متوسط)، والعملات التي لا عقد دائماً لها في OKX لا تُحسب. وبيانات التصفيات نفسها لا تحفظ المنصة منها إلا ساعات، فلم يكن قياسها ممكناً."},
     "tk": {"sec": "pro", "ico": "🐂", "name": "الشراء العدواني في العقود", "lead": "m",
            "idea": "من ينفّذ بسعر السوق مستعجل. إذا غلب الشراء العدواني في العقود فالمتداولون بالرافعة يدفعون السعر للأعلى، والعكس.",
            "calc": "حجم الشراء والبيع بسعر السوق في عقود العملة يومياً بالدولار (OKX). نصيب الشراء خلال 7 أيام: الإشارة = (النصيب − 50%) × 20، مقصوصة بين −1 و+1.",
@@ -21426,7 +21491,7 @@ def _sg_deliver(facts, st, cfg, now, send=True):
             if sym == "السوق":
                 cards.append((sym, fs[0]["ln"] if len(fs) == 1 else "🌐 السوق — تغيّر الآن\n" + "\n".join(f["ln"] for f in fs), fs))
                 continue
-            if now - float(cool.get(sym) or 0) < AN_COOL and not any(f["ty"] == "trend" for f in fs):
+            if now - float(cool.get(sym) or 0) < AN_COOL and not any(f["ty"] in ("trend", "crowd") for f in fs):     # ⚖️ الازدحام لا ينتظر (نادر · يخص اليوم التالي)
                 for f in fs:
                     f["st"] = "cool"                         # ⏱ بعد بطاقة قريبة لهذه العملة
                 continue
@@ -21634,7 +21699,9 @@ def sg_tick(now=None, send=True):
                 st["t_fail"] = now
                 _SG["err"] = "🔍 " + str(sc.get("err") or "تعذّر فحص الإشارات")
         cdb = None
-        blocks = list(blocks or []) + (_safe(_cal_facts, _pro_db(), st, now, cfg.get("alv") or {}, default=[]) or [])     # 🗓️ v3.36.77
+        pdb_ = _safe(_pro_db, default={}) or {}
+        blocks = list(blocks or []) + (_safe(_cal_facts, pdb_, st, now, cfg.get("alv") or {}, default=[]) or [])     # 🗓️ v3.36.77
+        blocks += _safe(_crowd_facts, pdb_, st, now, cfg.get("alv") or {}, sg_coins(cfg), default=[]) or []     # ⚖️ v3.37.6
         if cfg["on"]:
             _sg_deliver(blocks, st, cfg, now, send=send)
             _sg_flush(st, cfg, now, send=send)
@@ -22023,6 +22090,7 @@ AN_TY = {   # 📈 v3.36.75 · 🔔 v3.36.76: (الأيقونة · الاسم ·
     "out": ("⚡", "حركة أكثر من المتوقع", "coin", "now"), "vol": ("📊", "حجم تداول غير عادي", "coin", "now"),
     "rs": ("💪", "القوة مقابل البيتكوين", "coin", "view"),
     "ad": ("🧲", "التجميع والتصريف", "coin", "view"),
+    "crowd": ("⚖️", "ازدحام المشترين في العقود (قد يسبق هبوطاً حاداً)", "coin", "now"),     # ⚖️ v3.37.6
     "mtrend": ("🧭", "تغيّر اتجاه السوق", "mkt", "now"), "storm": ("🎢", "السوق هاج أو هدأ", "mkt", "now"),
     "season": ("🪙", "السيولة بين البيتكوين والعملات", "mkt", "view"), "fng": ("😨", "خوف أو طمع شديد", "mkt", "view"),
     "cal": ("🗓️", "خبر أمريكي مهم بعد قليل (قبل نصف ساعة)", "mkt", "now"),
@@ -22154,6 +22222,60 @@ def _cal_day_facts(pdb, st, now, lv):
     ln = ("🗓️ أخبار أمريكية مهمة خلال الساعات الـ24 القادمة:\n" + "\n".join(rows)
           + "\nالحركة حول هذه الأخبار عادة أكبر من المعتاد — احتمالات لا ضمانات. ويصلك تنبيه آخر قبل كل خبر بنصف ساعة.")
     return [{"sym": "السوق", "ty": "cal1d", "lv": L_, "urg": False, "ln": ln, "t": "السوق: " + ln.split("\n")[0], "b": "\n".join(ln.split("\n")[1:])}]
+
+
+CROWD_Z, CROWD_GAP, CROWD_K = 2.0, 3, 1.5   # ⚖️ v3.37.6: العتبة (انحرافان) · أيام بلا ازدحام قبل تنبيه جديد للعملة · «الحاد» = 1.5 × حركة يومها المعتادة (كما قيس)
+
+
+def _crowd_z(vals):
+    """vals = [[العلاوة, الإغلاق], …] بالترتيب ⇒ (بُعد آخر يوم عن معدل الأيام الـ90 قبله بالانحرافات, المعدل, حركة اليوم المعتادة) —
+    None إن قلّ التاريخ عن 30 يوماً (نفس حساب الفحص: الماضي فقط · الانحراف للمجتمع)"""
+    try:
+        p = [float(v[0]) for v in vals]
+        c = [float(v[1]) for v in vals[-91:]]
+    except Exception:
+        return None
+    if len(p) < 31:
+        return None
+    w = p[-91:-1]
+    mu = sum(w) / len(w)
+    sd = math.sqrt(max(sum(x * x for x in w) / len(w) - mu * mu, 0.0))
+    if sd <= 0:
+        return None
+    mv = [abs(c[i] / c[i - 1] - 1.0) for i in range(1, len(c)) if c[i - 1] > 0]
+    return (p[-1] - mu) / sd, mu, (sum(mv) / len(mv) if mv else None)
+
+
+def _crowd_facts(pdb, st, now, lv, coins):
+    """⚖️ v3.37.6 (المالك 09-12: «٤ اوكي» — يُضاف ما ينجح بالقياس فقط): ازدحام المشترين في العقود لعملاتك — علاوة العقد الدائم عند
+    إغلاق آخر يوم أعلى من معدل الأيام الـ90 قبله بانحرافين فأكثر ⇒ تنبيه · نوبة متصلة = تنبيه واحد (يعود بعد 3 أيام بلا ازدحام) ·
+    آخر يوم مغلق فقط (القديم لا يُنبَّه عليه) · ازدحام البائعين لا (لم يسبق شيئاً في القياس) — عرض وإشعار فقط"""
+    L_ = (lv or {}).get("crowd") or AN_TY["crowd"][3]
+    if L_ not in ("now", "view"):
+        return []
+    want = int(_pro_dk(_pro_prem_last(now)))
+    last, out = st.setdefault("crowd_last", {}), []
+    for sym in coins or []:
+        ccy = str(sym).split("-")[0].upper()
+        ks, vs = _pro_sorted(((pdb or {}).get("prem") or {}).get(ccy))
+        if not ks or ks[-1] != want or last.get(ccy) == want:
+            continue
+        r = _crowd_z(vs)
+        if not r or r[0] < CROWD_Z:
+            continue
+        z, mu, mv = r
+        prev, last[ccy] = last.get(ccy), want
+        if prev is not None and want - int(prev) < CROWD_GAP * _PRO_DAY:
+            continue                                           # النوبة نفسها مستمرة
+        drop = f" ({mv * CROWD_K * 100:.1f}% أو أكثر)" if mv else ""
+        ln = (f"⚖️ ازدحام المشترين في العقود: علاوة العقد الدائم على السعر الفوري عند إغلاق اليوم {vs[-1][0] * 100:+.3f}% "
+              f"(معدّلها في 3 أشهر {mu * 100:+.3f}%) — أعلى بكثير من معتادها")
+        b = (f"في قياسنا على ثلاث سنوات من أسعار المنصة لـ13 عملة (304 حالات): تلا هذه الحالة هبوطٌ حادّ{drop} خلال يوم في نحو 42% من المرات، "
+             "مقابل 24% في الأيام العادية — احتمالٌ أعلى لا يقين، وكثيراً ما مرّت دون هبوط.")
+        out.append({"sym": sym, "ty": "crowd", "lv": L_, "urg": False, "ln": ln + "\n" + b, "t": f"{ccy}: {ln}", "b": b})
+    for k in [k for k, v in last.items() if want - int(v) > 30 * _PRO_DAY]:
+        last.pop(k, None)
+    return out
 
 
 def an_scan(cdb, pdb, fdb, coins):
