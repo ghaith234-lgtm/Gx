@@ -1,6 +1,7 @@
 # 🎬 v3.36.35 — the owner (13-11): «بعض الانميشن يقطع افحصهم كلهم» — every window motion measured and checked on a phone (CPU ×4).
 #   Every card kind in a closed folder (devtests/seed_cards.py: fake keys · no network · nothing launched) · the steps in ui_smooth.js
 #   python3 devtests/ui_smooth.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

@@ -11,6 +11,7 @@
 #   ⑥ a real browser: 🔮 — the bottom line on the card, «higher after» with the normal share, the details (parts · record · Bitcoin ·
 #      limits), the indicators truthful first · 📊 — the most accurate first · the strip in words · clear standard Arabic · no page error
 #   python3 devtests/t_signals.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, math, os, random, shutil, socket, subprocess, sys, tempfile, time
 
 H_ = os.path.dirname(os.path.abspath(__file__))

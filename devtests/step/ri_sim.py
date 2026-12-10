@@ -2,6 +2,7 @@
 #   folder (the dashboard shows its real card and writes its real requests: 💉 ➖ ⚖️ 🔓 — the engine picks them up) ·
 #   /st.json = the engine's live state + the audit (books = wallet) · waits for /go · the market oscillates around level −1
 #   (its parts buy and sell over and over, so the pots grow), then holds over it (calm: the UI acts on stable slots) until /stop.        python3 ri_sim.py ROOT PORT [PACE]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 H = os.path.dirname(os.path.abspath(__file__))

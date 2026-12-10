@@ -10,6 +10,7 @@
 #   ⑥ a real browser, «➕ نشر بوت جرد»: folded by default · open ⇒ the result · typing a last price fills the level count and back ·
 #      the deploy body (gridFormBody) carries none of it · a real deploy writes a config without any calculator key · no page error
 #   python3 devtests/t_gridup.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import hashlib, importlib.machinery, importlib.util, json, math, os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

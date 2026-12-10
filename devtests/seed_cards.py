@@ -3,6 +3,7 @@
 #   the dashboard's own deploy functions (fake keys · nothing launched · no network), then given plausible state, ten days of run time and
 #   ten days of trading in the books (normal n + 💠 r per day) so every number on every card is filled.
 #   python3 devtests/seed_cards.py ROOT [Holy_Dashboard.pyw]   ⇒ ROOT ready for devtests/step/video/vid_dash.py ROOT PORT
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, shutil, sys, time
 from datetime import datetime, timedelta
 

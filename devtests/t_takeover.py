@@ -11,6 +11,7 @@
 #   ⑤ the choice itself (in this process, fake answerers): a password (401) · a hung port (accepts, never answers) · same folder older ⇒
 #     replace · another folder ⇒ never stopped, a Windows notice (not when headless) in formal Arabic · same version elsewhere ⇒ no notice
 #   python3 devtests/t_takeover.py [Holy_Dashboard.pyw] [--old=<an older Holy_Dashboard.pyw>] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

@@ -2,6 +2,7 @@
 #   the plan table (the owner's example 1.010 · 1.015 · 1.020) · the refusal of a losing first sell · the card's settings line
 #   The dashboard runs from a closed folder (fake keys) · no background loops · every call out of the machine raises ·
 #   the browser may only reach 127.0.0.1.        python3 devtests/step/ui_first.py [Holy_Dashboard.pyw] [-q] [--shot=/abs/path.png]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, threading, urllib.request, importlib.machinery, importlib.util
 import requests
 

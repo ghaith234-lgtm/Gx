@@ -5,6 +5,7 @@
 #   · ✏️ the card's editor → the bot's config and state (plus_edit): filled orders kept · the moved order · the new one · no fills changed
 #   · 🚀 the deploy form → a new DCA+ bot with exactly the editor's rows · the normal sell DCA next to it untouched
 #   python3 devtests/ui_dca_plus.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 
 H = os.path.dirname(os.path.abspath(__file__))

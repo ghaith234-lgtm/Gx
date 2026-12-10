@@ -8,6 +8,7 @@
 #   amounts in full) · the big bot: the card's copy is cut, the full ladder and the 💠 screen still get every slot · /api/step_ladder
 #   refuses an unknown folder and a path outside the dashboard
 #   python3 devtests/step/ui_full.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, H)

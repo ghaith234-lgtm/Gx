@@ -2,6 +2,7 @@
 #   edit · pin · search · delete · a phone width · 💰 محفظتي shows Earn flexible, Earn fixed/staking and Funding apart · no page error.
 #   A closed folder: no network, fake keys, OKX answers stubbed.
 #   python3 devtests/notes/ui_notes.py [Holy_Dashboard.pyw] [-q] [--shots DIR]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 Q = "-q" in sys.argv

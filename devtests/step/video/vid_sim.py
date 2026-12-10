@@ -2,6 +2,7 @@
 #   (the dashboard shows its real card) · serves the «OKX side» for the video panel: /okx.json (the bot's open orders on the
 #   exchange · the price · its fills · the profit · books = wallet) · waits for /go · scripted market: buys · sells · an order
 #   deleted by hand · a power cut while the price moves · a −5% jump · fast oscillation.   python3 vid_sim.py ROOT PORT [PACE]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 H = os.path.dirname(os.path.abspath(__file__))

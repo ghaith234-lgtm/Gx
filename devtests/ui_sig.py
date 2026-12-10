@@ -6,6 +6,7 @@
 #   and ranges · 📋 the groups (🪙 · 🌐) · 📜 the range record and the last notices · ⚙️ the groups and facts and coins · 🔮 · ⚙️ · the ticker · a
 #   notification tap · settings saved · a phone width.
 #   python3 devtests/ui_sig.py [Holy_Dashboard.pyw] [-q] [--shots DIR]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, math, os, random, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 
 H = os.path.dirname(os.path.abspath(__file__))

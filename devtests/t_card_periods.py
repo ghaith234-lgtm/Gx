@@ -5,6 +5,7 @@
 #      today · the previous month = its 1st to its last day · today / 7 / 30 days as before — each one's days and its total to the cent
 #   ② a real browser: the card has the nine periods in order · each new one draws with its name and its dates on the card · no page error
 #   python3 devtests/t_card_periods.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import calendar, json, os, shutil, socket, subprocess, sys, tempfile, urllib.request
 from datetime import date, datetime, timedelta
 

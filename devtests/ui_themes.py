@@ -1,6 +1,7 @@
 # 🎨 v3.36.43 — the colour sets: the owner (14-11) picked ❄️ «جليدي» and 🩵 «سماوي نهاري» from 8 shown on his dashboard («اريدها هادئة مو صارخه»).
 #   Every card kind in a closed folder (devtests/seed_cards.py: fake keys · no network · nothing launched) · the steps in ui_themes.js
 #   python3 devtests/ui_themes.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

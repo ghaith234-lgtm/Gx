@@ -1,5 +1,6 @@
 # 🎬 the dashboard for the video: a closed folder · fake keys · no background loops · every call out of the machine raises
 #   python3 vid_dash.py ROOT PORT        (ROOT holds Holy_Dashboard.pyw + its two config files + the bot's folder)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, sys, urllib.request, importlib.machinery, importlib.util
 import requests
 

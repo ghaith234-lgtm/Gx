@@ -2,6 +2,7 @@
 #   levels · a swap in flight · today) — the card in the main coin · ⏸/▶️ by the ratio (the state file changes) · 🪜 the levels · ⚙ details ·
 #   the four skins · the compact row · a phone width · no page error. A closed folder: no network, fake keys, no orders, launch stubbed.
 #   python3 devtests/pair/ui_pair_card.py [Holy_Dashboard.pyw] [-q] [--shots DIR]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 Q = "-q" in sys.argv

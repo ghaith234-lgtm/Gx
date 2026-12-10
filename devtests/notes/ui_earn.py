@@ -5,6 +5,7 @@
 #   🏦 v3.36.84 `--tiles` (ui_earn_tiles.js): three wallets — two on OKX (their tiles show their keys' first digits) and one on a test
 #   exchange that cannot read Earn · a tile per wallet ⇒ its own page (its coins · its day profit · its park rows · 🧹 for it alone) · back
 #   python3 devtests/notes/ui_earn.py [Holy_Dashboard.pyw] [-q] [--shots DIR] [--tiles]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 Q = "-q" in sys.argv

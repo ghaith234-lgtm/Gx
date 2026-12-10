@@ -30,7 +30,7 @@ const vis = 'el => !!el && el.offsetHeight > 0';
   // ── the groups and their order
   const gr = await pg.evaluate(() => [...document.querySelectorAll('#modal .sgrp')].map(g => ({
     t: g.querySelector('.sgt').textContent.trim(), rows: [...g.querySelectorAll('.sgl>.sitem')].map(r => (r.querySelector('.stt b') || {}).textContent) })));
-  const GT = ['🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🕐 التوقيت', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
+  const GT = ['🌐 اللغة', '🖌️ الشكل والحركة', '⚡ الأداء', '🔔 الإشعارات', '🕐 التوقيت', '🔊 الأصوات', '📱 التطبيقات', '🛡️ الحماية والتشغيل', '🩺 التشخيص', '🖥️ النظام', '⚠️ منطقة الخطر'];
   ok(`⚙️ ${gr.length} groups in order: ${gr.map(g => g.t.split(' — ')[0]).join(' · ')}`, gr.length === GT.length && GT.every((t, i) => gr[i] && gr[i].t.startsWith(t)), gr.map(g => g.t));
   const G = t => (gr.find(g => g.t.startsWith(t)) || { rows: [] }).rows;
   ok('🔔 the notifications together: Telegram + «📈 شريط الأسعار والأحداث» (its alerts · the news · v3.36.89) + 📈 the market notices (v3.36.66 · v3.36.71 · v3.36.75)', G('🔔').join('|') === 'تنبيهات تيليغرام|شريط الأسعار والأحداث|تنبيهات السوق', G('🔔'));
@@ -40,9 +40,9 @@ const vis = 'el => !!el && el.offsetHeight > 0';
   // ── every row with choices: closed, shows its value
   const sx = await pg.evaluate(() => [...document.querySelectorAll('#modal .sx')].map(r => ({ k: r.dataset.k, open: r.classList.contains('open'),
     body: r.querySelector('.sbody').offsetHeight, val: r.querySelector('.sval').textContent.trim(), aria: r.querySelector('.shd').getAttribute('aria-expanded') })));
-  ok(`⚙️ ${sx.length} rows with choices (${sx.map(x => x.k).join(' · ')}) — all closed at first, their choices hidden`, sx.map(x => x.k).join() === 'theme,bg,skin,font,anim,cfx,mbi,poll,fps,tz,tone' && sx.every(x => !x.open && !x.body && x.aria === 'false'), sx);
+  ok(`⚙️ ${sx.length} rows with choices (${sx.map(x => x.k).join(' · ')}) — all closed at first, their choices hidden`, sx.map(x => x.k).join() === 'lang,theme,bg,skin,font,anim,cfx,mbi,poll,fps,tz,tone' && sx.every(x => !x.open && !x.body && x.aria === 'false'), sx);
   const want = await pg.evaluate(() => ({ theme: (THEMES.find(t => t[0] === uiTheme()) || [])[1], font: (HFONTS.find(x => x[0] === uiFont()) || [])[2],
-    anim: (HW_ANIMS.find(x => x[0] === uiAnim()) || [])[1], fps: uiFps() + ' فريم', poll: pollMs() === 3000 ? 'عادي 3ث' : '?', skin: 'القديم', bg: 'الأصلية', tone: 'بلا', cfx: '5 من 5 تعمل', mbi: '11 من 11', tz: 'توقيت الجهاز' }));
+    anim: (HW_ANIMS.find(x => x[0] === uiAnim()) || [])[1], fps: uiFps() + ' فريم', poll: pollMs() === 3000 ? 'عادي 3ث' : '?', skin: 'القديم', bg: 'الأصلية', tone: 'بلا', cfx: '5 من 5 تعمل', mbi: '11 من 11', tz: 'توقيت الجهاز', lang: HLANG === 'en' ? 'English' : 'العربية' }));
   const badV = sx.filter(x => !x.val.startsWith(want[x.k]));
   ok(`⚙️ each row shows its current value without opening it (المظهر «${want.theme}» · الفريمات «${want.fps}» …)`, !badV.length, { badV, want });
   // ── 🕐 v3.36.85: توقيت البرنامج — كل مناطق العالم · الحفظ · الرجوع لتوقيت الجهاز

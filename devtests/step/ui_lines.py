@@ -10,6 +10,7 @@
 #      apart ΔE2000 ≥ 15 (dark) / ≥ 12 (light) · none near red (loss) · the light theme takes the darker set
 #   ④ tap a dotted line ⇒ the level's details and why it has no buy order · no page error
 #   python3 devtests/step/ui_lines.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, math, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

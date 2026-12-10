@@ -4,6 +4,7 @@
 #   ⑤ changing the password does NOT write it in the journal (it did — «new»/«cur» in clear text) ⑥ a line written by an older
 #      version is masked in the journal file at start
 #   python3 devtests/t_secrets.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import http.client, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

@@ -44,7 +44,12 @@ s = open(DASH, encoding="utf-8").read()
 hits = set()
 segs = msa_scan.scan(DASH)
 CMT = re.compile(r"/\*.*?\*/|(?:^|(?<=\s))//[^\n]*", re.S)   # a template the scanner read with code inside it: its comments are not text
+# 🌐 v3.38.0: the English dictionary's keys are copies of the page's own texts (already read where they live) — not read twice
+_d0 = s.find('\nI18N_EN_JSON = r"""')
+_DL = (s.count("\n", 0, _d0) + 2, s.count("\n", 0, s.find('"""', _d0 + 25)) + 1) if _d0 >= 0 else (0, -1)
 for line, kind, text in segs:
+    if _DL[0] <= line <= _DL[1]:
+        continue
     if kind in ("tpl", "js") or text.lstrip().startswith(("/*", "(function")):
         text = CMT.sub(" ", text)
     w = {m.group(0) for m in msa_scan.DRX.finditer(text)} - WEAK

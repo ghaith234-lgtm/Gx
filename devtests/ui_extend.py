@@ -15,6 +15,7 @@
 #     an old engine ⇒ its «🧬 محرك قديم — حدّثه» chip opens the same confirm
 #   · the phone: the window fits · no page error
 #   python3 devtests/ui_extend.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, re, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

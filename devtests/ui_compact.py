@@ -3,6 +3,7 @@
 #   مختصر ، والمراكم كذلك سويه مختصر». Every card kind in a closed folder (devtests/seed_cards.py: 9 bots + 🏦) + one demo bot ·
 #   the steps in ui_compact.js
 #   python3 devtests/ui_compact.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import time, json, os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

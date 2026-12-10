@@ -6,6 +6,7 @@
 #   (🗑 — the server's own delete), the offer comes, the form opens filled, «🚀 انشر وشغّل» is pressed.
 #   Here, after: every new bot's settings == the deleted one's, key by key (only its new id · 🪜 its start price = the market now)
 #   python3 devtests/ui_redeploy.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

@@ -2,6 +2,7 @@
 #   engine with reinvest on the mock OKX (ri_sim.py, paced in real time, in the dashboard's folder: it picks up the dashboard's
 #   real requests 💉 ➖ ⚖️ 🔓) · the browser steps in ui_ri.js
 #   python3 devtests/step/ui_ri.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR` · STEP_ENGINE=… another engine copy)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

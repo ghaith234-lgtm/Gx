@@ -11,6 +11,7 @@
 #   ④ the Windows program 2.1 source: frameless tool windows (not on the taskbar) · rounded · position kept · on top · with Windows ·
 #      --widget=… · the key only after «#» and never logged · display only
 #   python3 devtests/t_desktop_widget.py [Holy_Dashboard.pyw] [-q]     (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
 
 H = os.path.dirname(os.path.abspath(__file__))

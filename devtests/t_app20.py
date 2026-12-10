@@ -11,6 +11,7 @@
 #      move to 2.0: «⬇️ احفظها» saves the very APK as «Holy-2.0.apk» through the app · the four steps · why it is manual · the widget
 #      row names the six numbers — inside 2.0 nothing of that, «آخر نسخة» · in a browser: «remove 1.x first»
 #   python3 devtests/t_app20.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import hashlib, importlib.machinery, importlib.util, io, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zipfile
 from datetime import datetime as _dt, timedelta
 

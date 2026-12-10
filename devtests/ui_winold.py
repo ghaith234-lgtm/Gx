@@ -1,5 +1,6 @@
 # 💻 v3.36.54 — the old Windows program is told plainly (ui_winold.js) · every card kind in a closed folder (seed_cards)
 #   python3 devtests/ui_winold.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

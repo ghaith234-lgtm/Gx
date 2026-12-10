@@ -2,6 +2,7 @@
 #   the deploy (/api/deploy_pair — launch stubbed, no orders) · the 📖 guide · a phone width · no page error. A closed folder: no network,
 #   fake keys, the two prices and OKX's minimums stubbed (XRP 2$ · SOL 150$ ⇒ 1 SOL = 75 XRP).
 #   python3 devtests/pair/ui_pair.py [Holy_Dashboard.pyw] [-q] [--shots DIR]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile, time
 H = os.path.dirname(os.path.abspath(__file__))
 Q = "-q" in sys.argv

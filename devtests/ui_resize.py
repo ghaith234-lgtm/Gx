@@ -7,6 +7,7 @@
 #   ② the box still fits exactly 3 orders after every resize (the fit still works) · the same browser note from elsewhere is no toast ·
 #      a real page error still shows its toast · the page's OKX live socket is answered by the test (never the network)
 #   python3 devtests/ui_resize.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

@@ -9,6 +9,7 @@
 #      note's picture · a bad id · a path outside the folder ⑨ over HTTP: the list · a picture served with its type · the note text
 #      never in the journal · without a session (a password set) neither the list nor a picture answers
 #   python3 devtests/t_notes_earn.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import base64, http.client, importlib.machinery, importlib.util, inspect, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
 
 H = os.path.dirname(os.path.abspath(__file__))

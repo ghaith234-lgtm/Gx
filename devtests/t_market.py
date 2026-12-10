@@ -11,6 +11,7 @@
 #   ⑤ the tick end to end (candles stubbed): the scan carries «an» · the first tick only learns the present (no notification) · the next hour's
 #      jump outside the range reaches Telegram once · no old catalog is built · ⑥ /api/market · settings: the types saved · no numbers
 #   python3 devtests/t_market.py [Holy_Dashboard.pyw] [-q]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, math, os, random, re, shutil, socket, sys, tempfile, threading, time, urllib.request
 
 H = os.path.dirname(os.path.abspath(__file__))

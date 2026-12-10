@@ -1,5 +1,6 @@
 # 🎬 makes the one-minute video of the graded-grid card: the real dashboard (closed folder · no network) + the real engine on the
 #   mock OKX (vid_sim.py) + the browser recording (vid_rec.js) ⇒ an .mp4      python3 devtests/step/video/make_video.py OUT.mp4 [PACE]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import glob, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

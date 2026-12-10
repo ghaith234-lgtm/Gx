@@ -7,6 +7,7 @@
 #   · the middle server receives nothing: no key · no passphrase · no Telegram token · one 🔒 line in the journal (not repeated)
 #   · Telegram: the message reaches the good server · not the middle one · its status line says why · the photo call too
 #   python3 devtests/t_tls.py [Holy_Dashboard.pyw] [-q]
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import datetime as _dt, http.server, importlib.machinery, importlib.util, ipaddress, json, os, shutil, socket, ssl, sys, tempfile, threading
 import urllib.request
 

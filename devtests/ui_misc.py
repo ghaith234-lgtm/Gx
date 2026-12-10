@@ -1,6 +1,7 @@
 # 🧩 the owner's requests 7-11 in a real browser — the real dashboard in a closed folder (fake keys · no network · nothing
 #   launched): a ♾️ grid bot · an accumulator · a bot deleted before this version in _archive · the steps in ui_misc.js
 #   python3 devtests/ui_misc.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

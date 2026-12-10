@@ -20,6 +20,7 @@
 #   ⑨ a real browser: the period and market buttons · the real note · the fetch line · a real run's end card (real profit · holding ·
 #      bot vs holding · its dates) · the median line · the table column · no page error
 #   python3 devtests/t_bt_real.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR` for ⑨ · BT_SHOT=dir saves screenshots)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, math, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
 
 H = os.path.dirname(os.path.abspath(__file__))

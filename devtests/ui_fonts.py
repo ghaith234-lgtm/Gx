@@ -1,6 +1,7 @@
 # 🔤 v3.36.36 — the owner (13-11): «هناك بعض الخطوط الي في الواجهة وداخل الكروت لم تتغير» — the chosen font on every Arabic letter.
 #   Every card kind in a closed folder (devtests/seed_cards.py: fake keys · no network · nothing launched) · the steps in ui_fonts.js
 #   python3 devtests/ui_fonts.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

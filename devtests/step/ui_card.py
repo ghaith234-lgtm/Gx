@@ -1,6 +1,7 @@
 # 🪜 the graded grid's card in a real browser, every skin — the real dashboard (closed folder · fake keys · no network) + the real
 #   engine on the mock OKX (video/vid_sim.py, its scripted market) + a ♾️ grid bot folder next to it (its card must not change)
 #   python3 devtests/step/ui_card.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import json, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

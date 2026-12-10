@@ -1,6 +1,7 @@
 # 📌🎬📲 v3.36.38 — the owner (13-11): the small top bar optional · the motion on the computer · the phone's own buttons.
 #   Every card kind in a closed folder (devtests/seed_cards.py: fake keys · no network · nothing launched) · the steps in ui_device.js
 #   python3 devtests/ui_device.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

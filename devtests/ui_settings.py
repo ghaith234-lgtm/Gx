@@ -2,6 +2,7 @@
 #   واريد التوزيع يختلف مثلا صوت الربح مع صوت القفل شريط الاسعار مع التليجرام لان اثنينهم خاصه بالاشعارات» · + a window drawn again keeps its scroll place.
 #   Every card kind in a closed folder (devtests/seed_cards.py: fake keys · no network · nothing launched) · the steps in ui_settings.js
 #   python3 devtests/ui_settings.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

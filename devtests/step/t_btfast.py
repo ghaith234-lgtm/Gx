@@ -11,6 +11,7 @@
 #      carries the progress (0 < prog < 1) and a time left · then «done» with its result
 #   ④ the bar in a real browser: «⏳ يعمل المحرك على المسار — 37% · المتبقي ≈ 0:42» (was «⏳ يحضّر المحرك…» until a path ended)
 #   python3 devtests/step/t_btfast.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR` for ④)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

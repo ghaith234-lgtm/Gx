@@ -2,6 +2,7 @@
 #   فقط كل بوت وكرته وينكتب عليه ديمو». Every card kind in a closed folder (devtests/seed_cards.py) + one demo bot (the plus bot's
 #   folder as a demo: no keys · a paper wallet · a big profit in its state that must not reach any total) · the steps in ui_demo.js
 #   python3 devtests/ui_demo.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import time, json, os, shutil, socket, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.abspath(__file__))

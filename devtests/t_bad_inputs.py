@@ -4,6 +4,7 @@
 #   ② a JSON body that is not an object ③ the app's version not a number ④ control without «dir» ⑤ settings «value» not an object
 #   ⑥ two divisions by zero (DCA table · levels-above calculator) ⑦ the leftover «shutdown_beacon» that stopped everything
 #   python3 devtests/t_bad_inputs.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import http.client, json, os, resource, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))

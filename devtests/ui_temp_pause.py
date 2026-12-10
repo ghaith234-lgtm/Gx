@@ -6,6 +6,7 @@
 #     opens «▶️ رفع إيقافك» (no market order) ⇒ his valve opens, the engine's floor stays the temporary one
 #   · the phone: the chip and the window fit · no page error
 #   python3 devtests/ui_temp_pause.py [Holy_Dashboard.pyw] [-q]        (run with `unset TMPDIR`)
+import os; os.environ.setdefault("HOLY_LANG", "ar")    # 🌐 v3.38.0: these checks read the Arabic page (English: devtests/ui_i18n.py)
 import importlib.machinery, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 H = os.path.dirname(os.path.abspath(__file__))
