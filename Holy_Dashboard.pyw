@@ -17647,7 +17647,8 @@ PRO_FILE = os.path.join(ROOT, "Holy_Pro.json")
 PRO = {"view": None, "rel": {}, "coins": {}, "lock": threading.Lock(), "busy": False}   # 🔒 القفل للملف فقط (ثوانٍ) — الجلب من الإنترنت خارجه
 PRO_EVERY = {"ls": 6 * 3600, "tk": 6 * 3600, "dv": 3600, "pc": 6 * 3600, "mv": 12 * 3600, "cal": 6 * 3600,
              "oi": 12 * 3600, "top": 12 * 3600, "fund": 8 * 3600, "basis": 4 * 3600, "cbp": 6 * 3600, "stb": 12 * 3600,     # 🏦 v3.36.77
-             "vix": 6 * 3600, "dxy": 6 * 3600, "us10": 6 * 3600, "epu": 12 * 3600, "gpr": 24 * 3600, "tone": 6 * 3600}
+             "vix": 6 * 3600, "dxy": 6 * 3600, "us10": 6 * 3600, "epu": 12 * 3600, "gpr": 24 * 3600, "tone": 6 * 3600,
+             "skw": 6 * 3600}     # 🦋 v3.37.7
 PRO_KEEP = 800                   # كم يوماً يُحفظ من كل سلسلة (التاريخ يكبر مع الوقت فوق ما تعطيه المنصة)
 PRO_BIG = ("BTC", "ETH")         # 🌡️🎲🔗 متاحة لهما فقط
 PRO_H = {"ls": 3, "tk": 3, "pc": 7, "mv": 30, "vix": 7, "dxy": 7, "us10": 7, "epu": 7, "gpr": 7, "tone": 7}   # 🎯 الحكم بعد كم يوم
@@ -18145,6 +18146,8 @@ def _pro_rows(db, rel):
             rows.append({"k": "tk", "c": ccy, "ico": "🐂", "name": f"الشراء العدواني في العقود — {ccy}", "s": x["s"] if x["s"] and abs(x["s"]) >= 0.2 else 0,
                          "val": (f"{x['sh7']:.1f}%" if x["sh7"] is not None else "—"), "txt": x["txt"],
                          "sub": f"نصيب الشراء بسعر السوق 7 أيام · أمس {x['sh1']}%", "acc": rel.get("tk:" + ccy)})
+    rows += _safe(_skw_rows, db, default=[]) or []          # 🦋 v3.37.7: ميل الخيارات (يُسجَّل · بلا إشارة)
+    rows += _safe(_rcd_rows, rcd_sum(), default=[]) or []    # ⚡📼 v3.37.7: التصفيات الآن + المسجّل
     up, dn = sum(1 for s in sc if s > 0), sum(1 for s in sc if s < 0)
     mood = ("p", "🟢 التمركز يميل للصعود") if up - dn >= 2 else ("n", "🔴 التمركز يميل للهبوط") if dn - up >= 2 else ("z", "↔️ التمركز متوازن")
     return {"rows": rows, "up": up, "dn": dn, "n": len(sc), "mood": mood[0], "mood_t": mood[1]}
@@ -18802,7 +18805,8 @@ def pro_tick(now=None):
         ch = False
         for f, a in ((_pro_ls, (uc,)), (_pro_tk, (uc,)), (_pro_pc, ()), (_pro_dv, ()), (_pro_mv, (coins,)), (_pro_cal, ()),
                      (_pro_vix, ()), (_pro_us10, ()), (_pro_dxy, ()), (_pro_epu, ()), (_pro_gpr, ()), (_pro_tone, ()),
-                     (_pro_oi, (uc,)), (_pro_top, (uc,)), (_pro_fund, (uc,)), (_pro_prem, (uc,)), (_pro_basis, ()), (_pro_cbp, ()), (_pro_stb, ())):
+                     (_pro_oi, (uc,)), (_pro_top, (uc,)), (_pro_fund, (uc,)), (_pro_prem, (uc,)), (_pro_basis, ()), (_pro_cbp, ()), (_pro_stb, ()),
+                     (_pro_skw, ())):
             ch = bool(_safe(f, db, now, *a, default=False)) or ch
         with PRO["lock"]:                                    # 🔒 الحفظ فقط: المصادر من هنا · «rel» يبقى اللي كتبه `_pro_rel`
             cur = _pro_db()
@@ -18901,6 +18905,514 @@ def pro_loop():
             pass
         time.sleep(_IND_EVERY)
 
+
+# 🦋 v3.37.7 (المالك 10-12: «كلهم سويهم»): ميل الخيارات 25Δ من Deribit (عام · بلا مفتاح) — كم يدفع المتداولون للحماية من الهبوط مقارنة
+#   بالرهان على الصعود. لا تاريخ مجاني له ⇒ نسجّله يومياً من الآن ونقيسه لاحقاً · يُعرض بلا إشارة (s=0) وبلا رقم صدق حتى يُقاس.
+SKW_DAYS = (14, 60)              # الاستحقاق المعتمد: الأقرب إلى 30 يوماً بين 14 و60 يوماً
+SKW_MON = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
+
+
+def _ncdf(x):
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _skw_iv(pts, target):
+    """التقلب عند دلتا محددة بالاستيفاء الخطي بين أقرب نقطتين تحيطان بها — None إن لم تُحط"""
+    pts = sorted(pts)
+    for (d0, v0), (d1, v1) in zip(pts, pts[1:]):
+        if d0 <= target <= d1 and d1 > d0:
+            return v0 + (v1 - v0) * (target - d0) / (d1 - d0)
+    return None
+
+
+def _skw_calc(items, now):
+    """ميل 25Δ = تقلب عقد البيع عند دلتا −0.25 ناقص تقلب عقد الشراء عند +0.25 (نقاط مئوية) للاستحقاق الأقرب إلى 30 يوماً
+    (دلتا بلاك–شولز من التقلب المعلن لكل عقد وسعر الأصل لاستحقاقه) — {skew, p, c, days} أو None"""
+    exps = {}
+    for it in items or []:
+        try:
+            nm = str(it["instrument_name"]).split("-")
+            m = re.match(r"^(\d{1,2})([A-Z]{3})(\d{2})$", nm[1]) if len(nm) == 4 else None
+            if not m or nm[3] not in ("P", "C"):
+                continue
+            ex = _cal.timegm((2000 + int(m.group(3)), SKW_MON[m.group(2)], int(m.group(1)), 8, 0, 0))
+            T = (ex - now) / (365.0 * _PRO_DAY)
+            K, F, iv = float(nm[2]), float(it.get("underlying_price") or 0), float(it.get("mark_iv") or 0)
+            if T <= 0 or K <= 0 or F <= 0 or not 1 <= iv <= 400:
+                continue
+            s = iv / 100.0
+            d1 = (math.log(F / K) + 0.5 * s * s * T) / (s * math.sqrt(T))
+            exps.setdefault(ex, {"P": [], "C": []})[nm[3]].append((_ncdf(d1) - (1.0 if nm[3] == "P" else 0.0), iv))
+        except Exception:
+            continue
+    best = None
+    for ex in sorted(exps, key=lambda e_: abs((e_ - now) / _PRO_DAY - 30)):
+        days = (ex - now) / _PRO_DAY
+        if not SKW_DAYS[0] <= days <= SKW_DAYS[1]:
+            continue
+        p, c = _skw_iv(exps[ex]["P"], -0.25), _skw_iv(exps[ex]["C"], 0.25)
+        if p is not None and c is not None:
+            best = {"skew": round(p - c, 2), "p": round(p, 2), "c": round(c, 2), "days": int(round(days))}
+            break
+    return best
+
+
+def _pro_skw(db, now):
+    """🦋 ميل الخيارات 25Δ للبيتكوين والإيثيريوم (Deribit العام) — قراءة اليوم تُحدَّث كل 6 ساعات وتُحفظ (يتراكم التاريخ من الآن)"""
+    ch = False
+    for ccy in PRO_BIG:
+        e = db.setdefault("skw", {}).setdefault(ccy, {})
+        if not _pro_due(e, "skw", now):
+            continue
+        e["ts"] = now
+        ch = True
+        j = _http_json(f"https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency={ccy}&kind=option", timeout=20) or {}
+        r = _skw_calc(j.get("result") if isinstance(j, dict) else None, now)
+        if not r:
+            e["ts"] = now - PRO_EVERY["skw"] + 1800                 # ما وصل ⇒ بعد نصف ساعة
+            continue
+        _pro_merge(e, [(_pro_dk(now), [r["skew"], r["p"], r["c"], r["days"]])])
+        time.sleep(0.3)
+    return ch
+
+
+def _skw_rows(db):
+    """🦋 صف ميل الخيارات لكل من البيتكوين والإيثيريوم — موقعه من أيامه المسجّلة (بعد 30 يوماً) · بلا إشارة ولا رقم صدق (لم يُقس)"""
+    rows = []
+    for ccy in PRO_BIG:
+        ks, vs = _pro_sorted((db.get("skw") or {}).get(ccy), 3)
+        if not vs:
+            continue
+        v = vs[-1]
+        sk = [x[0] for x in vs]
+        p = _pro_pct(sk, v[0]) if len(sk) >= 30 else None
+        txt = ("الحماية من الهبوط أغلى من المعتاد" if p is not None and p >= 0.8 else "الرهان على الصعود أغلى من المعتاد" if p is not None and p <= 0.2
+               else "عادي" if p is not None else "الحماية من الهبوط أغلى" if v[0] > 0 else "الرهان على الصعود أغلى" if v[0] < 0 else "متوازن")
+        rows.append({"k": "skw", "c": ccy, "ico": "🦋", "name": f"ميل الخيارات (الحماية مقابل الصعود) — {ccy}", "s": 0,
+                     "val": f"{v[0]:+.1f}", "txt": txt, "flag": False, "acc": None,
+                     "sub": (f"تقلب عقود البيع {v[1]:.1f}% مقابل الشراء {v[2]:.1f}% (دلتا 25 · استحقاق {v[3]} يوماً)"
+                             + (" · " + _pro_pctxt(p, len(sk), "أيامه المسجّلة") if p is not None else f" · يُسجَّل منذ {len(sk)} يوماً")
+                             + " · لم يُقس على التاريخ بعد")})
+    return rows
+
+
+# ═══════════════ 📼 v3.37.7: المسجّل — بيانات العقود بالساعة والتصفيات تُحفظ من الآن (المالك 10-12: «كلهم سويهم») ═══════════════
+#   المنصة تمسح بيانات العقود بالساعة بعد نحو 60 يوماً، وأوامر التصفية بعد ساعات — فلا يمكن قياس إشارات كثيرة على التاريخ اليوم.
+#   نحفظها نحن من الآن (ملفات شهرية في Holy_Record · تبقى 13 شهراً) لتُقاس بعد أشهر بالطريقة نفسها التي قسنا بها غيرها.
+#   قراءة عامة فقط: بلا مفاتيح · بلا أوامر · بلا إشعار من المسجّل نفسه · خيط مستقل مع المؤشرات (لا يؤخر شيئاً).
+#   التصفيات تُجمع بالساعة [الطويلة $ · القصيرة $ · العدد] مع الفترات المغطاة فعلاً — ساعة لم تُغطَّ لا تُحسب صفراً في المعتاد.
+RCD_DIR = os.path.join(ROOT, "Holy_Record")
+RCD_STATE = os.path.join(RCD_DIR, "state.json")
+RCD_KEEP_M = 13                 # كم شهراً تبقى الملفات
+RCD_MAXC = 30                   # عملات بيانات العقود (البيتكوين والإيثيريوم ثم عملاتك ثم المجاميع)
+RCD_LIQC = 10                   # عملات التصفيات (البيتكوين والإيثيريوم ثم عملاتك)
+RCD_EVERY = 12 * 3600           # بيانات العقود بالساعة: صفحة واحدة (100 ساعة) تكفي كل 12 ساعة
+RCD_LIQ_EVERY = 1200            # التصفيات كل 20 دقيقة (المنصة تحفظها ساعات فقط)
+RCD_PAGES = 15                  # أقصى صفحات للمصدر الواحد في الجولة (أول مرة: نحو 60 يوماً بالساعة)
+RCD_BUDGET = 40                 # أقصى طلبات لبيانات العقود في الجولة الواحدة (الباقي في الجولة التالية بعد دقيقة)
+RCD_GAP = 2 * 3600              # فجوة أطول من هذا بين جولتي التصفيات ⇒ لا نفترض التغطية (اللوحة كانت مطفأة)
+RCD_BASE_H = 72                 # ساعات مغطاة لازمة قبل حساب «معتاد الساعة» للتصفيات
+LIQ_X, LIQ_P95, LIQ_MIN = 5.0, 2.0, 250000.0     # ⚡ تنبيه التصفيات: ×5 من المعتاد و×2 من المئين 95 وربع مليون دولار على الأقل
+RCD = {"lock": threading.Lock(), "sum": None}
+
+
+def _rcd_col(*cols):
+    def f(x):
+        v = [float(x[i]) for i in cols]
+        return int(x[0]) // 1000, (round(v[0], 6) if len(v) == 1 else [round(a, 4) for a in v])
+    return f
+
+
+def _rcd_fund(x):
+    return int(x["fundingTime"]) // 1000, round(float(x.get("realizedRate") or x.get("fundingRate") or 0), 8)
+
+
+RCD_SRC = {      # المصدر: (المسار · مفتاح الصفحات · القراءة) — كل القيم بالساعة إلا التمويل (كل 8 ساعات)
+    "oi": ("/api/v5/rubik/stat/contracts/open-interest-history?instId={ccy}-USDT-SWAP&period=1H&limit=100", "end", _rcd_col(2)),
+    "ls": ("/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId={ccy}-USDT-SWAP&period=1H&limit=100", "end", _rcd_col(1)),
+    "top": ("/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader?instId={ccy}-USDT-SWAP&period=1H&limit=100", "end", _rcd_col(1)),
+    "tk": ("/api/v5/rubik/stat/taker-volume-contract?instId={ccy}-USDT-SWAP&period=1H&unit=2&limit=100", "end", _rcd_col(1, 2)),
+    "fund": ("/api/v5/public/funding-rate-history?instId={ccy}-USDT-SWAP&limit=100", "after", _rcd_fund),
+}
+
+
+def _rcd_okx(path):
+    """(البيانات أو None عند تعذّر الوصول · True إن ردّت المنصة برفض صريح — عملة بلا عقد دائم)"""
+    r = _okx_pub(path)
+    if not r:
+        return None, False
+    if str(r.get("code")) == "0":
+        return (r.get("data") or []), False
+    return None, True
+
+
+def _rcd_mk(ts):
+    return time.strftime("%Y-%m", time.gmtime(int(ts)))
+
+
+def _rcd_path(mk):
+    return os.path.join(RCD_DIR, f"record_{mk}.json")
+
+
+def _rcd_read(p):
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _rcd_write(p, d):
+    """كتابة مضغوطة ذرية (بلا مسافات — الملف يكبر بالساعة)"""
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".dash_tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, p)
+
+
+def _rcd_put(pts, add=False):
+    """pts: [(العملة · المصدر · الوقت · القيمة)] ⇒ الملف الشهري لكل وقت — الأحدث يغلب (أو يُجمع للتصفيات) · يرجع عدد الجديد"""
+    by, new = {}, 0
+    for c, s, t, v in pts:
+        by.setdefault(_rcd_mk(t), []).append((c, s, int(t), v))
+    for mk, L in by.items():
+        p = _rcd_path(mk)
+        d = _rcd_read(p)
+        cc = d.setdefault("c", {})
+        for c, s, t, v in L:
+            e = cc.setdefault(c, {}).setdefault(s, {})
+            k = str(t)
+            if k not in e:
+                new += 1
+                e[k] = v
+            elif add:
+                e[k] = [round(a + b, 2) for a, b in zip(e[k], v)]
+            else:
+                e[k] = v
+        d["v"] = 1
+        _rcd_write(p, d)
+    return new
+
+
+def _rcd_state():
+    st = _rcd_read(RCD_STATE)
+    for k in ("due", "last", "liq", "cov", "ctv"):
+        if not isinstance(st.get(k), dict):
+            st[k] = {}
+    return st
+
+
+def _rcd_pages(path, key, parse, stop, maxp, used):
+    """صفحات من الأحدث إلى الأقدم حتى نبلغ آخر ما سُجّل (stop) أو maxp — ((t, v)...) · None إن تعذّرت الأولى · na عملة بلا عقد"""
+    out, cur = [], None
+    for i in range(maxp):
+        d, na = _rcd_okx(path + (f"&{key}={cur}" if cur else ""))
+        used[0] += 1
+        if d is None:
+            return (None, na) if i == 0 else (out, False)
+        pr = []
+        for x in d:
+            try:
+                pr.append(parse(x))
+            except Exception:
+                continue
+        if not pr:
+            break
+        out += pr
+        old = min(t for t, _v in pr)
+        if old <= stop or (cur is not None and old * 1000 >= cur):
+            break
+        cur = old * 1000
+        time.sleep(0.45)
+    return out, False
+
+
+def _rcd_contracts(st, now, coins):
+    """📼 بيانات العقود بالساعة لكل عملة (مستحقة فقط) — بميزانية طلبات للجولة · الجديد فقط يُكتب"""
+    used, new = [0], 0
+    for ccy in coins:
+        for src, (path, key, parse) in RCD_SRC.items():
+            if used[0] >= RCD_BUDGET:
+                return new
+            k = f"{src}:{ccy}"
+            if now < float(st["due"].get(k) or 0):
+                continue
+            last = int(st["last"].get(k) or 0)
+            span = 100 * (8 * 3600 if src == "fund" else 3600)
+            mp = RCD_PAGES if not last else max(1, min(RCD_PAGES, int((now - last) // span) + 1))
+            rows, na = _rcd_pages(path.format(ccy=ccy), key, parse, last, mp, used)
+            if rows is None:
+                st["due"][k] = now + (7 * _PRO_DAY if na else 1800)      # رفض صريح ⇒ عملة بلا عقد دائم · وإلا بعد نصف ساعة
+                continue
+            if rows:
+                new += _rcd_put([(ccy, src, t, v) for t, v in rows])
+                st["last"][k] = max(last, max(t for t, _v in rows))
+                t0 = int(min(t for t, _v in rows))
+                st["first"] = min(int(st.get("first") or t0), t0)
+            st["due"][k] = now + RCD_EVERY
+            time.sleep(0.45)
+    return new
+
+
+def _rcd_ctval(st, ccy, now):
+    """حجم العقد بالعملة (لتحويل التصفية إلى دولارات) — من المنصة أسبوعياً"""
+    e = st["ctv"].get(ccy)
+    if e and now - float(e[1]) < 7 * _PRO_DAY:
+        return float(e[0])
+    d, _na = _rcd_okx(f"/api/v5/public/instruments?instType=SWAP&instId={ccy}-USDT-SWAP")
+    try:
+        v = float(d[0]["ctVal"])
+    except Exception:
+        return float(e[0]) if e else None
+    st["ctv"][ccy] = [v, round(now)]
+    return v
+
+
+def _rcd_cov_add(iv, a, b):
+    """دمج فترة مغطاة [a, b] في القائمة (بالثواني) — وتُحذف الأقدم من 400 يوم"""
+    iv = sorted([list(x) for x in (iv or [])] + [[int(a), int(b)]])
+    out = []
+    for x in iv:
+        if out and x[0] <= out[-1][1] + 1:
+            out[-1][1] = max(out[-1][1], x[1])
+        else:
+            out.append(x)
+    return [x for x in out if x[1] > b - 400 * _PRO_DAY]
+
+
+def _rcd_cov_h(iv, h):
+    """الساعة [h, h+3600) مغطاة كلها؟"""
+    return any(a <= h and b >= h + 3600 for a, b in (iv or []))
+
+
+def _rcd_liq(st, now, coins):
+    """⚡ أوامر التصفية المنفذة لكل عملة منذ آخر جولة ⇒ مجمّعة بالساعة · والفترة المغطاة بصدق (حد الصفحات أو انقطاع طويل ⇒ فجوة)"""
+    new = 0
+    for ccy in coins:
+        L = st["liq"].setdefault(ccy, {})
+        if now < float(L.get("due") or 0):
+            continue
+        cv = _rcd_ctval(st, ccy, now)
+        if not cv:
+            L["due"] = now + 3600
+            continue
+        last, ids, pt = int(L.get("t") or 0), set(L.get("ids") or []), float(L.get("pt") or 0)
+        got, cur, ok_, reach, exh = [], None, False, False, False
+        for i in range(RCD_PAGES):
+            d, _na = _rcd_okx(f"/api/v5/public/liquidation-orders?instType=SWAP&instFamily={ccy}-USDT&state=filled&limit=100"
+                              + (f"&after={cur}" if cur else ""))
+            if d is None:
+                break                                         # تعذّر الوصول في منتصف الصفحات ⇒ لا نفترض ما لم نره
+            ok_ = True
+            det = [x for g in d for x in (g.get("details") or []) if x.get("ts")]
+            got += det
+            if len(det) < 100:
+                exh = True                                    # لا أقدم منها عند المنصة
+                break
+            old = min(int(x["ts"]) for x in det)
+            if last and old <= last:
+                reach = True                                  # وصلنا آخر أمر سجّلناه ⇒ لا شيء فاتنا بينهما
+                break
+            if cur is not None and old >= cur:
+                exh = True
+                break
+            cur = old
+            time.sleep(0.25)
+        if not ok_:
+            L["due"] = now + 600
+            continue
+        agg, top, top_ids = {}, last, set()
+        for x in got:
+            try:
+                t, sz, px = int(x["ts"]), float(x["sz"]), float(x["bkPx"])
+            except Exception:
+                continue
+            k = f"{t}|{x.get('sz')}|{x.get('bkPx')}|{x.get('posSide')}"
+            if t < last or (t == last and k in ids):
+                continue                                      # سُجّل في جولة سابقة
+            if t > top:
+                top, top_ids = t, set()
+            if t == top:
+                top_ids.add(k)
+            h = t // 1000 // 3600 * 3600
+            a = agg.setdefault(h, [0.0, 0.0, 0])
+            a[0 if x.get("posSide") == "long" else 1] += sz * cv * px
+            a[2] += 1
+        if top == last:
+            top_ids |= ids
+        if agg:
+            new += _rcd_put([(ccy, "liq", h, [round(a[0], 2), round(a[1], 2), a[2]]) for h, a in agg.items()], add=True)
+        cont = bool(pt) and (reach or (exh and now - pt <= RCD_GAP))   # متصلة: بلغنا آخر أمر مسجّل، أو لا أقدم عند المنصة والجولة السابقة قريبة
+        olds = [int(x["ts"]) // 1000 for x in got if x.get("ts")]
+        a0 = pt if cont else (min(olds) if olds else now)      # بلا تواصل ⇒ من أقدم أمر جُلب فقط (لا نفترض ما قبله)
+        if a0 < now:
+            st["cov"][ccy] = _rcd_cov_add(st["cov"].get(ccy), a0, now)
+        L.update(t=top, ids=sorted(top_ids)[-50:], pt=round(now), due=now + RCD_LIQ_EVERY)
+    return new
+
+
+def _rcd_liq_series(ccy, now, days=8):
+    """{ساعة: [طويلة · قصيرة · عدد]} لآخر أيام من الملفات الشهرية"""
+    out, mks = {}, sorted({_rcd_mk(now - k * _PRO_DAY) for k in range(days + 1)})
+    for mk in mks:
+        e = ((_rcd_read(_rcd_path(mk)).get("c") or {}).get(ccy) or {}).get("liq") or {}
+        for k, v in e.items():
+            try:
+                out[int(k)] = v
+            except Exception:
+                continue
+    return out
+
+
+def _rcd_sum(st, now):
+    """📼 ملخص للنافذة والتنبيه: ما سُجّل + التصفيات (آخر ساعة مكتملة · 24 ساعة · معتاد الساعة في 7 أيام من الساعات المغطاة فقط)"""
+    files = sorted(glob.glob(os.path.join(RCD_DIR, "record_*.json")))
+    size = sum(_safe(os.path.getsize, f, default=0) or 0 for f in files)
+    hk = int(now) // 3600 * 3600 - 3600                       # آخر ساعة مكتملة
+    liq = {}
+    for ccy in PRO_BIG:
+        iv = st["cov"].get(ccy)
+        if not iv:
+            continue
+        ser = _rcd_liq_series(ccy, now)
+        tot = lambda h: sum((ser.get(h) or [0, 0, 0])[:2])
+        base = [tot(h) for h in range(hk - 7 * 24 * 3600, hk, 3600) if _rcd_cov_h(iv, h)]
+        d24 = [h for h in range(hk - 23 * 3600, hk + 3600, 3600) if _rcd_cov_h(iv, h)]
+        x = ser.get(hk) or [0, 0, 0]
+        mu = (sum(base) / len(base)) if base else None
+        p95 = sorted(base)[int(0.95 * (len(base) - 1))] if base else None
+        liq[ccy] = {"h": hk, "cov": _rcd_cov_h(iv, hk), "L": round(x[0]), "S": round(x[1]), "n": int(x[2]),
+                    "d24": round(sum(tot(h) for h in d24)), "c24": len(d24), "nb": len(base),
+                    "mu": round(mu) if mu is not None else None, "p95": round(p95) if p95 is not None else None}
+    nc = len({k.split(":", 1)[1] for k in st["last"]})
+    return {"ts": round(now), "files": len(files), "mb": round(size / 1048576, 2), "coins": nc, "first": st.get("first"),
+            "liq": liq, "lc": len(st["cov"])}
+
+
+def _rcd_prune(now):
+    """تبقى آخر 13 شهراً من الملفات الشهرية فقط"""
+    keep = {_rcd_mk(now - k * 30.4 * _PRO_DAY) for k in range(RCD_KEEP_M)}
+    for f in glob.glob(os.path.join(RCD_DIR, "record_*.json")):
+        mk = os.path.basename(f)[7:-5]
+        if mk not in keep and mk < min(keep):
+            _safe(os.remove, f, default=None)
+
+
+def rcd_tick(now=None):
+    """📼 جولة المسجّل (كل دقيقة يفحص ما استحق): التصفيات أولاً ثم بيانات العقود بميزانية — يرجع الملخص"""
+    now = now or time.time()
+    if not RCD["lock"].acquire(blocking=False):
+        return RCD["sum"]
+    try:
+        st = _rcd_state()
+        mine = [s_.split("-")[0].upper() for s_ in ticker_cfg()["coins"]]
+        uni = [s_.split("-")[0].upper() for s_ in (_safe(_sg_universe, default=[]) or [])]
+        skip = {"USDT", "USDC", "DAI", "FDUSD", "TUSD", "USD"}
+        lc = [c for c in dict.fromkeys(list(PRO_BIG) + mine) if c not in skip][:RCD_LIQC]
+        uc = [c for c in dict.fromkeys(list(PRO_BIG) + mine + uni) if c not in skip][:RCD_MAXC]
+        n = _rcd_liq(st, now, lc)
+        n += _rcd_contracts(st, now, uc)
+        if st.get("pr") != _rcd_mk(now):
+            _rcd_prune(now)
+            st["pr"] = _rcd_mk(now)
+        st["sum"] = _rcd_sum(st, now)
+        st["n"] = int(st.get("n") or 0) + n
+        _rcd_write(RCD_STATE, st)
+        RCD["sum"] = st["sum"]
+        return st["sum"]
+    finally:
+        RCD["lock"].release()
+
+
+def rcd_sum():
+    """📼 آخر ملخص (من الذاكرة · أول مرة من الملف) — لا ينتظر الجلب"""
+    if RCD["sum"] is None:
+        RCD["sum"] = (_rcd_read(RCD_STATE).get("sum") or {}) if os.path.isfile(RCD_STATE) else {}
+    return RCD["sum"]
+
+
+def rcd_loop():
+    """📼 حلقة المسجّل المستقلة — كل دقيقة تفحص المستحق · فقط والمؤشرات شغّالة"""
+    time.sleep(90)
+    while True:
+        try:
+            if indic_cfg()["on"] and ticker_cfg()["coins"]:
+                rcd_tick()
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+def _usd_s(v):
+    v = float(v or 0)
+    return f"${v / 1e6:.1f} مليون" if v >= 1e6 else f"${v / 1e3:.0f} ألف" if v >= 1e3 else f"${v:.0f}"
+
+
+def _rcd_rows(sm, now=None):
+    """🏦 صفوف المسجّل والتصفيات (البيتكوين والإيثيريوم) — عرض فقط · s=0 (بلا اتجاه)"""
+    now = now or time.time()
+    sm, rows = sm or {}, []
+    for ccy in PRO_BIG:
+        x = (sm.get("liq") or {}).get(ccy)
+        if not x or now - float(sm.get("ts") or 0) > 3 * 3600:
+            continue
+        tot = x["L"] + x["S"]
+        big = bool(x["cov"] and x["nb"] >= RCD_BASE_H and x["mu"] and tot >= max(LIQ_X * x["mu"], LIQ_P95 * (x["p95"] or 0), LIQ_MIN))
+        side = ("أغلبها مراكز طويلة (هبوط)" if x["L"] > x["S"] else "أغلبها مراكز قصيرة (صعود)") if tot else "لا تصفيات"
+        if not x["cov"]:
+            txt = "الساعة الماضية لم تُغطَّ"
+        elif x["nb"] < RCD_BASE_H:
+            txt = f"⏳ يسجّل المعتاد ({x['nb']} من {RCD_BASE_H} ساعة)"
+        else:
+            r = tot / x["mu"] if x["mu"] else 0
+            txt = ("⚡ كبيرة الآن" if big else "أعلى من المعتاد" if r >= 2 else "عادية" if r >= 0.5 else "هادئة") + f" · ×{r:.1f} من المعتاد"
+        rows.append({"k": "liq", "c": ccy, "ico": "⚡", "name": f"التصفيات في العقود — {ccy}", "s": 0,
+                     "val": _usd_s(tot) if x["cov"] else "—", "txt": txt, "flag": big, "acc": None,
+                     "sub": (f"الساعة الماضية: طويلة {_usd_s(x['L'])} · قصيرة {_usd_s(x['S'])} · {side} · 24 ساعة {_usd_s(x['d24'])}"
+                             + (f" ({x['c24']} ساعة مغطاة)" if x["c24"] < 24 else "")
+                             + (f" · معتاد الساعة {_usd_s(x['mu'])}" if x["mu"] is not None and x["nb"] >= RCD_BASE_H else "")
+                             + " · لم يُقس أثرها على التاريخ بعد")})
+    if sm.get("files"):
+        d0 = sm.get("first")
+        rows.append({"k": "rcd", "ico": "📼", "name": "المسجّل — بيانات نحفظها لقياسها لاحقاً", "s": 0,
+                     "val": f"{sm.get('mb', 0)} م.ب", "txt": ("يسجّل" if now - float(sm.get("ts") or 0) < 3 * 3600 else "متوقف"),
+                     "flag": False, "acc": None,
+                     "sub": (f"{sm.get('coins', 0)} عملة: العقود المفتوحة ونسب المراكز والشراء العدواني بالساعة والتمويل · والتصفيات لـ{sm.get('lc', 0)} عملات"
+                             + (f" · منذ {time.strftime('%Y-%m-%d', time.gmtime(int(d0)))}" if d0 else "")
+                             + " · مجلد Holy_Record")})
+    return rows
+
+
+def _liq_facts(sm, st, now, lv):
+    """⚡ تنبيه «تصفيات كبيرة الآن» (البيتكوين · الإيثيريوم): آخر ساعة مكتملة ≥ ×5 من معتادها في 7 أيام و×2 من مئينها 95 وربع مليون
+    دولار — بعد 72 ساعة مغطاة فقط · مرة لكل ساعة · بطاقة السوق · 👁 بالنافذة افتراضياً (لم يُقس أثرها بعد) — عرض وإشعار فقط"""
+    L_ = (lv or {}).get("liq") or AN_TY["liq"][3]
+    sm = sm or {}
+    if L_ not in ("now", "view") or now - float(sm.get("ts") or 0) > 3 * 3600:
+        return []
+    last, out = st.setdefault("liq_last", {}), []
+    nm = {"BTC": "البيتكوين", "ETH": "الإيثيريوم"}
+    for ccy in PRO_BIG:
+        x = (sm.get("liq") or {}).get(ccy)
+        if not x or not x.get("cov") or x.get("nb", 0) < RCD_BASE_H or not x.get("mu") or last.get(ccy) == x["h"]:
+            continue
+        tot = x["L"] + x["S"]
+        if tot < max(LIQ_X * x["mu"], LIQ_P95 * (x.get("p95") or 0), LIQ_MIN):
+            continue
+        last[ccy] = x["h"]
+        lng = x["L"] >= x["S"]
+        ln = (f"⚡ تصفيات كبيرة في عقود {nm[ccy]}: {_usd_s(tot)} في الساعة الماضية (×{tot / x['mu']:.1f} من معتاد الساعة في 7 أيام) — "
+              + ("أغلبها مراكز طويلة: هبوطٌ أجبر المشترين بالرافعة على البيع" if lng else "أغلبها مراكز قصيرة: صعودٌ أجبر البائعين بالرافعة على الشراء"))
+        b = ("التصفيات المتتالية تدفع السعر بقوة في اتجاهها، وقد تستمر دقائق أو ينقلب السعر بعدها — ولم يُقس أثرها على التاريخ بعد، "
+             "لأن المنصة لا تحفظ التصفيات إلا ساعات؛ تسجّلها اللوحة الآن لتقيسها لاحقاً.")
+        out.append({"sym": "السوق", "ty": "liq", "lv": L_, "urg": False, "ln": ln + "\n" + b, "t": "السوق: " + ln, "b": b})
+    for k in [k for k, v in last.items() if now - int(v) > 3 * _PRO_DAY]:
+        last.pop(k, None)
+    return out
 
 # ═══════════════ 📖 v3.33.0: دليل المؤشرات والتوقعات — مرجع بالعربية الفصحى (عرض فقط) ═══════════════
 #   (المالك: «اريد شرح المؤشرات والتوقعات مفهوم وعربي فصيح وبعد طوره وحدثه واختبره بحيث يصير مرجعي»)
@@ -19198,6 +19710,27 @@ _GUIDE = {
              "read": "تحسّن النبرة يرافق موجات الصعود غالباً، ويُعتقد أن الانتباه المفاجئ يسبق حركة كبيرة (لم يُقس بعد).",
              "meas": "لم يُقس على التاريخ لأن المصدر يرفض الطلبات من خوادم GitHub؛ تحفظ اللوحة قراءاتها اليومية وتقيسها مع الوقت.",
            "limit": "الإعلام يتبع السعر كثيراً، والمصدر يحدّ من كثرة الطلبات فقد تتأخر القراءة."},
+    "liq": {"sec": "pro", "ico": "⚡", "name": "التصفيات في العقود", "lead": "m",
+            "idea": "حين يخسر صاحب مركز بالرافعة ما يكفي تغلق المنصة مركزه قسراً: تبيع عن المشتري حين يهبط السعر، وتشتري عن البائع حين يصعد. موجة تصفيات كبيرة تعني أن جهة مزدحمة انكسرت الآن، وكل إغلاق قسري يدفع السعر أكثر في الاتجاه نفسه.",
+            "calc": "أوامر التصفية المنفذة في عقود OKX الدائمة (بيانات عامة) تُجمع كل 20 دقيقة وتُحوَّل إلى دولارات (الكمية × حجم العقد × سعر الإغلاق القسري)، ثم تُجمع بالساعة: الطويلة والقصيرة والعدد. «معتاد الساعة» متوسط الساعات المغطاة فعلاً في آخر 7 أيام (يحتاج 72 ساعة مسجّلة على الأقل)، والساعة التي لم تُغطَّ لا تُحسب صفراً.",
+            "read": "تصفيات طويلة كبيرة = هبوط أجبر المشترين على البيع · قصيرة = صعود أجبر البائعين على الشراء. «⚡ كبيرة الآن» حين تبلغ الساعة الماضية خمسة أضعاف معتادها وضعفي أعلى 5% من ساعاتها وربع مليون دولار على الأقل؛ ويظهر تنبيه ⚡ في النافذة (ويمكن جعله إشعاراً من الإعدادات).",
+            "meas": "لم يُقس على التاريخ: المنصة لا تحفظ أوامر التصفية إلا ساعات، فلا يوجد تاريخ مجاني لقياسها. تسجّلها اللوحة من الآن (📼) لتقاس بعد أشهر بالطريقة نفسها.",
+            "limit": "تصف ما يحدث الآن أكثر مما تسبقه، وتصفيات منصة واحدة جزء من السوق. وإذا أُطفئت اللوحة طويلاً تبقى ساعات بلا تغطية.",
+            },
+    "skw": {"sec": "pro", "ico": "🦋", "name": "ميل الخيارات (الحماية مقابل الصعود)", "lead": "s",
+            "idea": "في سوق الخيارات يدفع الخائف من الهبوط ثمن عقود البيع للحماية، ويدفع المتفائل ثمن عقود الشراء. فإذا غلت الحماية من الهبوط كثيراً مقارنة بالرهان على الصعود فالمحترفون قلقون؛ والعكس يدل على تفاؤل أو اندفاع.",
+            "calc": "من ملخص دفتر خيارات Deribit (عام): للاستحقاق الأقرب إلى 30 يوماً نحسب دلتا كل عقد بمعادلة بلاك–شولز من تقلبه المعلن، ثم نأخذ تقلب عقد البيع عند دلتا 25 وعقد الشراء عند دلتا 25. الميل = تقلب البيع − تقلب الشراء (نقاط مئوية)، ويُحفظ يومياً.",
+            "read": "موجب = الحماية من الهبوط أغلى · سالب = الرهان على الصعود أغلى. بعد 30 يوماً مسجّلة يُقارن بأيامه: في أعلى خُمس = قلق أكبر من المعتاد، وفي أدنى خُمس = تفاؤل أكبر من المعتاد.",
+            "meas": "لم يُقس بعد: لا يوجد تاريخ مجاني لأسعار الخيارات، فتسجّله اللوحة من الآن ونقيسه حين يكفي تاريخه. لذلك يُعرض بلا إشارة ولا رقم صدق.",
+            "limit": "متاح للبيتكوين والإيثيريوم فقط، ويعكس سوق Deribit وحده، وقد يتغير مع اقتراب الاستحقاق.",
+            },
+    "rcd": {"sec": "pro", "ico": "📼", "name": "المسجّل — بيانات نحفظها لقياسها لاحقاً", "lead": "m",
+            "idea": "إشارات كثيرة لا يمكن قياسها اليوم لأن المنصة تمسح بياناتها: العقود بالساعة بعد نحو شهرين، والتصفيات بعد ساعات. المسجّل يحفظها من الآن حتى نقيسها بعد أشهر بدل التخمين.",
+            "calc": "كل 12 ساعة: العقود المفتوحة ونسبة الحسابات الطويلة إلى القصيرة ونسبة كبار المتداولين والشراء والبيع بسعر السوق بالساعة، والتمويل، لعملاتك والبيتكوين والإيثيريوم وعملات المجاميع (حتى 30 عملة). وكل 20 دقيقة: التصفيات (حتى 10 عملات). قراءة عامة بلا مفاتيح، في ملفات شهرية داخل مجلد Holy_Record تبقى 13 شهراً.",
+            "read": "لا يعطي إشارة؛ يعرض ما سُجّل وحجمه ومنذ متى. وكلما طال تشغيل اللوحة طال التاريخ المحفوظ وأمكن القياس.",
+            "meas": "ليس مؤشراً فلا يُقاس؛ بعد 6 إلى 12 شهراً من التسجيل تُقاس به إشارات مثل اجتماع ازدحام المشترين مع ارتفاع العقود المفتوحة (قياسها الحالي على 30 حالة فقط)، وموجات التصفيات.",
+            "limit": "يسجّل فقط حين تكون المؤشرات مفعّلة واللوحة تعمل؛ ما يفوت أثناء الإطفاء الطويل لا يعود (إلا بيانات العقود في حدود ما تحفظه المنصة).",
+            },
     "move": {"sec": "macro", "ico": "🌋", "name": "الحركة القادمة (بلا اتجاه)", "lead": "s",
              "idea": "جواب صريح عن سؤال «هل تنبّه المؤشرات قبل الحركة؟»: نعم، لحجم الحركة لا لاتجاهها. يجمع هذا السطر العلامات التي قيس أنها سبقت حركات أكبر من المعتاد.",
              "calc": "العلامات: تقلب ضمني مرتفع (DVOL في الخُمس الأعلى من تاريخه) · يوم أحداث اقتصادية ساخن · قفزة في VIX (ربع قيمته خلال خمسة أيام) · انتباه إعلامي مفاجئ. وبجانب كل علامة حجم الحركة بعدها مقارنة بالمعتاد (×) كما تقيسه اللوحة على التاريخ.",
@@ -19208,7 +19741,7 @@ _GUIDE = {
 
 
 _GUIDE_NEED = ("vp avwap of pa trend st macd rsi adx cmf lc nw fng fund sq range lv fngm st$ cb mc btcd usdtd ad rs "
-               "ls tk dv pc mv cal vix dxy us10 epu gpr tone move etf_btc etf_eth etf_sol").split()
+               "ls tk dv pc mv cal vix dxy us10 epu gpr tone move etf_btc etf_eth etf_sol liq skw rcd").split()
 
 
 def guide_audit():
@@ -21705,6 +22238,7 @@ def sg_tick(now=None, send=True):
         blocks = list(blocks or []) + (_safe(_cal_facts, pdb_, st, now, cfg.get("alv") or {}, default=[]) or [])     # 🗓️ v3.36.77
         blocks += _safe(_crowd_facts, pdb_, st, now, cfg.get("alv") or {}, sg_coins(cfg), default=[]) or []     # ⚖️ v3.37.6
         blocks += _safe(_move_now, pdb_, st, now, cfg.get("alv") or {}, default=[]) or []     # 🌋 v3.37.6
+        blocks += _safe(_liq_facts, rcd_sum(), st, now, cfg.get("alv") or {}, default=[]) or []     # ⚡ v3.37.7
         if cfg["on"]:
             _sg_deliver(blocks, st, cfg, now, send=send)
             _sg_flush(st, cfg, now, send=send)
@@ -22098,7 +22632,8 @@ AN_TY = {   # 📈 v3.36.75 · 🔔 v3.36.76: (الأيقونة · الاسم ·
     "season": ("🪙", "السيولة بين البيتكوين والعملات", "mkt", "view"), "fng": ("😨", "خوف أو طمع شديد", "mkt", "view"),
     "cal": ("🗓️", "خبر أمريكي مهم بعد قليل (قبل نصف ساعة)", "mkt", "now"),
     "cal1d": ("🗓️", "أخبار أمريكية مهمة خلال الساعات الـ24 القادمة (قبل يوم)", "mkt", "now"),     # 🗓️ v3.37.6
-    "move": ("🌋", "حركة أكبر من المعتاد محتملة (علامتان أو أكثر · بلا اتجاه)", "mkt", "now")}     # 🌋 v3.37.6
+    "move": ("🌋", "حركة أكبر من المعتاد محتملة (علامتان أو أكثر · بلا اتجاه)", "mkt", "now"),     # 🌋 v3.37.6
+    "liq": ("⚡", "تصفيات كبيرة في العقود الآن (البيتكوين والإيثيريوم · لم يُقس أثرها بعد)", "mkt", "view")}     # ⚡ v3.37.7
 AN_LV = ("now", "view", "off")
 AN_DUP = {"bstorm": 6 * 3600, "wave": 12 * 3600, "surge": 12 * 3600}     # منع التكرار لكل نوع (الباقي 20 ساعة)
 AN_COOL = 6 * 3600                                                      # بطاقة العملة التالية بعد 6 ساعات إلا إذا انقلب اتجاهها
@@ -48318,6 +48853,7 @@ def main():
         threading.Thread(target=news_loop, daemon=True).start()     # 🗞️ v3.36.88: الأخبار المهمة
         threading.Thread(target=fc_loop, daemon=True).start()       # 🔮 التوقعات (يوم · أسبوع · شهر · 3 أشهر)
         threading.Thread(target=pro_loop, daemon=True).start()      # 🏦🗞️ v3.33.0: المحترفون والاقتصاد (حلقة مستقلة)
+        threading.Thread(target=rcd_loop, daemon=True).start()      # 📼 v3.37.7: المسجّل (العقود بالساعة والتصفيات — يُحفظ للقياس لاحقاً)
         threading.Thread(target=sg_loop, daemon=True).start()       # 🎯 v3.36.66: الإشارات (الحساب الثقيل بعملية منفصلة)
         threading.Thread(target=handoff_loop, daemon=True).start()  # 🪙 تسليم العملة خلال ثوانٍ
         srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
