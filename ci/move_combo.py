@@ -180,15 +180,17 @@ for c in ("BTC", "ETH"):
         if len(d1) < 5:
             P(f"① {c} {name}: {len(d1)} days — too few")
             return
-        hv = []
+        hv, h1 = [], []
         for half in (0, 1):
             v = [M7[t] for t in DAYS if sel(SG[t]) and t in M7 and ((t < tmid) == (half == 0))]
             hv.append(round(sum(v) / len(v) / u7, 2) if len(v) >= 3 else None)
+            v = [M1[t] for t in DAYS if sel(SG[t]) and t in M1 and ((t < tmid) == (half == 0))]
+            h1.append((round(sum(v) / len(v) / u1, 2), round(sum(1 for x in v if x >= big) / len(v), 3), len(v)) if len(v) >= 3 else None)
         r = {"n": len(d1), "x1": round(sum(d1) / len(d1) / u1, 2), "x7": round(sum(d7) / len(d7) / u7, 2) if d7 else None,
-             "big": round(sum(1 for v in d1 if v >= big) / len(d1), 3), "halves7": hv}
+             "big": round(sum(1 for v in d1 if v >= big) / len(d1), 3), "halves7": hv, "halves1": h1}
         RES[f"{c} {name}"] = r
         P(f"① {c} {name}: {r['n']} days · next day ×{r['x1']} · next 7 days ×{r['x7']} · a big day {r['big'] * 100:.1f}% vs {b_big * 100:.1f}% · "
-          f"7-day halves {hv}")
+          f"7-day halves {hv} · next-day halves (×, big day, days) {h1}")
 
     P(f"⓪ {c}: {len(DAYS)} days · the usual move 1 day {u1 * 100:.2f}% · 7 days {u7 * 100:.2f}% · a big day (≥ {big * 100:.1f}%) {b_big * 100:.1f}%")
     grp(lambda s: not s, "no sign")
@@ -207,13 +209,24 @@ for c in ("BTC", "ETH"):
         if now_ and not on:
             ep.append(t)
         on = now_
+    eb = [M1[t] >= big for t in ep if t in M1]
     e1 = [M1[t] for t in ep if t in M1]
     e7 = [M7[t] for t in ep if t in M7]
     if e1:
         RES[f"{c} episodes"] = {"n": len(ep), "x1": round(sum(e1) / len(e1) / u1, 2), "x7": round(sum(e7) / len(e7) / u7, 2) if e7 else None,
                                 "per_year": round(len(ep) / (len(DAYS) / 365.0), 1)}
         P(f"② {c} the notice as episodes (the first day of a meeting): {len(ep)} ({RES[f'{c} episodes']['per_year']}/year) · next day "
-          f"×{RES[f'{c} episodes']['x1']} · next 7 days ×{RES[f'{c} episodes']['x7']}")
+          f"×{RES[f'{c} episodes']['x1']} (a big day {100.0 * sum(eb) / max(1, len(eb)):.0f}% vs {b_big * 100:.0f}%) · next 7 days ×{RES[f'{c} episodes']['x7']} · "
+          f"per year {dict(sorted(__import__('collections').Counter(time.strftime('%Y', time.gmtime(t)) for t in ep).items()))}")
+    # the hindsight variant: «high» = the top fifth of the WHOLE history (seeing the future) — what a look-ahead measure would say
+    allv = sorted(DV[c].values())
+    q80 = allv[int(0.8 * len(allv))] if allv else None
+    if q80 is not None:
+        hs1 = [M1[t] for t in DAYS if DV[c].get(t, 0) >= q80 and t in M1]
+        hs7 = [M7[t] for t in DAYS if DV[c].get(t, 0) >= q80 and t in M7]
+        if hs1 and hs7:
+            P(f"③ {c} DVOL in the top fifth of the WHOLE history (hindsight · {len(hs1)} days): next day ×{sum(hs1) / len(hs1) / u1:.2f} · "
+              f"next 7 days ×{sum(hs7) / len(hs7) / u7:.2f}  ⇐ vs the live rule (the past only): see «dv (any)» above")
 OUT["res"] = RES
 json.dump(OUT, open("/tmp/holycombo.json", "w"), ensure_ascii=False, default=str)
 P(f"done · {time.time() - T0:.0f}s · /tmp/holycombo.json")
