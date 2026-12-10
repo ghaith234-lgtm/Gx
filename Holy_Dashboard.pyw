@@ -31933,7 +31933,7 @@ def win_pair(ip):
 
 
 
-LOGIN_PAGE = """<!doctype html><html lang="ar" dir="rtl" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">
+LOGIN_PAGE = """<!doctype html><html lang="ar" dir="rtl" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><!--I18N_DICT-->
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32 48x48 256x256">
 <title>🔒 The Holy Dashboard</title><style>
 /* 🎬 v3.26.0: انميشن البداية — الشعار ينرسم خط خط · خياله يطلع · الكتابة تنكشف · وكلشي يختفي (مرة بالجلسة) */
@@ -32037,17 +32037,27 @@ def i18n_js():
     return _I18N
 
 
+def _i18n_tr_src():
+    """🌐 مترجم الصفحة (أول سكربت بعد العلامة بـHTML_PAGE) — لصفحة الدخول"""
+    if "tr" not in _I18N:
+        a = HTML_PAGE.find("<!--I18N_DICT--><script>")
+        b = HTML_PAGE.find("</script>", a) + len("</script>")
+        _I18N["tr"] = HTML_PAGE[a + len("<!--I18N_DICT-->"):b] if a >= 0 else ""
+    return _I18N["tr"]
+
+
 def _lang_html(html, lang):
     """🌐 بالإنگليزي: يسار ⇐ يمين + القاموس قبل المترجم · بالعربي كما هي (المترجم يسكت)"""
     if lang != "en":
         return html.replace("<!--I18N_DICT-->", "")
     # المحاذاة «يمين» بالصفحة العربية = بداية السطر ⇐ بالإنگليزي يسار · وما ثُبّت يمين-يسار (اسم بوت) يرجع يسار-يمين
     ltr = "<style>bdi[dir=rtl],#stpop{direction:ltr}</style>"
+    tr = "" if "W.HLANG" in html else _i18n_tr_src()            # صفحة الدخول: نفس مترجم الصفحة الرئيسية
     return (html.replace('<html lang="ar" dir="rtl"', '<html lang="en" dir="ltr"', 1)
                 .replace("text-align:right", "text-align:left")
                 .replace("toLocaleString('ar-IQ',", "toLocaleString('en-GB',").replace("toLocaleString('ar',", "toLocaleString('en-GB',")
                 .replace("toLocaleDateString('ar')", "toLocaleDateString('en-GB')")
-                .replace("<!--I18N_DICT-->", ltr + f'<script src="/i18n/en.js?v={i18n_js()["jstag"]}"></script>', 1))
+                .replace("<!--I18N_DICT-->", ltr + f'<script src="/i18n/en.js?v={i18n_js()["jstag"]}"></script>' + tr, 1))
 
 
 def _login_page():

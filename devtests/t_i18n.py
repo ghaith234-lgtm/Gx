@@ -64,6 +64,10 @@ try:
        and "text-align:right" not in en and "toLocaleString('ar'" not in en)
     ok("④ the Arabic page is the source as it is (no dictionary · right-to-left)",
        '<html lang="ar" dir="rtl"' in ar[:400] and 'src="/i18n/en.js' not in ar and "<!--I18N_DICT-->" not in ar and ar.count("text-align:right") == page.count("text-align:right"))
+    lg_en, lg_ar = m._lang_html(m.LOGIN_PAGE, "en"), m._lang_html(m.LOGIN_PAGE, "ar")
+    ok("④ the login page: English carries the dictionary and the page's translator · Arabic is the source as it is",
+       '<html lang="en" dir="ltr"' in lg_en[:200] and 'src="/i18n/en.js' in lg_en and "W.HLANG" in lg_en
+       and lg_en.index('src="/i18n/en.js') < lg_en.index("W.HLANG") and "W.HLANG" not in lg_ar and "<!--I18N_DICT-->" not in lg_ar)
     raw = m.i18n_js()["js"]
     ok("④ /i18n/en.js carries the whole dictionary", raw.startswith(b"window.I18N=") and len(json.loads(raw[12:-1].decode("utf-8"))) == len(D),
        raw[:60])

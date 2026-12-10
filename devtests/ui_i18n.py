@@ -23,7 +23,12 @@ try:
     seed_cards.seed(R, DASH)
     d = subprocess.Popen([sys.executable, os.path.join(H, "step", "video", "vid_dash.py"), R, str(P1)], stdout=subprocess.PIPE, text=True, env=env)
     assert "dashboard up" in d.stdout.readline()
-    r = subprocess.run(["node", os.path.join(H, "ui_i18n.js"), f"http://127.0.0.1:{P1}/"] + [a for a in sys.argv[1:] if a.startswith("-")],
+    # the English login page as the server builds it (the dashboard loaded as a module in an empty folder · nothing runs)
+    LG = os.path.join(R, "login_en.html")
+    subprocess.run([sys.executable, "-c", "import os,sys\nos.environ['HOLY_LANG']='en'\nm={'__name__':'hd_login','__file__':os.path.join(os.getcwd(),'x.pyw')}\n"
+                    "exec(compile(open(sys.argv[1],encoding='utf-8').read(),sys.argv[1],'exec'),m)\nopen(sys.argv[2],'wb').write(m['_login_page']())",
+                    DASH, LG], check=True, cwd=tempfile.mkdtemp(prefix="ui_i18n_lg_"), env=env, timeout=120)
+    r = subprocess.run(["node", os.path.join(H, "ui_i18n.js"), f"http://127.0.0.1:{P1}/", f"--login={LG}"] + [a for a in sys.argv[1:] if a.startswith("-")],
                        capture_output=True, text=True, timeout=1500, cwd="/tmp", env=env)
     print(r.stdout.strip() or r.stderr.strip()[-1500:])
     rc = r.returncode

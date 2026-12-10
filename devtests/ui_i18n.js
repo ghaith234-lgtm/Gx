@@ -77,6 +77,20 @@ const AR_LEFT = () => { const AR = /[؀-ۿ]/, out = new Set(), ATT = ['title', '
   left.phone = await pg.evaluate(AR_LEFT);
   const miss2 = await pg.evaluate(() => [...(window.I18N_MISS || [])]);
   await ctx.close();
+  // 🔒 the login page (shown only with a password) — the server's own English login page, served at the dashboard's address
+  const LOGIN = arg('login');
+  if (LOGIN) {
+    ({ ctx, pg } = await open(br, { viewport: { width: 1280, height: 800 } }, errs));
+    await pg.route(URL + '__login_en', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(LOGIN) }));
+    await pg.goto(URL + '__login_en'); await pg.waitForTimeout(1200);
+    const lg = await pg.evaluate(() => ({ lang: document.documentElement.lang, dir: document.documentElement.dir, h: window.HLANG,
+      btn: (document.querySelector('button') || {}).textContent || '', ph: (document.querySelector('input[type=password]') || {}).placeholder || '' }));
+    const lgLeft = await pg.evaluate(AR_LEFT);
+    if (SHOTS) await pg.screenshot({ path: SHOTS + '/login.png' });
+    ok(`🔒 the login page in English: lang=${lg.lang} dir=${lg.dir} · «${lg.btn.trim()}» · nothing left in Arabic (${lgLeft.length})`,
+       lg.lang === 'en' && lg.dir === 'ltr' && lg.h === 'en' && !lgLeft.length, { lg, lgLeft });
+    await ctx.close();
+  }
   const all = new Set([...miss, ...miss2]);
   // the guide (its long explanations) is phase 3 — counted and shown, not held to the ceiling yet
   const nLeft = Object.entries(left).reduce((s, [k, a]) => s + (k === 'guide' ? 0 : a.length), 0), nGuide = (left.guide || []).length;
