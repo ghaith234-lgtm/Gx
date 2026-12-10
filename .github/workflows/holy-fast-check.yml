@@ -1,0 +1,29 @@
+# ⚖️⏱️ Holy hourly crowding check (the owner 10-12: «كلهم سويهم»): can an HOURLY premium reading warn earlier than the daily ⚖️ notice
+# without losing its edge? OKX public hourly candles (perpetual + index · 2 years · 13 coins) ⇒ lines HOLYFAST.
+# Public market data only — no keys, no orders, no notifications. Runs only when the check, ci/RUN_FAST or this file changes.
+name: Holy hourly crowding check
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/crowd_fast.py', 'ci/RUN_FAST', '.github/workflows/holy-fast-check.yml']
+permissions:
+  contents: read
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: the hourly premium ⇒ earlier than the daily notice? (public data · no keys · no orders · no notifications)
+        run: |
+          pip install -q requests numpy
+          python3 ci/crowd_fast.py Holy_Dashboard.pyw
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holyfast
+          path: /tmp/holyfast.json
+          if-no-files-found: ignore

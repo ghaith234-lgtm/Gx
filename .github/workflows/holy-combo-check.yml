@@ -1,0 +1,29 @@
+# 🌋 Holy «next move» combinations check (the owner 10-12: «كلهم سويهم»): two different signs together (high implied volatility ·
+# a VIX jump · a US-event day) vs one alone ⇒ the move the next day and week · Deribit DVOL · CBOE VIX · the Fed calendar · OKX closes
+# ⇒ lines HOLYCOMBO. Public data only — no keys, no orders, no notifications. Runs only when the check, ci/RUN_COMBO or this file changes.
+name: Holy next-move combinations check
+on:
+  push:
+    branches: [claude/eager-brown-jf08ur]
+    paths: ['ci/move_combo.py', 'ci/RUN_COMBO', '.github/workflows/holy-combo-check.yml']
+permissions:
+  contents: read
+jobs:
+  combo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: two signs together ⇒ a bigger move than one? (public data · no keys · no orders · no notifications)
+        run: |
+          pip install -q requests numpy
+          python3 ci/move_combo.py Holy_Dashboard.pyw
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holycombo
+          path: /tmp/holycombo.json
+          if-no-files-found: ignore
