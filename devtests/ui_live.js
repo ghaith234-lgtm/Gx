@@ -79,7 +79,7 @@ const SNAP = `(() => { const c = document.getElementById('hbg'); if (!c || !c.wi
   const now = pg => pg.evaluate(() => performance.now());
   ({ ctx, pg } = await open(br, errs, { ls: { dash_anim: 'none' } }));
   await pg.evaluate(new Function(REC));
-  const c0 = await pg.evaluate(async () => { openSettings(); const g = [...document.querySelectorAll('#modal .sgrp')][0];
+  const c0 = await pg.evaluate(async () => { openSettings(); const g = [...document.querySelectorAll('#modal .sgrp')].find(x => x.querySelector('.sgt').textContent.trim().startsWith('🖌️'));
     const rows = [...g.querySelectorAll('.sgl>.sitem')].map(r => r.dataset.k || r.id); stTog('cfx'); await new Promise(r => setTimeout(r, 900));
     const row = document.querySelector('#modal .sx[data-k="cfx"]');
     return { rows, t: row.querySelector('.stt b').textContent, v: row.querySelector('.sval').textContent, groups: [...row.querySelectorAll('.cfx-g')].map(x => [x.dataset.g, x.querySelectorAll('button[data-ca]').length, (x.querySelector('button.on') || {}).dataset.ca]),
@@ -218,7 +218,7 @@ const SNAP = `(() => { const c = document.getElementById('hbg'); if (!c || !c.wi
   ok(`🖥️ the computer is asked once when the bar comes down, then at most every 10 s (${q2} in 4 s)`, q1 >= 1 && q2 <= 2, { q1, q2 });
   // ⚙️ 🖌️ «📊 عناصر الشريط المصغّر»: a live preview · tap an item ⇒ hidden there and in the bar · kept on this device
   await pg.evaluate(() => { scrollTo(0, 0); openSettings(); stTog('mbi') }); await pg.waitForTimeout(500);
-  const ms0 = await pg.evaluate(() => { const row = document.querySelector('#modal .sx[data-k="mbi"]'), g = [...document.querySelectorAll('#modal .sgrp')][0];
+  const ms0 = await pg.evaluate(() => { const row = document.querySelector('#modal .sx[data-k="mbi"]'), g = [...document.querySelectorAll('#modal .sgrp')].find(x => x.querySelector('.sgt').textContent.trim().startsWith('🖌️'));
     return { v: row.querySelector('.sval').textContent, rows: [...g.querySelectorAll('.sgl>.sitem')].map(r => r.dataset.k || r.id), prev: document.querySelectorAll('#mbPrev span').length,
       btn: [...row.querySelectorAll('button[data-mbi]')].map(b => b.dataset.mbi + (b.classList.contains('on') ? '+' : '-')).join(' '), grp: [...row.querySelectorAll('.cfx-gt')].map(x => x.textContent) } });
   ok(`📊 ⚙️ 🖌️ «عناصر الشريط المصغّر» after its switch («${ms0.v}») · 3 groups (${ms0.grp.join(' · ')}) · a live preview of ${ms0.prev}`,
