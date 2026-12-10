@@ -111,8 +111,12 @@ const LAT = /[A-Za-z]{2,}/;
   await sleep(400);
   const l1 = await pg.evaluate(() => ({ cards: [...document.querySelectorAll('#sg_body .an-card .an-h b')].map(b => b.textContent), rr: [...document.querySelectorAll('#sg_body .an-card:first-child .an-rr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()),
     txt: (document.querySelector('#sg_body') || {}).textContent || '' }));
-  ok(`⑤ 📜 «${l1.cards.join(' · ')}»: the range's record per horizon (${l1.rr.length}) · the target 80% explained · the SOL notice listed with «📲 وصلك»`, l1.cards.join('|') === '📏 صدق المدى المتوقع (حي)|🔔 آخر التنبيهات'
+  ok(`⑤ 📜 «${l1.cards.join(' · ')}»: the range's record per horizon (${l1.rr.length}) · the target 80% explained · the SOL notice listed with «📲 وصلك»`, l1.cards.join('|') === '📏 صدق المدى المتوقع (حي)|🎯 صدق التنبيهات على عملاتك (حي)|🔔 آخر التنبيهات'
      && l1.rr.length === 5 && l1.txt.includes('الهدف 80%') && l1.txt.includes('SOL') && l1.txt.includes('أكثر من المتوقع') && l1.txt.includes('📲 وصلك'), l1);
+  const sc = await pg.evaluate(() => { const c = document.getElementById('an_score') || { textContent: '' };
+    return { row: ((c.querySelector && c.querySelector('.an-rr[data-k="trend"]')) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), txt: c.textContent } });
+  ok(`⑤ 🎯 the live scorecard: «${sc.row}» · what waits · how it is judged`, sc.row.includes('بعد يوم 75% من 4 (العادي 50%)') && sc.row.includes('بعد 3 أيام 50% من 2 (العادي 55%)')
+     && sc.txt.includes('ينتظر حكمه الآن') && sc.txt.includes('«العادي»') && sc.txt.includes('الوصفية لا يُحكم عليها'), sc);
   // ⑥ ⚙️ the notifications
   await pg.evaluate(() => sgTab('cfg'));
   await sleep(300);

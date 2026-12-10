@@ -130,6 +130,11 @@ try:
     ok(f"the closed folder is ready: a scan · the market now ({len((A.get('now') or {}).get('coins') or {})} coins) · the ranges waiting for their end "
        f"({len(A.get('pend') or [])}) · the SOL notice in the log · no old catalog", (A.get("now") or {}).get("mkt") and A.get("pend")
        and any("SOL" in x["t"] for x in st.get("log") or []) and not os.path.exists(os.path.join(m.SG_DIR, "catalog.json")), {"now": bool(A.get("now")), "log": [x["t"] for x in st.get("log") or []][:3]})
+    SC = m._sc_load()                                  # 🎯 v3.37.7: the live scorecard — the SOL notice waits for its verdict · one judged type planted
+    ok(f"🎯 the SOL notice waits for its verdict a day and three days later ({[x['ty'] for x in SC['pend']]})",
+       any(x["sym"] == "SOL-USDT" for x in SC["pend"]), SC["pend"])
+    SC["agg"]["trend"] = {"1": [3, 4, 2.0], "3": [1, 2, 1.1]}
+    m._sc_save(SC)
     G = m.gp_load()                                    # 🧩 v3.36.77: the first tick built the groups — one champion planted on SOL's 4-hour trend (to see it fire)
     ok(f"🧩 the first tick built the groups on the same candles (frames {sorted((G or {}).get('f') or {})} · your coins {(G or {}).get('keep')})",
        G and sorted(G["f"]) == ["1D", "1H", "4H"] and G.get("keep") == ["XRP-USDT", "SOL-USDT"], G and G.get("n"))

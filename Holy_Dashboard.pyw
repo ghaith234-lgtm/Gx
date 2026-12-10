@@ -22067,6 +22067,7 @@ def _sg_deliver(facts, st, cfg, now, send=True):
         if f["st"] in ("sent", "urgent"):
             out.append(f)
     del log[150:]
+    _safe(_sc_add, facts, now, default=None)                 # 🎯 v3.37.7: ينتظر حكمه بعد يوم وبعد 3 أيام
     return out
 
 
@@ -22229,6 +22230,7 @@ def sg_tick(now=None, send=True):
                 for fr in due:
                     gq[fr] = (sc.get("gpn") or {}).get(fr) or {}          # 🧩 ما انطلق الآن من الأبطال (للنافذة و🔮)
                 blocks = _safe(an_feed, sc, due, cdb or {}, now, cfg, st, default=[]) or []     # 📈 v3.36.75: تنبيهات الحقائق (بدل المحلل القديم)
+                _safe(_sc_grade, cdb or {}, now, default=None)    # 🎯 v3.37.7: حكم ما حان وقته من التنبيهات (يوم · 3 أيام)
                 _SG["err"] = ""
             else:
                 st["t_fail"] = now
@@ -23065,6 +23067,7 @@ def an_feed(sc, frs, cdb, now, cfg, st, send=True):
             if now - float(A["sent"].get(key) or 0) < (f.get("dup") or AN_DUP.get(f["ty"], 20 * 3600)):
                 continue
             A["sent"][key] = round(now)
+            f["key"] = key                                   # 🎯 v3.37.7: للحكم الحي (الاتجاه من المفتاح)
             rg = (((P.get("coins") or {}).get(f["sym"]) or {}).get("rng") or {}).get("1d")
             if rg:                                           # 🔮 سطر الغد في بطاقة العملة (مع صدق المدى الحي)
                 f["rng"] = f"🔮 المتوقع غداً: بين {_px_s(rg['lo'])} و{_px_s(rg['hi'])}" + (
@@ -23076,6 +23079,182 @@ def an_feed(sc, frs, cdb, now, cfg, st, send=True):
         save_json_atomic(AN_FILE, A)
     return out
 
+
+# ═══════════════ 🎯 v3.37.7: سجل الصدق الحي — كل تنبيه يُحكم بعد يوم وبعد 3 أيام على أسعار عملاتك الفعلية (المالك 10-12: «كلهم سويهم») ═══════
+#   ليس على التاريخ: على ما وصلك فعلاً. لكل تنبيه يقول شيئاً عن القادم حكمٌ بإغلاق شمعة الساعة بعد يوم وبعد 3 أيام، ومقارنةٌ بالعادي لتلك
+#   العملة في الشهر السابق (كم مرة كان سيصدق لو قيل في أي يوم). التنبيهات الوصفية (حجم الآن · مزاج · موسم · عاصفة · تصفيات) لا يُحكم عليها.
+#   «السوق» يُحكم على البيتكوين · عرض فقط (لا يغيّر أي تنبيه ولا أي بوت).
+SC_FILE = os.path.join(SG_DIR, "score.json")
+SC_HZ = (("1", 86400), ("3", 3 * 86400))
+SC_BASE_H = 30 * 24              # العادي: نوافذ الشهر السابق للتنبيه (كل 24 ساعة)
+SC_DROP_K = 1.5                  # ⚖️ «هبوط حاد» = أدنى سعر ≤ −1.5 × الحركة اليومية المعتادة (كما قيس)
+
+
+def _sc_mode(f):
+    """(طريقة الحكم · الاتجاه) من نوع التنبيه ومفتاحه: dir صعود/هبوط · rel مقابل البيتكوين · big حركة أكبر من المعتاد · drop هبوط حاد ·
+    None = وصفي لا يُحكم عليه"""
+    ty, k = str(f.get("ty") or ""), str(f.get("key") or "").split("|")
+    try:
+        if ty in ("cal", "cal1d", "move"):
+            return "big", 1
+        if ty == "crowd":
+            return "drop", -1
+        if ty in ("trend", "mtrend"):
+            return "dir", (1 if k[-1] == "up" else -1 if k[-1] == "down" else 0) or None
+        if ty == "lvl":
+            return "dir", (1 if k[2] == "r" else -1)
+        if ty == "out":
+            return "dir", (1 if k[-1] == "u" else -1)
+        if ty == "ad":
+            return "dir", (1 if k[-1] == "acc" else -1)
+        if ty == "rs":
+            return "rel", (1 if int(k[-1]) > 0 else -1)
+        if ty.startswith("g_") and k[0] == "g":
+            job = (GP_GROUPS.get(ty[2:]) or {}).get("job")
+            m_ = {"dir": "dir", "rs": "rel", "big": "big"}.get(job)
+            s = int(k[-1])
+            return (m_, s) if m_ and s in (1, -1) else (None, 0)
+    except Exception:
+        pass
+    return None, 0
+
+
+def _sc_load():
+    S = _safe(load_json, SC_FILE, default={}) or {}
+    if not isinstance(S, dict):
+        S = {}
+    S.setdefault("pend", [])
+    S.setdefault("agg", {})
+    S.setdefault("done", [])
+    return S
+
+
+def _sc_save(S):
+    os.makedirs(SG_DIR, exist_ok=True)
+    save_json_atomic(SC_FILE, S)
+
+
+def _sc_add(facts, now):
+    """📝 ما وصلك أو ظهر بالنافذة الآن ⇒ ينتظر حكمه (لا يُكرر التنبيه نفسه · الوصفي لا يُسجَّل)"""
+    items = []
+    for f in facts or []:
+        if f.get("st") not in ("sent", "urgent", "view", "quiet", "storm", "cool", "cap"):
+            continue
+        m_, d = _sc_mode(f)
+        if not m_ or not d:
+            continue
+        sym = f.get("sym") if "-" in str(f.get("sym") or "") else "BTC-USDT"
+        items.append({"t": round(now), "sym": sym, "ty": f["ty"], "m": m_, "d": int(d), "x": (f.get("t") or "")[:90]})
+    if not items:
+        return 0
+    with _AN["lock"]:
+        S = _sc_load()
+        S["pend"] = (S["pend"] + items)[-600:]
+        _safe(_sc_save, S, default=None)
+    return len(items)
+
+
+def _sc_ser(cdb, sym):
+    rows = ((cdb.get("c1") or {}).get(sym) or {}).get("d") or []
+    E, C, L = [], [], []
+    for r in rows:
+        try:
+            E.append(int(r[0]) + 3600)
+            C.append(float(r[4]))
+            L.append(float(r[3]))
+        except Exception:
+            continue
+    return E, C, L
+
+
+def _sc_judge(m_, d, i0, h, E, C, L, B):
+    """(صدق 1/0 · العادي 0..1 · التغير %) لنافذة [i0, i0+h] — والعادي من نوافذ الشهر السابق بالقاعدة نفسها · None إن نقصت الشموع"""
+    i1 = i0 + h
+    if i1 >= len(E) or E[i1] - E[i0] != h * 3600:
+        return None
+    ret = lambda a, b: C[b] / C[a] - 1.0
+    js = [j for j in range(max(0, i0 - SC_BASE_H), i0 - h + 1, 24) if E[j + h] - E[j] == h * 3600]
+    if len(js) < 10:
+        return None
+    if m_ == "dir":
+        ok_ = ret(i0, i1) * d > 0
+        base = sum(1 for j in js if ret(j, j + h) * d > 0) / len(js)
+    elif m_ == "rel":
+        bt = {e: c for e, c in zip(B[0], B[1])}
+        rr = lambda a, b: (ret(a, b) - (bt[E[b]] / bt[E[a]] - 1.0)) if E[a] in bt and E[b] in bt else None
+        r0 = rr(i0, i1)
+        if r0 is None:
+            return None
+        ok_ = r0 * d > 0
+        bs = [x for x in (rr(j, j + h) for j in js) if x is not None]
+        if len(bs) < 10:
+            return None
+        base = sum(1 for x in bs if x * d > 0) / len(bs)
+    elif m_ == "big":
+        u = sum(abs(ret(j, j + h)) for j in js) / len(js)
+        big = abs(ret(i0, i1)) >= u
+        ok_ = big if d > 0 else not big
+        b_ = sum(1 for j in js if abs(ret(j, j + h)) >= u) / len(js)
+        base = b_ if d > 0 else 1.0 - b_
+    else:                                                    # drop: أدنى سعر خلال المدة ≤ −1.5 × الحركة اليومية المعتادة
+        js1 = [j for j in range(max(0, i0 - SC_BASE_H), i0 - 24 + 1, 24) if E[j + 24] - E[j] == 86400]
+        if len(js1) < 10:
+            return None
+        u = sum(abs(ret(j, j + 24)) for j in js1) / len(js1)
+        dip = lambda a, b: min(L[a + 1:b + 1]) / C[a] - 1.0
+        ok_ = dip(i0, i1) <= -SC_DROP_K * u
+        base = sum(1 for j in js if dip(j, j + h) <= -SC_DROP_K * u) / len(js)
+    return (1 if ok_ else 0), base, round(ret(i0, i1) * 100, 2)
+
+
+def _sc_grade(cdb, now):
+    """✅ يحكم ما حان وقته (يوم · 3 أيام) من شموع الساعة المحفوظة — ويجمع لكل نوع [صدق · المحكوم · مجموع العادي]"""
+    import bisect as _bs
+    with _AN["lock"]:
+        S = _sc_load()
+        if not S["pend"]:
+            return S
+        cache, keep = {}, []
+        B = _sc_ser(cdb, "BTC-USDT")
+        for it in S["pend"]:
+            try:
+                t, sym, m_, d = int(it["t"]), str(it["sym"]), str(it["m"]), int(it["d"])
+            except Exception:
+                continue
+            if sym not in cache:
+                cache[sym] = _sc_ser(cdb, sym)
+            E, C, L = cache[sym]
+            i0 = _bs.bisect_right(E, t) - 1
+            r = it.setdefault("r", {})
+            for hk, H in SC_HZ:
+                if hk in r or i0 < 0 or now < t + H:
+                    continue
+                j = _safe(_sc_judge, m_, d, i0, H // 3600, E, C, L, B, default=None)
+                if j is None:
+                    continue
+                r[hk] = list(j)
+                a = S["agg"].setdefault(it["ty"], {}).setdefault(hk, [0, 0, 0.0])
+                a[0] += j[0]
+                a[1] += 1
+                a[2] = round(a[2] + j[1], 4)
+            if all(hk in r for hk, _H in SC_HZ) or now - t > 5 * 86400:
+                if r:
+                    S["done"].insert(0, it)
+            else:
+                keep.append(it)
+        S["pend"] = keep[-600:]
+        del S["done"][80:]
+        _safe(_sc_save, S, default=None)
+        return S
+
+
+def sc_view():
+    """🎯 للنافذة: لكل نوع حُكم عليه [صدق · المحكوم · العادي %] بعد يوم وبعد 3 أيام + آخر المحكوم + المنتظر"""
+    S = _sc_load()
+    agg = {}
+    for ty, by in (S.get("agg") or {}).items():
+        agg[ty] = {hk: [a[0], a[1], round(100.0 * a[2] / a[1]) if a[1] else None] for hk, a in by.items()}
+    return {"agg": agg, "done": (S.get("done") or [])[:20], "pend": len(S.get("pend") or [])}
 
 def an_view():
     """📈 GET /api/market — الآن والمدى لكل عملة من عملاتك وللسوق + صدق المدى الحي"""
@@ -23830,6 +24009,7 @@ def sg_view():
     v["short"] = [s for s in v["mine"] if s not in v["bad"] and s in _ci["c4"] and (_ci["c4"].get(s, 0) < 300 or _ci["c"].get(s, 0) < 220)]
     v["plain"], v["grp"] = sg_plain_all(), [list(g) for g in SG_GRP]                  # 🎯 v3.36.71: كل مؤشر بكلام واضح
     v["gpr"], v["frs"] = _safe(gp_recs, default={}) or {}, {k: list(x) for k, x in GP_FRN.items()}      # 🧩 v3.36.77: سجل كل مجموعة بكل إطار
+    v["score"] = _safe(sc_view, default={}) or {}                                    # 🎯 v3.37.7: صدق التنبيهات الحي
     return v
 
 
@@ -38369,7 +38549,12 @@ function anLog(V){const L=V.log||[],R=(ANV&&ANV.rec)||{},H=(ANV&&ANV.hz)||[];
   const TG={sent:'📲 وصلك',urgent:'🔴 طارئ — وصلك',view:'👁 بالنافذة',quiet:'🌙 بعد ساعات الهدوء',storm:'🌊 ضمن رسالة العاصفة',cool:'⏱ بعد بطاقة قريبة',cap:'🔕 بعد الحد اليومي'};
   return `<div class="an-card"><div class="an-h"><b>📏 صدق المدى المتوقع (حي)</b></div>${H.map(([k,nm])=>{const r=R[k];return `<div class="an-rr"><span>${gEsc(nm)}</span><b>${r&&r.in+r.out?`${r.p}%`:'—'}</b><small>${r?`${r.in} داخله · ${r.out} خارجه`:'يبدأ العدّ مع أول مدى يكتمل'}</small></div>`}).join('')}
       <div class="ind-sub">الهدف 80% — أكثر منه يعني أن المدى أوسع قليلاً من اللازم، وأقل منه يعني أن الحركة أعنف من المعتاد.</div></div>
-    <div class="an-card"><div class="an-h"><b>🔔 آخر التنبيهات</b></div>${L.map(x=>`<div class="ind-sub">${new Date(x.ts*1000).toLocaleString('ar',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} · <b>${gEsc(x.t)}</b>${x.b?` — ${gEsc(x.b)}`:''}${TG[x.st]?`<span class="an-tag">${TG[x.st]}</span>`:''}</div>`).join('')||'<div class="ind-sub">لا تنبيهات بعد</div>'}</div>`}
+    ${anScore(V)}<div class="an-card"><div class="an-h"><b>🔔 آخر التنبيهات</b></div>${L.map(x=>`<div class="ind-sub">${new Date(x.ts*1000).toLocaleString('ar',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} · <b>${gEsc(x.t)}</b>${x.b?` — ${gEsc(x.b)}`:''}${TG[x.st]?`<span class="an-tag">${TG[x.st]}</span>`:''}</div>`).join('')||'<div class="ind-sub">لا تنبيهات بعد</div>'}</div>`}
+/* 🎯 v3.37.7: صدق التنبيهات الحي — لكل نوع حُكم عليه: بعد يوم وبعد 3 أيام مقابل العادي لتلك العملة */
+function anScore(V){const S=V.score||{},A=S.agg||{},T=V.atypes||{},ks=Object.keys(A).filter(k=>T[k]).sort((a,b)=>(((A[b]||{})['1']||[0,0])[1])-(((A[a]||{})['1']||[0,0])[1]));
+  const c=r=>r&&r[1]?`<b>${Math.round(100*r[0]/r[1])}%</b> من ${r[1]} (العادي ${r[2]}%)`:'—';
+  return `<div class="an-card" id="an_score"><div class="an-h"><b>🎯 صدق التنبيهات على عملاتك (حي)</b>${S.pend?`<small>ينتظر حكمه الآن: ${S.pend}</small>`:''}</div>${ks.length?ks.map(k=>`<div class="an-rr" data-k="${gEsc(k)}"><span>${T[k][0]} ${gEsc(T[k][1])}</span><small>بعد يوم ${c((A[k]||{})['1'])} · بعد 3 أيام ${c((A[k]||{})['3'])}</small></div>`).join(''):`<div class="ind-sub">لم يُحكم على أي تنبيه بعد — يبدأ الحكم بعد يوم من أول تنبيه.</div>`}
+    <div class="ind-sub">كل تنبيه يقول شيئاً عن القادم يُحكم بإغلاق شمعة الساعة بعد يوم وبعد 3 أيام، و«العادي» كم مرة كان القول نفسه سيصدق في أي يوم من الشهر السابق لتلك العملة — الصدق الحقيقي هو الفرق بينهما. التنبيهات الوصفية لا يُحكم عليها، وتنبيهات «السوق» تُحكم على البيتكوين.</div></div>`}
 async function sgSet(v){try{const r=await api('/api/control',{action:'sg_set',value:v});toast(r&&r.msg?r.msg:'تم',!!(r&&r.ok));if(r&&r.cfg&&SGV)SGV.cfg=r.cfg}catch(e){toast('تعذر الاتصال',false)}sgRender()}
 function sgCfg(V){const c=V.cfg||{},A=c.alv||{},ty=V.atypes||{},hrs=[...Array(24).keys()];     // 🔔 v3.36.76: مستوى لكل نوع
   const hsel=(id,val,fn)=>`<select id="${id}" onchange="${fn}">${hrs.map(h=>`<option value="${h}"${val===h?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('')}</select>`;
