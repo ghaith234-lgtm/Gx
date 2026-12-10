@@ -192,7 +192,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(`⑤ 🧪 the trial path from the form: prepared · its wallet = the coins the rows need (${bt.base_def})`, bt.ok && Math.abs(bt.base_def - bt.need * 1.02) < 1e-6, bt);
   g0 = await snap(pg);
   console.log('JSON ' + JSON.stringify({ deploy_rows: g0.rows.map((r, i) => ({ d: i ? r.d : 0, q: r.q, x: r.x })) }));
-  await pg.click('#dn_go'); await sleep(1800);
+  await pg.click('#dn_go');
+  // the card comes with the next /api/overview after the close animation (≤ 0.7 s) — wait for it (up to 8 s), not a fixed 1.8 s that a busy machine misses
+  await pg.waitForFunction(() => document.getElementById('mbg').hidden && DATA.bots.some(b => b.symbol === 'SOL-USDT'), null, { timeout: 8000 }).catch(() => {});
+  await sleep(300);
   const dep = await pg.evaluate(() => ({ open: !document.getElementById('mbg').hidden && !!document.querySelector('#dn_go'), sol: DATA.bots.filter(b => b.symbol === 'SOL-USDT' && b.dca && b.dca.plus).length }));
   ok('⑤ 🚀 deploys: the form closes · a SOL-USDT DCA+ card appears', !dep.open && dep.sol === 1, dep);
   // ⑥ the skins: the same button
