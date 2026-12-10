@@ -34,7 +34,7 @@ const SNAP = `(() => { const c = document.getElementById('hbg'); if (!c || !c.wi
   ok('🌌 «الأصلية» by default: the background as it was (its orbs) · nothing drawn, nothing running', o.k === 'orig' && !o.abg && o.cv === 'none' && o.orb !== 'none' && !o.raf, o);
   // ── ⚙️: the colours and the backgrounds apart · a live little preview on each
   await pg.evaluate(() => { openSettings(); stTog('bg') }); await pg.waitForTimeout(400);
-  const st = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#modal .sgrp')][0].querySelectorAll('.sgl>.sitem .stt b');
+  const st = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#modal .sgrp')].find(x => x.querySelector('.sgt').textContent.trim().startsWith('🖌️')).querySelectorAll('.sgl>.sitem .stt b');
     const bs = [...document.querySelectorAll('#bgRow .bgb')].map(b => { const c = b.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let mn = 255, mx = 0;
       for (let i = 0; i < d.length; i += 4 * 13) { const v = d[i] + d[i + 1] + d[i + 2]; mn = Math.min(mn, v); mx = Math.max(mx, v) } return { k: b.dataset.bg, t: b.textContent.trim(), on: b.classList.contains('on'), drawn: mx - mn > 12 } });
     return { rows: [...rows].map(b => b.textContent), bs } });
