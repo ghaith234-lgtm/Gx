@@ -18474,7 +18474,7 @@ def _cal_row(db, now, closes):
         val, txt, sub = "—", "لا أحداث قوية متبقية هذا الأسبوع", ""
     if vx and vx["x"]:
         sub += f" · حركة البيتكوين في أيام الأحداث ×{vx['x']} من المعتاد ({vx['n']} يوم)"
-    return {"k": "cal", "ico": "📅", "name": "تقويم الأحداث الاقتصادية (أمريكا)", "s": 0, "val": val, "txt": txt, "sub": sub, "flag": hot, "acc": vx, "vx": vx}
+    return {"k": "cal", "ico": "📅", "name": "تقويم الأحداث الاقتصادية (أمريكا)", "s": 0, "val": val, "txt": txt, "sub": sub, "flag": hot, "acc": vx, "vx": vx, "ti": (nxt or {}).get("ti")}
 
 
 def _dta_read(b, want=None):
@@ -19199,9 +19199,9 @@ _GUIDE = {
     "move": {"sec": "macro", "ico": "🌋", "name": "الحركة القادمة (بلا اتجاه)", "lead": "s",
              "idea": "جواب صريح عن سؤال «هل تنبّه المؤشرات قبل الحركة؟»: نعم، لحجم الحركة لا لاتجاهها. يجمع هذا السطر العلامات التي قيس أنها سبقت حركات أكبر من المعتاد.",
              "calc": "العلامات: تقلب ضمني مرتفع (DVOL في الخُمس الأعلى من تاريخه) · يوم أحداث اقتصادية ساخن · قفزة في VIX (ربع قيمته خلال خمسة أيام) · انتباه إعلامي مفاجئ. وبجانب كل علامة حجم الحركة بعدها مقارنة بالمعتاد (×) كما تقيسه اللوحة على التاريخ.",
-             "read": "علامتان فأكثر: استعد لحركة أكبر من المعتاد. راجع وقف الخسارة وحجم المراكز، ولا تراهن على اتجاه بعينه.",
+             "read": "علامتان فأكثر: استعد لحركة أكبر من المعتاد. راجع وقف الخسارة وحجم المراكز، ولا تراهن على اتجاه بعينه. ويصلك إشعار 🌋 حين تجتمع علامتان مختلفتان فأكثر (التقلب الضمني للبيتكوين والإيثيريوم علامة واحدة لأنهما يرتفعان معاً عادة)، مرة عند اجتماعهما، ولا يتكرر قبل 20 ساعة.",
              "meas": "تقلب ضمني مرتفع (DVOL في الخُمس الأعلى) ×1.29 · قفزات VIX ×1.11 · أيام الأحداث ×1.09 · الانتباه الإعلامي لم يُقس بعد. أُخرج منه الانضغاط (×0.95) و«الهدوء غير المعتاد» (×0.94) لأن القياس لم يؤكدهما.",
-           "limit": "قد تمر العلامات بلا حركة، وقد تأتي الحركة بلا علامات."},
+           "limit": "قد تمر العلامات بلا حركة، وقد تأتي الحركة بلا علامات. والأرقام لكل علامة وحدها؛ أما اجتماع علامتين معاً فلم يُقس بعد كعلامة مستقلة."},
 }
 
 
@@ -21702,6 +21702,7 @@ def sg_tick(now=None, send=True):
         pdb_ = _safe(_pro_db, default={}) or {}
         blocks = list(blocks or []) + (_safe(_cal_facts, pdb_, st, now, cfg.get("alv") or {}, default=[]) or [])     # 🗓️ v3.36.77
         blocks += _safe(_crowd_facts, pdb_, st, now, cfg.get("alv") or {}, sg_coins(cfg), default=[]) or []     # ⚖️ v3.37.6
+        blocks += _safe(_move_now, pdb_, st, now, cfg.get("alv") or {}, default=[]) or []     # 🌋 v3.37.6
         if cfg["on"]:
             _sg_deliver(blocks, st, cfg, now, send=send)
             _sg_flush(st, cfg, now, send=send)
@@ -22094,7 +22095,8 @@ AN_TY = {   # 📈 v3.36.75 · 🔔 v3.36.76: (الأيقونة · الاسم ·
     "mtrend": ("🧭", "تغيّر اتجاه السوق", "mkt", "now"), "storm": ("🎢", "السوق هاج أو هدأ", "mkt", "now"),
     "season": ("🪙", "السيولة بين البيتكوين والعملات", "mkt", "view"), "fng": ("😨", "خوف أو طمع شديد", "mkt", "view"),
     "cal": ("🗓️", "خبر أمريكي مهم بعد قليل (قبل نصف ساعة)", "mkt", "now"),
-    "cal1d": ("🗓️", "أخبار أمريكية مهمة خلال الساعات الـ24 القادمة (قبل يوم)", "mkt", "now")}     # 🗓️ v3.37.6
+    "cal1d": ("🗓️", "أخبار أمريكية مهمة خلال الساعات الـ24 القادمة (قبل يوم)", "mkt", "now"),     # 🗓️ v3.37.6
+    "move": ("🌋", "حركة أكبر من المعتاد محتملة (علامتان أو أكثر · بلا اتجاه)", "mkt", "now")}     # 🌋 v3.37.6
 AN_LV = ("now", "view", "off")
 AN_DUP = {"bstorm": 6 * 3600, "wave": 12 * 3600, "surge": 12 * 3600}     # منع التكرار لكل نوع (الباقي 20 ساعة)
 AN_COOL = 6 * 3600                                                      # بطاقة العملة التالية بعد 6 ساعات إلا إذا انقلب اتجاهها
@@ -22276,6 +22278,66 @@ def _crowd_facts(pdb, st, now, lv, coins):
     for k in [k for k, v in last.items() if want - int(v) > 30 * _PRO_DAY]:
         last.pop(k, None)
     return out
+
+
+MOVE_GAP = 20 * 3600            # 🌋 v3.37.6: لا يتكرر إشعار «الحركة القادمة» قبل 20 ساعة
+
+
+def _move_facts(view, rel, st, now, lv):
+    """🌋 v3.37.6 (المالك 10-12: «ضيفه»): «الحركة القادمة» إشعاراً للسوق — حين تجتمع علامتان مختلفتان فأكثر من علاماتها الأربع
+    (التقلب الضمني للبيتكوين والإيثيريوم علامة واحدة — يرتفعان معاً عادة) · عند اجتماعها فقط (يعود بعد أن تتفرق) · مرة كل 20 ساعة
+    على الأكثر · بلا اتجاه · من لقطة حديثة فقط (أقدم من ساعة ⇒ لا شيء) · بجانب كل علامة رقمها المقيس وحدها — عرض وإشعار فقط"""
+    L_ = (lv or {}).get("move") or AN_TY["move"][3]
+    view, rel = view or {}, rel or {}
+    if L_ not in ("now", "view") or now - float(view.get("ts") or 0) > 3600:
+        return []
+    sg = {}
+    for r in (view.get("pro") or {}).get("rows") or []:
+        if r.get("k") == "dv" and r.get("flag"):
+            sg.setdefault("dv", []).append(r)
+    for r in (view.get("mac") or {}).get("rows") or []:
+        if r.get("k") in ("cal", "vix", "tone") and r.get("flag"):
+            sg[r["k"]] = [r]
+    on, was = len(sg) >= 2, bool(st.get("move_on"))
+    st["move_on"] = on
+    if not on or was or now - float(st.get("move_t") or 0) < MOVE_GAP:
+        return []
+    st["move_t"] = round(now)
+    xs = lambda k: (rel.get(k) or {}).get("x")
+    rows = []
+    if "dv" in sg:
+        nm = {"BTC": "البيتكوين", "ETH": "الإيثيريوم"}
+        r0 = next((r for r in sg["dv"] if r.get("c") == "BTC"), sg["dv"][0])
+        x = max((xs("dvh:" + str(r.get("c"))) or 0) for r in sg["dv"]) or None
+        try:
+            d = f": يتوقع حركة يومية ±{float(r0['val']) / math.sqrt(365):.1f}% {({'BTC': 'للبيتكوين', 'ETH': 'للإيثيريوم'}).get(r0.get('c'), '')}".rstrip()
+        except Exception:
+            d = ""
+        rows.append(f"• التقلب الضمني في سوق الخيارات مرتفع ({' و'.join(nm.get(r.get('c'), str(r.get('c'))) for r in sg['dv'])}){d}"
+                    + (f" — وفي قياسنا كانت حركة الأسبوع التالي ×{x} من المعتاد" if x else ""))
+    if "cal" in sg:
+        r, x = sg["cal"][0], xs("evx")
+        rows.append(f"• خبر أمريكي مهم خلال 24 ساعة ({_cal_ar(r.get('ti'))} {r.get('val') or ''})".replace(" )", ")")
+                    + (f" — حركة البيتكوين في أيام هذه الأخبار ×{x} من المعتاد" if x else ""))
+    if "vix" in sg:
+        x = xs("vixj")
+        rows.append("• قفزة في مؤشر خوف الأسهم الأمريكية (ربع قيمته أو أكثر خلال خمسة أيام)"
+                    + (f" — وفي قياسنا كانت حركة الأسبوع التالي ×{x} من المعتاد" if x else ""))
+    if "tone" in sg:
+        rows.append("• انتباه إعلامي مفاجئ بالعملات الرقمية (لم يُقس أثره بعد)")
+    n = len(sg)
+    head = "🌋 حركة أكبر من المعتاد محتملة — والاتجاه غير معروف"
+    tail = (f"اجتمعت {'علامتان' if n == 2 else f'{n} علامات'} قيس أن كلاً منها وحدها سبقت حركات أكبر من المعتاد — احتمالٌ لا ضمان، "
+            "وقد تمر بلا حركة. راجع رصيد بوتاتك ومداها.")
+    b = "\n".join(rows + [tail])
+    return [{"sym": "السوق", "ty": "move", "lv": L_, "urg": False, "ln": head + "\n" + b, "t": "السوق: " + head, "b": b}]
+
+
+def _move_now(pdb, st, now, lv):
+    """🌋 من لقطة 🏦 الحالية (في الذاكرة) وموثوقيتها الحية"""
+    rel = dict((pdb or {}).get("rel") or {})
+    rel.update(PRO.get("rel") or {})
+    return _move_facts(pro_view(), rel, st, now, lv)
 
 
 def an_scan(cdb, pdb, fdb, coins):
