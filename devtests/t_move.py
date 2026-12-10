@@ -1,10 +1,13 @@
 # 🌋 «the next move» as a notice (v3.37.6). The owner (10-12): «ضيفه» — after the explanation: the 🌋 line (🗞️) becomes a notice when
 #   two DIFFERENT signs meet (high implied volatility · a hot US-event day · a VIX jump · sudden media attention); Bitcoin's and Ethereum's
-#   implied volatility are ONE sign (they rise together). No direction. Each sign carries its own measured multiple (never a combined one).
+#   implied volatility are ONE sign (they rise together). No direction.
+#   v3.37.7: the number is now the MEETING's own measurement (ci/move_combo.py · Bitcoin 2021–2026, a past-only rule: 52 days · the next day
+#   ×1.56 · a big day 38% vs 21%); the per-sign multiples left the notice (different horizons; the volatility alone was weaker than the old
+#   ×1.29, which was hindsight). A meeting completed only by the media sign (not measured) says so with no number.
 #   A closed folder (no network · no keys · no orders):
 #   ① the rule: one kind (even BTC + ETH volatility) ⇒ nothing · two kinds ⇒ one notice with the measured numbers in plain formal Arabic
 #     (no Latin letters) · the same spell ⇒ nothing · re-arms when the signs part · not again within 20 hours · three kinds ⇒ «3 علامات» ·
-#     the media sign says it isn't measured · without measurements no «×» · an old snapshot (> 1 hour) ⇒ nothing and no state change ·
+#     the media sign says it isn't measured · a meeting completed by the media sign ⇒ no «×» · an old snapshot (> 1 hour) ⇒ nothing and no state change ·
 #     ⛔ ⇒ nothing · 👁 the window only
 #   ② the real rows: the dashboard's own 🏦/🗞️ builders give the rows this reads (the volatility row's flag · the event row's name)
 #   ③ delivery: the tick sends it once as a market card · ⚙️ its own type in the market group (📲) · the guide says how it notifies
@@ -64,10 +67,10 @@ ok("① Bitcoin's and Ethereum's volatility together are ONE sign ⇒ nothing ·
 ok(f"① volatility + a hot event day ⇒ one market notice: «{a1[:200]}…»",
    len(A1) == 1 and A1[0]["sym"] == "السوق" and A1[0]["ty"] == "move" and A1[0]["lv"] == "now" and not A1[0]["urg"]
    and a1.startswith("🌋 حركة أكبر من المعتاد محتملة") and "الاتجاه غير معروف" in a1, A1)
-ok("① each sign with its own measured number (×1.29 the week after · ×1.09 the event days) · the expected daily move ±3.1% · the event's "
-   "Arabic name · «علامتان» · not a guarantee · no Latin letters",
-   "×1.29" in a1 and "×1.09" in a1 and "±3.1%" in a1 and "التضخم" in a1 and "علامتان" in a1 and "لا ضمان" in a1
-   and "×1.22" not in a1 and "±3.1% للبيتكوين" in a1 and not re.search(r"[A-Za-z]", a1) and A1[0]["t"] == "السوق: " + a1.split("\n")[0], a1)
+ok("① the meeting's own measured number (×1.56 the next day · a big day 38% vs 21% · the week after calmer) · no per-sign multiples · "
+   "the expected daily move ±3.1% · the event's Arabic name · «علامتان» · not a guarantee · no Latin letters",
+   "×1.56" in a1 and "38%" in a1 and "21%" in a1 and "أهدأ" in a1 and "×1.29" not in a1 and "×1.09" not in a1 and "±3.1%" in a1
+   and "التضخم" in a1 and "علامتان" in a1 and "لا ضمان" in a1 and "×1.22" not in a1 and "±3.1% للبيتكوين" in a1 and not re.search(r"[A-Za-z]", a1) and A1[0]["t"] == "السوق: " + a1.split("\n")[0], a1)
 T = lambda h: NOW + h * 3600
 B = [m._move_facts(view(T(0.25), dv=("BTC",), cal=True), REL, st, T(0.25), {}),
      m._move_facts(view(T(1), dv=("BTC",)), REL, st, T(1), {}),
@@ -77,12 +80,13 @@ B4 = m._move_facts(view(T(22), dv=("BTC",), vix=True, tone=True), REL, st, T(22)
 b4 = (B4 or [{}])[0].get("ln", "")
 ok(f"① the same spell ⇒ nothing · the signs part then meet again within 20 hours ⇒ nothing · after 20 hours (a new meeting) ⇒ a notice "
    f"({[len(x) for x in B]} · {len(B4)})", not any(B) and len(B4) == 1, (B, B4, st))
-ok("① three kinds ⇒ «3 علامات» · the VIX jump with ×1.11 · the media sign says it isn't measured",
-   "3 علامات" in b4 and "×1.11" in b4 and "لم يُقس" in b4 and "خوف الأسهم" in b4 and not re.search(r"[A-Za-z]", b4), b4)
+ok("① three kinds ⇒ «3 علامات» · two of them measured ⇒ the meeting's ×1.56 · the media sign says it isn't measured",
+   "3 علامات" in b4 and "×1.56" in b4 and "×1.11" not in b4 and "لم يُقس" in b4 and "خوف الأسهم" in b4 and not re.search(r"[A-Za-z]", b4), b4)
 st2 = {}
-C1 = m._move_facts(view(dv=("ETH",), vix=True), {}, st2, NOW, {})
+C1 = m._move_facts(view(dv=("ETH",), tone=True), {}, st2, NOW, {})
 c1 = (C1 or [{}])[0].get("ln", "")
-ok("① without measurements: no «×» (nothing invented) · Ethereum alone named", len(C1) == 1 and "×" not in c1 and "الإيثيريوم" in c1, c1)
+ok("① a meeting completed only by the media sign (not measured) ⇒ no «×» (nothing invented), said plainly · Ethereum alone named",
+   len(C1) == 1 and "×" not in c1 and "%" not in c1.split("\n")[-1] and "إحداهما الانتباه الإعلامي" in c1 and "الإيثيريوم" in c1, c1)
 st3 = {"move_on": False}
 D = {"an old snapshot (2 hours)": m._move_facts(view(ts=NOW - 7200, dv=("BTC",), cal=True), REL, st3, NOW, {}),
      "⛔": m._move_facts(view(dv=("BTC",), cal=True), REL, {}, NOW, {"move": "off"}),
@@ -122,8 +126,15 @@ lg = [x for x in (m._sg_st().get("log") or []) if x.get("ty") == "move"]
 ok(f"③ the tick sends it once as a market card («{(SENT or [''])[0][:50]}…») and logs it ({len(lg)}) · no order",
    n1 == 1 and len(SENT) == 1 and SENT[0].startswith("🌋") and len(lg) == 1 and lg[0]["st"] == "sent" and not ORD, (SENT, lg))
 G = m._GUIDE.get("move") or {}
-ok("③ the guide: how it notifies (two different signs · one for the two volatilities · not within 20 hours) · the meeting itself not measured yet",
-   "إشعار 🌋" in G.get("read", "") and "علامة واحدة" in G["read"] and "20 ساعة" in G["read"] and "لم يُقس بعد" in G.get("limit", "") and not m.guide_audit(), G)
+ok("③ the guide: how it notifies (two different signs · one for the two volatilities · not within 20 hours) · the meeting's measured numbers "
+   "(×1.56 · 38% vs 21% · halves · the week calmer) · the media meeting not measured · the volatility's hindsight number corrected",
+   "إشعار 🌋" in G.get("read", "") and "علامة واحدة" in G["read"] and "20 ساعة" in G["read"] and "لم يُقس بعد" in G.get("limit", "")
+   and "×1.56" in G.get("meas", "") and "×1.43" in G["meas"] and "×0.81" in G["meas"] and "1.29" not in str(m._GUIDE)
+   and "بأثر رجعي" in m._GUIDE["dv"]["meas"] and "×1.15" in m._GUIDE["dv"]["meas"] and not m.guide_audit(), G)
+MV = m._pro_move({"rows": [{"k": "dv", "c": "BTC", "flag": True}]}, {"rows": [{"k": "vix", "flag": True, "name": "VIX"}]}, {})
+MV1 = m._pro_move({"rows": [{"k": "dv", "c": "BTC", "flag": True}]}, {"rows": []}, {})
+ok("③ the 🌋 row: two signs ⇒ the meeting's measured ×1.56 in its line · one sign ⇒ not", "×1.56" in MV["sub"] and "×1.56" not in MV1["sub"],
+   (MV["sub"], MV1["sub"]))
 
 shutil.rmtree(R, ignore_errors=True)
 print(f"{'✅' if all(res) else '❌'} t_move: {sum(res)}/{len(res)} (the next-move notice)")
